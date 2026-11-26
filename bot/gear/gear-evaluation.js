@@ -101,7 +101,12 @@ module.exports = function createGearEvaluation(deps) {
             // Weapon abilities (server: player.a[ability].attr0 summed over all worn pieces with that ability).
             if (def.ability) abilities[def.ability] = (abilities[def.ability] || 0) + (prop.attr0 || 0);
         });
-        Object.keys(sets).forEach(function (s) { apply(out, G.sets[s] && G.sets[s][sets[s]]); });
+        // Set bonuses add up: every step up to the piece count counts (3 Rugged pieces: the 2-piece +1 STR/DEX/INT and the
+        // 3-piece armor). Seen live 2026-11-26 (the warrior's residual held exactly the 2-piece bonus; the player's
+        // correction) - our copy of node_server.js applies only the exact count's step, the live server all of them.
+        Object.keys(sets).forEach(function (s) {
+            for (let k = 1; k <= sets[s]; k++) apply(out, G.sets[s] && G.sets[s][k]);
+        });
         out.sets = sets;
         out.abilities = abilities;
         return out;

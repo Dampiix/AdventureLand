@@ -189,6 +189,17 @@ const show = (it) => it ? it.name + " +" + it.level : "nothing";
         "workshop: ladders switched off - no ladder wishes, no ladder stock");
 }
 
+// ---- 8b. set bonuses add up (live 2026-11-26: the warrior with 3 Rugged pieces) -------------------------------------
+{
+    const rugged = slotsWith("warrior", { helmet: I("helmet1", 8, "str"), pants: I("pants1", 7, "str"), gloves: I("gloves1", 8, "str") });
+    const raw = ev.rawStats("warrior", 70, rugged);
+    check(raw.armor >= 20 && raw.str >= 1, "3 Rugged pieces: the 3-piece armor and the 2-piece STR both count");
+    const p = ev.profile(fighter("warrior", 70, rugged));
+    check(ev.compare(p, "helmet", I("helmet", 8, "str"), I("helmet1", 8, "str")) < 0, "a shop helmet +8 does not beat a worn Rugged helmet +8 (set kept)");
+    const job = round("warrior", 70, rugged, "helmet", { helmet: [8] }, ["helmet"]);
+    check(job === null, "warrior in 3 Rugged pieces at max: no shop helmet job (" + (job ? show(job) : "none") + ")");
+}
+
 // ---- 9. hunts: better rungs we can't build yet (player decision 2026-11-26, the Rugged / Heavy helmet example) -------
 {
     const rungs = [{ name: "helmet", level: 8 }, { name: "helmet1", level: 8 }, { name: "hhelmet", level: 8 }];
