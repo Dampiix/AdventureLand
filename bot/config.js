@@ -281,6 +281,9 @@ const config = {
                 "Priest: tanky too (may tank magic mobs later) - Rugged and Heavy after the Wanderer's pieces; helmet Cybernetic Implants last.",
                 "Mage: helmet Heavy then Hat of the Hunter Mage (Monster Tokens; Mage's Hood does not exist in the game), chest Heavy, pants Heavy then Star Killer's Pants, gloves Fiery Gloves.",
                 "Weapons next: a single-target comparison; the AoE sets stay set by hand.",
+                "No stop rungs any more on Fiery Gloves, Winged Boots, Ember Seal, Glacier Seal, Moonshard Earring: worn only when really better (unlike the Loaded Die).",
+                "Weapons: no axes (no cleave - MP cost); the warrior keeps its weapons (Fiery Blades, AoE Lolipops); priest stops at the Lunar Mace (Worldroot Crook: 250M craft); mage stays on the Fiery Staff, AoE Blaster (Spark Staff later).",
+                "Offhand: priest and mage Book of Knowledge +4, then the Laughing Grimoire (stop).",
             ],
             "2026-11-26": [
                 "Gear plan v3: ladders per slot and class with max levels and stop rungs, the game's formulas decide (gear evaluation); the old chains, armor gear goals, box armor and equivalents are gone.",
@@ -406,18 +409,18 @@ const config = {
                     { for: ["ranger", "rogue"], ladder: [["pants", 8]] },
                 ],
                 gloves: [
-                    { for: "warrior", ladder: [["gloves", 8], ["gloves1", 8], ["fierygloves", 8, true]] },
+                    { for: "warrior", ladder: [["gloves", 8], ["gloves1", 8], ["fierygloves", 8]] },
                     { for: "paladin", ladder: [["gloves", 8], ["gloves1", 8]] },
                     // Priest: Wanderer's pieces are stop rungs; one replaced by a later rung stays as its luck swap piece.
-                    { for: "priest", ladder: [["gloves", 8], ["wgloves", 8, true], ["fierygloves", 8, true]] },
+                    { for: "priest", ladder: [["gloves", 8], ["wgloves", 8, true], ["fierygloves", 8]] },
                     { for: "ranger", ladder: [["gloves", 8], ["thundergrips", 8, true]] },
-                    { for: "mage", ladder: [["gloves", 8], ["fierygloves", 8, true]] }, // +2.9 % from +4 (2026-11-27)
+                    { for: "mage", ladder: [["gloves", 8], ["fierygloves", 8]] }, // +2.9 % from +4 (2026-11-27)
                     { for: "rogue", ladder: [["gloves", 8]] },
                 ],
                 shoes: [
                     // Winged Boots +7 (+8 is grade 2, decision 2026-11-26); for tanks the evaluation decides vs Rugged +8.
                     { for: "tank", ladder: [["shoes", 8], ["shoes1", 8], ["wingedboots", 7]] },
-                    { for: "priest", ladder: [["shoes", 8], ["wshoes", 8, true], ["wingedboots", 7, true]] },
+                    { for: "priest", ladder: [["shoes", 8], ["wshoes", 8, true], ["wingedboots", 7]] },
                     { for: ["ranger", "rogue", "mage"], ladder: [["shoes", 8], ["wingedboots", 7]] },
                 ],
                 // Capes: the Horse Leather Cape and other found capes win by the evaluation; a cape ladder comes later.
@@ -425,8 +428,9 @@ const config = {
                 offhand: [
                     // Ranger: the Agile Quiver after the Quiver (+2 already beats a Quiver +8 in DEX; max +7 for now, 2026-11-26).
                     { for: "ranger", ladder: [["quiver", 8], ["t2quiver", 7]] },
-                    // Priest and mage: the Book of Knowledge to +4 (2026-11-26).
-                    { for: ["priest", "mage"], ladder: [["wbook0", 4]] },
+                    // Priest and mage: the Book of Knowledge to +4 (2026-11-26), then the Laughing Grimoire (crafted at the witch:
+                    // 50 witch parcels + gold ingot + ectoplasm + 4M; better than the book at +0 already) - a stop rung (2026-11-27).
+                    { for: ["priest", "mage"], ladder: [["wbook0", 4], ["laughingbook", 0, true]] },
                 ],
                 // Orb of stat to +3 (+4 is grade 2); the Loaded Die is the damage classes' end goal.
                 orb: [
@@ -434,13 +438,13 @@ const config = {
                     { for: "priest", ladder: [["orbg", 1], ["orbof{stat}", 3]] },
                 ],
                 ring: [
-                    { for: "warrior", ladder: [["strring", 4], ["emberseal", 2, true]] },
-                    { for: "priest", ladder: [["intring", 4], ["glacierseal", 2, true]] },
+                    { for: "warrior", ladder: [["strring", 4], ["emberseal", 2]] },
+                    { for: "priest", ladder: [["intring", 4], ["glacierseal", 2]] },
                     { for: "ranger", ladder: [["dexring", 4], ["suckerpunch", 2, true]] },
                     { for: ["rogue", "mage", "paladin"], ladder: [["{stat}ring", 4]] },
                 ],
                 earring: [
-                    { for: "priest", ladder: [["intearring", 4], ["moonshardearring", 2, true]] },
+                    { for: "priest", ladder: [["intearring", 4], ["moonshardearring", 2]] },
                     { for: "damage", ladder: [["{stat}earring", 4]] },
                 ],
                 amulet: [{ ladder: [["{stat}amulet", 4]] }],
@@ -472,7 +476,7 @@ const config = {
             },
             priest: {
                 modes: {
-                    single: { mainhand: [["staff", 8], ["firestaff", 7], ["staffofthedead", 7], ["lmace", null, "found"]], offhand: [["wbook0", 4]],
+                    single: { mainhand: [["staff", 8], ["firestaff", 7], ["staffofthedead", 7], ["lmace", null, "found"]], offhand: [["wbook0", 4], ["laughingbook", 0, "craft"]],
                         note: "Shield M, Rabbit's Foot, the Wanderer's set and a Clover Stud are the luck swap set (classes.priest.luckSwap)." },
                 },
             },
@@ -485,7 +489,7 @@ const config = {
             },
             mage: {
                 modes: {
-                    single: { mainhand: [["staff", 8], ["firestaff", 7]], offhand: [["wbook0", 4]] },
+                    single: { mainhand: [["staff", 8], ["firestaff", 7]], offhand: [["wbook0", 4], ["laughingbook", 0, "craft"]] },
                     aoe: { mainhand: [["gstaff", 3, "craft"], ["sparkstaff", null, "found"]], offhand: [] }, // the Blaster takes both hands
                 },
             },
