@@ -85,9 +85,14 @@ module.exports = function createGearEvaluation(deps) {
         const c = cls(ctype), out = {}, sets = {}, abilities = {};
         SUMS.forEach(function (k) { out[k] = 0; });
         out.itemAttack = 0;
+        // A two-hander (the class's doublehand types: great_staff for the mage, wand for the priest, axe / bow ... for the
+        // warrior) leaves no offhand - the game unequips it (weapon comparison, 2026-11-27).
+        const mh = slots.mainhand && G.items[slots.mainhand.name];
+        const twoHanded = !!(mh && mh.type === "weapon" && (c.doublehand || {})[mh.wtype]);
         SLOTS.forEach(function (slot) {
             const it = slots[slot];
             if (!it || !G.items[it.name]) return;
+            if (slot === "offhand" && twoHanded) return;
             const def = G.items[it.name];
             const prop = itemProps(it, ctype) || {};
             if (prop.class && prop.class.indexOf(ctype) === -1) return;
@@ -101,6 +106,9 @@ module.exports = function createGearEvaluation(deps) {
             // Weapon abilities (server: player.a[ability].attr0 summed over all worn pieces with that ability).
             if (def.ability) abilities[def.ability] = (abilities[def.ability] || 0) + (prop.attr0 || 0);
         });
+        // Throwing stars in the main hand with something else in the offhand: a third of the item attack (server rule).
+        const oh = slots.offhand && G.items[slots.offhand.name];
+        if (mh && mh.wtype === "stars" && !twoHanded && oh && oh.wtype !== "stars") out.itemAttack /= 3;
         // Set bonuses add up: every step up to the piece count counts (3 Rugged pieces: the 2-piece +1 STR/DEX/INT and the
         // 3-piece armor). Seen live 2026-11-26 (the warrior's residual held exactly the 2-piece bonus; the player's
         // correction) - our copy of node_server.js applies only the exact count's step, the live server all of them.

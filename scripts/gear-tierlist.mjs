@@ -94,13 +94,29 @@ for (const n of ((config.account && config.account.characters) || [])) {
 const ONLY = ["warrior", "priest", "mage"]; // the three we play (player request)
 const SLOTS = { helmet: "helmet", chest: "coat", pants: "pants", gloves: "gloves", shoes: "shoes" };
 const LEVELS = [0, 7, 8, 10];
+const LABEL = { helmet: "Helmet", chest: "Chest", pants: "Pants", gloves: "Gloves", shoes: "Shoes" };
+// Per class: the slots compared and their baseline - armor: the shop piece +8 with the main stat; main hand: the first
+// weapon of the class's list (gearPlan.classes ... single) at +8; offhand: the first offhand of that list (the warrior's
+// second blade, the casters' Book of Knowledge) at its listed level. Weapons since 2026-11-27 (single target only).
+function specFor(cls) {
+    const c = G.classes[cls], main = c.main_stat;
+    const single = (((config.gearPlan.classes || {})[cls] || {}).modes || {}).single || {};
+    const out = Object.keys(SLOTS).map((s) => ({ slot: s, label: LABEL[s], base: { name: SLOTS[s], level: 8, stat_type: main }, match: (d) => d.type === s }));
+    const mh = (single.mainhand || [])[0];
+    if (mh) out.push({ slot: "mainhand", label: "Main hand", base: { name: mh[0], level: mh[1] == null ? 8 : mh[1] },
+        match: (d) => d.type === "weapon" && !!((c.mainhand || {})[d.wtype] || (c.doublehand || {})[d.wtype]) });
+    const oh = (single.offhand || [])[0];
+    if (oh) out.push({ slot: "offhand", label: "Offhand", base: { name: oh[0], level: oh[1] == null ? 8 : oh[1] },
+        match: (d) => d.type !== "weapon" || !(c.doublehand || {})[d.wtype] ? !!((c.offhand || {})[d.wtype] || (c.offhand || {})[d.type]) : false });
+    return out;
+}
 
 function profileFor(cls) {
     const c = chars[cls];
     const main = G.classes[cls].main_stat;
     const slots = {};
     Object.keys(c.eq).forEach((s) => { const i = c.eq[s]; if (i && i.name && s.indexOf("trade") !== 0) slots[s] = { name: i.name, level: i.level || 0, stat_type: i.stat_type || undefined }; });
-    Object.keys(SLOTS).forEach((s) => { slots[s] = { name: SLOTS[s], level: 8, stat_type: main }; }); // the baseline: shop +8
+    specFor(cls).forEach((x) => { slots[x.slot] = Object.assign({}, x.base); }); // the baseline: shop +8 armor, the class's base weapons
     const raw = ev.rawStats(cls, c.level, slots), d = ev.derive(cls, c.level, raw);
     const stats = { str: d.str, int: d.int, dex: d.dex, vit: d.vit, for: raw.for, attack: d.attack, frequency: d.frequency, crit: d.crit,
         critdamage: d.critdamage, apiercing: d.apiercing, rpiercing: d.rpiercing, armor: d.armor, resistance: d.resistance, max_hp: d.max_hp, max_mp: d.max_mp };
@@ -112,11 +128,12 @@ function tiers(cls) {
     const main = G.classes[cls].main_stat;
     const base = ev.value(p, p.slots).dps;
     const out = {};
-    Object.keys(SLOTS).forEach((slot) => {
+    specFor(cls).forEach((spec) => {
+        const slot = spec.slot;
         const rows = [];
         Object.keys(G.items).forEach((name) => {
             const def = G.items[name];
-            if (def.type !== slot || (def.class && !def.class.includes(cls)) || def.ignore) return;
+            if (!spec.match(def) || (def.class && !def.class.includes(cls)) || def.ignore) return;
             const maxL = def.upgrade ? 12 : def.compound ? 7 : 0;
             const at = (l) => {
                 const it = { name, level: l, stat_type: def.stat ? main : undefined };
@@ -143,7 +160,6 @@ function tiers(cls) {
 
 // ---- rendering ------------------------------------------------------------------------------------------
 const COLOR = { warrior: "#c9a27e", priest: "#e8e8e8", mage: "#5bc0eb" };
-const LABEL = { helmet: "Helmet", chest: "Chest", pants: "Pants", gloves: "Gloves", shoes: "Shoes" };
 const pct = (x) => (x > 0 ? "+" : "") + x.toFixed(2) + " %";
 function cell(r, l) {
     const x = r.lv[l];
@@ -153,12 +169,13 @@ function cell(r, l) {
 }
 function page(cls) {
     const t = tiers(cls);
-    const blocks = Object.keys(SLOTS).map((slot) => {
-        const rows = t[slot].filter((r) => r.best > -100).map((r) => `<tr${r.name === SLOTS[slot] ? ' class="baserow"' : ""}>
+    const blocks = specFor(cls).map((spec) => {
+        const slot = spec.slot;
+        const rows = t[slot].filter((r) => r.best > -100).map((r) => `<tr${r.name === spec.base.name ? ' class="baserow"' : ""}>
           <td class="it">${icon(r.name)}<div><b>${esc(G.items[r.name].name)}</b>${r.worn ? `<span class="now">worn ${r.worn}</span>` : ""}<span class="orig">${esc(source(r.name))}${r.maxL === 0 ? " · no upgrade" : ""}</span></div></td>
           ${LEVELS.map((l) => cell(r, l)).join("")}<td class="bt">${r.beats != null ? "+" + r.beats : "–"}</td></tr>`).join("");
-        return `<h3>${LABEL[slot]} <span class="bl">baseline: ${esc(G.items[SLOTS[slot]].name)} +8 ${G.classes[cls].main_stat.toUpperCase()}</span></h3>
-        <table class="tl"><tr><th>Item</th>${LEVELS.map((l) => `<th>+${l}</th>`).join("")}<th>beats +8 shop from</th></tr>${rows}</table>`;
+        return `<h3>${spec.label} <span class="bl">baseline: ${esc(G.items[spec.base.name].name)} +${spec.base.level}${spec.base.stat_type ? " " + spec.base.stat_type.toUpperCase() : ""}</span></h3>
+        <table class="tl"><tr><th>Item</th>${LEVELS.map((l) => `<th>+${l}</th>`).join("")}<th>beats the baseline from</th></tr>${rows}</table>`;
     }).join("");
     const c = chars[cls];
     return `<section class="page tlp" style="--acc:${COLOR[cls]}"><div class="ttl"><h2>${cls[0].toUpperCase() + cls.slice(1)}</h2><span class="tag">${G.classes[cls].main_stat.toUpperCase()}</span>
@@ -183,8 +200,8 @@ table.tl td.bt { color: #e0b44f; font-weight: 700; }
 .gr.g1 { background: #7fd3ff; } .gr.g2 { background: #e0b44f; } .gr.g3 { background: #e07b7b; }
 .now { display: inline-block; margin-left: 4px; font-size: 7.5px; font-weight: 700; color: #14161c; background: #7fd3ff; border-radius: 3px; padding: 0 3px; }
 `;
-const cover = `<section class="page cover"><h1>Armor tier list</h1>
-<p class="lead">Every helmet, chest, pants, gloves and shoes piece, one at a time, against the class's shop piece +8 with its main stat - the baseline every character starts from. Measured with the bot's gear evaluation: damage per second (the priest: healing per second), no target, no zone bonus. Single pieces: set bonuses are left out. The rest of the gear (weapons, jewelry) is what our character wears now; monster achievements and buffs are not counted.</p>
+const cover = `<section class="page cover"><h1>Gear tier list</h1>
+<p class="lead">Every helmet, chest, pants, gloves and shoes piece, one at a time, against the class's shop piece +8 with its main stat - the baseline every character starts from. Weapons (single target): every main-hand weapon the class can hold against the first weapon of its list at +8, every offhand against its first offhand (two-handers leave the offhand empty; fire weapons count their burn). Measured with the bot's gear evaluation: damage per second (the priest: healing per second), no target, no zone bonus. Single pieces: set bonuses are left out. The rest of the gear (weapons, jewelry) is what our character wears now; monster achievements and buffs are not counted.</p>
 <ul class="pr"><li><b>+0 / +7 / +8 / +10</b>: the piece at that level instead of the shop piece +8 - more (green) or less (red) per second. A tag shows the grade at that level (high / rare / legend: the scroll and risk class).</li>
 <li><b>beats +8 shop from</b>: the first level at which the piece is better than the shop piece +8 (ties: armor, resistance, HP).</li>
 <li>Not valued: luck, gold, XP, speed, MP and MP reduction, lifesteal, skills.</li></ul>
@@ -195,7 +212,7 @@ const body = [cover, ...classes.map(page)].join("\n");
 for (const s of usedSets) await sheet(s);
 const css = await readFile(path.join(dir, "gear-plan.css"), "utf8");
 const vars = `:root{${[...usedSets].map((s) => `--s-${s || "pack_20"}:url(${sheetData[s]})`).join(";")}}`;
-const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Armor tier list</title><style>${css}\n${CSS_EXTRA}\n${vars}</style></head><body>${body}</body></html>`;
+const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Gear tier list</title><style>${css}\n${CSS_EXTRA}\n${vars}</style></head><body>${body}</body></html>`;
 const htmlPath = path.join(dir, "gear-tierlist.html");
 await writeFile(htmlPath, html);
 console.log("wrote", htmlPath, html.length);
@@ -203,8 +220,9 @@ console.log("wrote", htmlPath, html.length);
 for (const cls of classes) {
     const t = tiers(cls);
     console.log("== " + cls);
-    Object.keys(SLOTS).forEach((slot) => {
-        const good = t[slot].filter((r) => r.name !== SLOTS[slot] && r.beats != null).slice(0, 8)
+    specFor(cls).forEach((spec) => {
+        const slot = spec.slot;
+        const good = t[slot].filter((r) => r.name !== spec.base.name && r.beats != null).slice(0, 8)
             .map((r) => G.items[r.name].name + " (from +" + r.beats + (r.lv[8] ? ", +8: " + pct(r.lv[8].pct) : r.lv[0] ? ", " + pct(r.lv[0].pct) : "") + ")");
         console.log("  " + slot.padEnd(7) + good.join("; "));
     });
