@@ -59,8 +59,8 @@ check(names(mage.shoes) === "shoes+8 wingedboots+7", "Winged Boots to +7");
 check(names(ranger.ring) === "dexring+4 suckerpunch+2!", "ranger ring: Sucker Punch +2 stop rung");
 check(names(rogue.belt) === "dexbelt+4 knifebelt+0!", "rogue belt: Knife Belt stop rung");
 check(names(ranger.belt) === "dexbelt+4 windbelt+2!", "ranger belt: Wind Belt +2");
-check(names(ranger.offhand) === "quiver+8 t2quiver+7" && names(priest.offhand) === "wbook0+4 laughingbook+0!" && names(mage.offhand) === "wbook0+4 laughingbook+0!",
-    "offhand: Quiver +8 -> Agile Quiver +7 (ranger), Book of Knowledge +4 -> Laughing Grimoire (stop) (priest, mage)");
+check(names(ranger.offhand) === "quiver+8 t2quiver+7" && names(priest.offhand) === "wbook0+4 scribeorb+3 laughingbook+0!" && names(mage.offhand) === "wbook0+4 scribeorb+3 laughingbook+0!",
+    "offhand: Quiver +8 -> Agile Quiver +7 (ranger), Book of Knowledge +4 -> Scribe Orb +3 -> Laughing Grimoire (stop) (priest, mage)");
 check(names(warrior.chest) === "coat+8 coat1+7 mcape+8! vattire+8!", "warrior chest: Dracul's Attire, then Spike's Attire, no Rugged Coat +8");
 check(names(warrior.helmet) === "helmet+8 helmet1+8 hhelmet+8 fury+8" && names(warrior.pants) === "pants+8 pants1+8 hpants+8 fallen+7",
     "warrior helmet / pants: shop, Rugged, Heavy, then Band of Fury / Fallen Master +7 (2026-11-27)");

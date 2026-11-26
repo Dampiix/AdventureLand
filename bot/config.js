@@ -283,7 +283,7 @@ const config = {
                 "Weapons next: a single-target comparison; the AoE sets stay set by hand.",
                 "No stop rungs any more on Fiery Gloves, Winged Boots, Ember Seal, Glacier Seal, Moonshard Earring: worn only when really better (unlike the Loaded Die).",
                 "Weapons: no axes (no cleave - MP cost); the warrior keeps its weapons (Fiery Blades, AoE Lolipops); priest stops at the Lunar Mace (Worldroot Crook: 250M craft); mage stays on the Fiery Staff, AoE Blaster (Spark Staff later).",
-                "Offhand: priest and mage Book of Knowledge +4, then the Laughing Grimoire (stop).",
+                "Offhand: priest and mage Book of Knowledge +4, the Scribe Orb to +3, then the Laughing Grimoire (stop).",
             ],
             "2026-11-26": [
                 "Gear plan v3: ladders per slot and class with max levels and stop rungs, the game's formulas decide (gear evaluation); the old chains, armor gear goals, box armor and equivalents are gone.",
@@ -430,7 +430,9 @@ const config = {
                     { for: "ranger", ladder: [["quiver", 8], ["t2quiver", 7]] },
                     // Priest and mage: the Book of Knowledge to +4 (2026-11-26), then the Laughing Grimoire (crafted at the witch:
                     // 50 witch parcels + gold ingot + ectoplasm + 4M; better than the book at +0 already) - a stop rung (2026-11-27).
-                    { for: ["priest", "mage"], ladder: [["wbook0", 4], ["laughingbook", 0, true]] },
+                    // In between the Scribe Orb to +3 (craft: book +3, 12 void thread, 50 bat wings, 4 essence of ether, 280k;
+                    // beats the book +4 from +2, +3 is rare) - whichever comes first (2026-11-27).
+                    { for: ["priest", "mage"], ladder: [["wbook0", 4], ["scribeorb", 3], ["laughingbook", 0, true]] },
                 ],
                 // Orb of stat to +3 (+4 is grade 2); the Loaded Die is the damage classes' end goal.
                 orb: [
@@ -476,7 +478,7 @@ const config = {
             },
             priest: {
                 modes: {
-                    single: { mainhand: [["staff", 8], ["firestaff", 7], ["staffofthedead", 7], ["lmace", null, "found"]], offhand: [["wbook0", 4], ["laughingbook", 0, "craft"]],
+                    single: { mainhand: [["staff", 8], ["firestaff", 7], ["staffofthedead", 7], ["lmace", null, "found"]], offhand: [["wbook0", 4], ["scribeorb", 3, "craft"], ["laughingbook", 0, "craft"]],
                         note: "Shield M, Rabbit's Foot, the Wanderer's set and a Clover Stud are the luck swap set (classes.priest.luckSwap)." },
                 },
             },
@@ -489,7 +491,7 @@ const config = {
             },
             mage: {
                 modes: {
-                    single: { mainhand: [["staff", 8], ["firestaff", 7]], offhand: [["wbook0", 4], ["laughingbook", 0, "craft"]] },
+                    single: { mainhand: [["staff", 8], ["firestaff", 7]], offhand: [["wbook0", 4], ["scribeorb", 3, "craft"], ["laughingbook", 0, "craft"]] },
                     aoe: { mainhand: [["gstaff", 3, "craft"], ["sparkstaff", null, "found"]], offhand: [] }, // the Blaster takes both hands
                 },
             },

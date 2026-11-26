@@ -736,7 +736,7 @@ Items that can't be bought come before XP when they are worth more (`drops`).
 | shoes | shoes +8 → Winged Boots +7 | ranger, rogue, mage |
 | cape | cape +0 (better found capes by the evaluation) | all |
 | offhand | quiver +8 → Agile Quiver +7 | ranger |
-| offhand | Book of Knowledge +4 → Laughing Grimoire +0! | priest, mage |
+| offhand | Book of Knowledge +4 → Scribe Orb +3 → Laughing Grimoire +0! | priest, mage |
 | orb | orbg +1 → Orb of {stat} +3 → Loaded Die +3! | damage classes |
 | orb | orbg +1 → Orb of {stat} +3 | priest |
 | ring | {stat} ring +4 → Ember Seal +2 / Glacier Seal +2 / Sucker Punch +2! | warrior / priest / ranger (others: ring +4) |
