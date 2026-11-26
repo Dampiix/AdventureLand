@@ -11,7 +11,7 @@ The fighters farm, hunt bosses and level up; the merchant supplies them, sells, 
 |---|---|
 | [`bot/`](bot/) | The bot (modular since stages 1-7, see [§6](#6-architecture)): `main.js`, `config.js` + a `defaults.js` per area, `core/` (the targeting and events facades), `combat/` (the fighter loop), `safety/`, `farming/`, `encounters/`, `events/`, `team/` (party, team stats, team view, formation, magiport), `travel/`, `cave/`, `supply/`, `gear/`, `classes/<class>/`, `roles/merchant/`, `roles/workshop/`, `lib/` (util, comms, bus, game layer) |
 | [`scripts/`](scripts/) | `deploy-bot.mjs` (uploads the bot into its CODE slots), gear catalog and gear plan generators |
-| [`docs/gear-guide/`](docs/gear-guide/) | Gear plan and gear progression guide (HTML/PDF) with the source charts |
+| [`docs/gear-guide/`](docs/gear-guide/) | Gear plan (HTML/PDF, built from `config.gearPlan` by `node scripts/gear-plan-guide.mjs --account viz` - one page per class, the ladders, live worn gear) and the source charts |
 | [`docs/gear-catalog/`](docs/gear-catalog/) | Item data for the gear catalog |
 | [`docs/snapshots/`](docs/snapshots/) | Account snapshots (levels, gear, gold) and stats pictures over time |
 | [`docs/research/`](docs/research/) | Comparisons with other bots |

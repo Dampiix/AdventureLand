@@ -440,7 +440,7 @@ const config = {
                     aoe: { mainhand: [["glolipop", 7], ["ololipop", 7], ["vhammer", null, "found"]], offhand: [["glolipop", 7], ["ololipop", 7]],
                         note: "Missing Vampiric Hammer: a second Lolipop. Missing orange Lolipop: the green one." },
                 },
-                rules: ["Tank armor: Rugged set +7 replaces the shop pieces (2026-11-16).", "HP belt only while no STR belt is there.", "Swords of the Dead +5/+6/+7 as steps until the Fiery Blades +7 (2026-11-21; was: no Swords of the Dead, 2026-11-19)."],
+                rules: ["Armor: shop pieces and the Rugged set leapfrog on the ladder - whatever the evaluation rates higher is worn (gear plan v3).", "Swords of the Dead +5/+6/+7 as steps until the Fiery Blades +7 (2026-11-21; was: no Swords of the Dead, 2026-11-19)."],
             },
             ranger: {
                 modes: {
@@ -472,7 +472,7 @@ const config = {
                     single: { mainhand: [["mace", 8], ["maceofthedead", 9, "craft"], ["concordmace", 9]], offhand: [["wshield", 6], ["cave_counterweight", 7, "craft"]] },
                     aoe: { mainhand: [["glolipop", 7], ["ololipop", 7], ["vhammer", null, "found"]], offhand: [["wshield", 6], ["exoarm", null, "found"]] },
                 },
-                rules: ["Tank armor: Rugged set +7 like the warrior."],
+                rules: ["Armor: shop pieces and the Rugged set on the ladder, like the warrior (gear plan v3)."],
             },
         },
     },
