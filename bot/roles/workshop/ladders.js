@@ -102,10 +102,10 @@ module.exports = function install(wks, deps) {
         });
         return levels;
     }
-    // A base we can get without a drop: the NPC shop, a craft from stock, a box we hold that gives it (Rugged armor from
-    // armor boxes: the wish's develop opens one, exchange.js openSourceFor).
+    // A base we can get without a drop: the NPC shop or a craft from stock. Not a box (player decision 2026-11-26: an
+    // armor box is no base - what comes out is chance); a Rugged piece we hold no copy of is hunted.
     function buyable(name) {
-        return !!(wks.sellerOf(name) || wks.craftableFromStock(name) || (wks.heldBoxFor && wks.heldBoxFor(name)));
+        return !!(wks.sellerOf(name) || wks.craftableFromStock(name));
     }
 
     // The ladder wishes of a fighter (cached for a few seconds: wishList runs many times per round), and its hunts:

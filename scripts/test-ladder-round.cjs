@@ -237,6 +237,18 @@ const show = (it) => it ? it.name + " +" + it.level : "nothing";
     require(path.join(root, "bot", "roles", "workshop", "ponty.js"))(pw, { config: { workshop: {}, market: {} }, util: {} });
     check(pw.wantsAsBase("helmet1", 0, 7, 1, [0, 3]) === false, "Ponty: two Rugged bases below +7 held - no third bought");
     check(pw.wantsAsBase("helmet1", 7, 7, 1, [0, 3]) === true, "Ponty: a Rugged +7 (a finished piece) is still bought");
+    // armor boxes held: a base when the box may be opened, a hunt while the box is on exchange.hold
+    const boxCfg = (hold) => ({ gearPlan: gp, team: { fighters: ["War"] }, workshop: { exchange: { onDemand: ["armorbox"], hold: hold } } });
+    const boxed = (hold) => {
+        const w = Object.assign({}, wks2, { heldBoxFor: (n) => n === "helmet1" });
+        require(path.join(root, "bot", "roles", "workshop", "ladders.js"))(w, { config: boxCfg(hold), util: { damageMultiplier, log: () => {}, shortName: (n) => n, errReason: String } });
+        return w;
+    };
+    // an armor box is no base (player decision 2026-11-26: what comes out is chance), on hold or not
+    [boxed([]), boxed(["armorbox"])].forEach((w, i) => {
+        check(!w.ladderWishes("War").some((x) => x.name === "helmet1") && w.ladderHunts("War").some((h) => h.name === "helmet1"),
+            "armor box held" + (i ? " (on hold)" : "") + ": no Rugged job - the Rugged helmet is hunted");
+    });
 }
 
 console.log(failed ? failed + " FAILED" : "all passed");

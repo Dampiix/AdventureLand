@@ -325,7 +325,7 @@ settles it.
    (`capBy` became the ranger's ladder `["coat", 9]`); `off-plan-armor.js` is `goals-core.js` without the off-plan rule;
    `fromTheBack`, the equivalents, `chainUpgrade` / `chainDowngrade` and the box-armor jobs are out. Selling: `isLadderSpare`
    (armor on a ladder no fighter needs) replaces the orphan-stat / done-box-armor rules; copies above a rung's max are
-   kept (delivered as they are). Armor boxes open on demand when a ladder wants a Rugged piece (a held box counts as a base).
+   kept (delivered as they are). An armor box is no base (player decision: what comes out is chance) - a Rugged piece without a copy is hunted; `exchange.hold` keeps the boxes shut as before.
    `ladders.enabled` is a kill switch now. The gear plan PDF shows the ladders, the class pages their ladder ends.
 
 Rollback until step 6: `gearPlan.ladders.enabled = false` brought back the old behaviour; since step 6 it only stops the ladders (the branch's earlier commits keep the old way).
