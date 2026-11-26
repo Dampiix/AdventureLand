@@ -3,7 +3,7 @@
 One bot for a whole Adventure Land team: up to three fighters and one merchant, all running the same code.
 The fighters farm, hunt bosses and level up; the merchant supplies them, sells, banks, trades with other players and upgrades their gear.
 
-> **Version:** `1.239.3-pilot` (branch `gear-plan-v3`: gear plan v3 - ladders, the old chains removed) (`bot/config.js` → `version`) · **Teams:** `Dmpx…` (main account) and `Viz…` (second account) · **Code:** `bot/` → in-game CODE slots 20–44
+> **Version:** `1.239.4-pilot` (branch `gear-plan-v3`: gear plan v3 - ladders, the old chains removed) (`bot/config.js` → `version`) · **Teams:** `Dmpx…` (main account) and `Viz…` (second account) · **Code:** `bot/` → in-game CODE slots 20–44
 
 ## Repository
 
@@ -190,7 +190,7 @@ No config change for solo play (v1.238.4, [team-config.md](docs/architecture/tea
 | Sell into other players' buy orders | `market.sellTo.items: [{ item, level, minPrice, keep }]` |
 | Buy from other players' stands | `market.sellTo.buyFromPlayers` |
 | Ponty buying rules | `market.ponty` (`maxShareOfOwn` 1.2, `maxShareOfPot` 0.2) |
-| Ponty rounds over all servers | `merchantRole.pontyRound.enabled`, `everyHours` (3) |
+| Ponty rounds over all servers | `merchantRole.pontyRound.enabled`, `everyHours` (1) |
 | What the merchant sells to NPCs | `merchantRole.sellList`, `merchantRole.sellBuyable` |
 | What stays in the bag at the bank | `merchantRole.bank.keep` |
 | Share of income for gear | `workshop.gearGoals.budget.incomeShare` (0.7) |
@@ -963,7 +963,7 @@ The merchant ticks every second.
 
 ## 27. Ponty rounds over all servers
 
-`merchantRole.pontyRound`: every third full hour local time (`everyHours: 3` since v1.228.4 - hourly rounds mostly bought nothing and every hop ends a Lost and Found access; in minutes 0–29), or on `/ponty`.
+`merchantRole.pontyRound`: every full hour local time (`everyHours: 1` again since v1.239.4, player decision 2026-11-26: the gear ladders hunt bases, a round takes 2-3 min; from v1.228.4 it was every third hour because hourly rounds mostly bought nothing and every hop ends a Lost and Found access - not used yet; in minutes 0–29), or on `/ponty`.
 
 1. **Prep:** call every fighter for a pickup and serve them; then sell, bank and leave.
 2. **Travel:** hop to each server in `servers` (EU, US, ASIA, PvP; the home server is skipped). On each server:

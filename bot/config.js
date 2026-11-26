@@ -21,7 +21,7 @@ function setWishes(name, entry) {
 }
 
 const config = {
-    version: "1.239.3-pilot",
+    version: "1.239.4-pilot",
 
     // One account per player (2026-11-25, docs/architecture/team-config.md). A new character goes into
     // account.characters; who plays together is leader + team. How a character was started decides its mode: the leader
@@ -610,8 +610,9 @@ const config = {
             // Every server, PvP ones too (worth the risk); the home server is skipped automatically.
             servers: [["EU", "I"], ["EU", "II"], ["EU", "III"], ["EU", "IV"], ["US", "I"], ["US", "II"], ["US", "III"], ["US", "IV"], ["US", "V"], ["ASIA", "I"], ["ASIA", "II"],
                 ["EU", "PVP"], ["US", "PVP"]],
-            // Every hop ends a Lost and Found (Ron) access; hourly rounds mostly found nothing new.
-            everyHours: 3,                     // every third full hour local time (0, 3, 6 ... o'clock)
+            // Hourly again since v1.239.4 (player decision 2026-11-26): the ladders hunt bases (Rugged pieces need many tries),
+            // a round takes 2-3 min; the Lost and Found access a hop ends is not used yet (later: the leader could hold it).
+            everyHours: 1,                     // every full hour local time
             testAt: null,                      // one extra round at this ISO time
         },
         classItems: { priest: ["essenceoflife"], ranger: ["poison"] }, // skill ingredients, sent with every delivery
