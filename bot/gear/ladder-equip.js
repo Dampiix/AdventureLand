@@ -1,0 +1,139 @@
+// =====================================================================
+// gear/ladder-equip.js - gear plan v3 step 4 (docs/architecture/gear-plan-v3.md 7): the fighter's side of the ladders.
+// For a ladder slot that runs (gearPlan.ladders.enabled, onSlots, the class has a ladder there) the equip pass asks the
+// gear evaluation (gear/gear-evaluation.js, the game's own formulas, no target) instead of the guide, the class chains
+// and the "better copy" / "empty slot" rules: the bag piece that raises our damage (priest: healing) per second most
+// goes on - into the weaker ring / earring of a pair. A stop rung worn (or a later one) is never replaced by anything
+// before it, nor by a piece off the ladder. Carried / luck-swap pieces stay off unless they are a rung of our own ladder
+// (the priest's Wanderer's pieces); noEquip items stay off.
+// Our class wishes for a ladder slot are not sent (the merchant's ladder round decides there); carried ones stay.
+// Part of bot_gear: shares gr with the other parts.
+// =====================================================================
+
+const lad = require("./ladders.js");
+const createGearEvaluation = require("./gear-evaluation.js");
+
+module.exports = function install(gr, deps) {
+    const config = deps.config;
+    const util = deps.util;
+    const WEARABLE = deps.WEARABLE;
+    const plan = function () { return config.gearPlan || {}; };
+
+    let ev = null;
+    function evaluation() {
+        if (!ev) ev = createGearEvaluation({
+            G: G,
+            itemProps: function (it, ctype) {
+                const f = typeof calculate_item_properties === "function" ? calculate_item_properties : parent.calculate_item_properties;
+                return f(it, { "class": ctype });
+            },
+            damageMultiplier: util.damageMultiplier,
+        });
+        return ev;
+    }
+    function mainStat() { return (G.classes[character.ctype] || {}).main_stat; }
+    function ladders() { return lad.laddersFor(plan(), character.ctype, mainStat()); }
+
+    // Does the ladder round run for this slot (ladder slot "ring" or character slot "ring1")?
+    function ladderRuns(slot) {
+        const l = plan().ladders;
+        if (!l || !l.enabled || !slot) return false;
+        const s = lad.ladderSlotOf(slot);
+        return (!l.onSlots || l.onSlots.indexOf(s) !== -1) && !!ladders()[s];
+    }
+    function ladderSlotOfItem(name) {
+        const def = G.items[name];
+        if (!def) return null;
+        if (["quiver", "source", "misc_offhand", "shield"].indexOf(def.type) !== -1) return "offhand";
+        return def.type;
+    }
+    // A wish of ours (guide or class chain) for a running ladder slot - not sent; carried pieces stay.
+    function ladderReplacesWish(w) {
+        const s = ladderSlotOfItem(w.name);
+        return !!s && ladderRuns(s) && !gr.isCarry(w.name);
+    }
+
+    // Our profile now (the live stats; short combat buffs are left out by the evaluation).
+    function profileNow() {
+        const slots = {};
+        Object.keys(character.slots || {}).forEach(function (s) {
+            const i = character.slots[s];
+            if (i && i.name && s.indexOf("trade") !== 0) slots[s] = { name: i.name, level: i.level || 0, stat_type: i.stat_type, p: i.p };
+        });
+        const stats = {};
+        ["str", "int", "dex", "vit", "for", "attack", "frequency", "crit", "critdamage", "apiercing", "rpiercing", "armor",
+            "resistance", "max_hp", "max_mp"].forEach(function (k) { stats[k] = character[k]; });
+        return evaluation().profile({ ctype: character.ctype, level: character.level, slots: slots, stats: stats, s: character.s || {} });
+    }
+    // The rung index of a piece on the slot's ladder (-1: off the ladder) and the last stop rung at or before the worn one.
+    function rungOf(rungs, it) {
+        let at = -1;
+        if (it) rungs.forEach(function (r, i) { if (r.name === it.name) at = i; });
+        return at;
+    }
+    function stopAt(rungs, worn) {
+        const w = rungOf(rungs, worn);
+        let s = -1;
+        for (let i = 0; i <= w; i++) if (rungs[i].stop) s = i;
+        return s;
+    }
+
+    // The best ladder upgrade in the bag: { num, slot, gain } or null. slotOk: slots the pass may touch.
+    function ladderEquip(slotOk) {
+        const l = ladders();
+        const running = Object.keys(l).filter(function (s) { return ladderRuns(s); });
+        if (!running.length) return null;
+        let p = null;
+        let best = null;
+        running.forEach(function (s) {
+            const rungs = l[s].rungs;
+            lad.slotsOf(s).forEach(function (cs) {
+                if (slotOk && !slotOk(cs)) return;
+                const worn = character.slots && character.slots[cs];
+                const stop = stopAt(rungs, worn);
+                character.items.forEach(function (item, num) {
+                    const def = item && G.items[item.name];
+                    if (!def || !WEARABLE.includes(def.type) || !gr.usable(def) || ladderSlotOfItem(item.name) !== s) return;
+                    if (gr.NO_EQUIP.has(def)) return;
+                    // A rung of our own ladder goes on even when a swap set carries it too (the priest's Wanderer's pieces are
+                    // rungs and luck-swap pieces); anything else carried or luck-only stays off. minLevel / maxWorn hold for all.
+                    if (rungOf(rungs, item) === -1 ? (gr.isCarry(item.name) || gr.equipBlocked(item, cs)) : (gr.belowMin(item) || gr.overMax(item, cs))) return;
+                    if (stop !== -1 && rungOf(rungs, item) < stop) return; // never back behind a stop rung (nor off the ladder)
+                    if (!p) p = profileNow();
+                    const cand = { name: item.name, level: item.level || 0, stat_type: item.stat_type, p: item.p };
+                    if (evaluation().compare(p, cs, cand, p.slots[cs] || null) <= 0) return;
+                    const slots = Object.assign({}, p.slots);
+                    const before = evaluation().value(p, slots).dps;
+                    slots[cs] = cand;
+                    const gain = before > 0 ? (evaluation().value(p, slots).dps / before - 1) * 100 : 0;
+                    if (!best || gain > best.gain) best = { num: num, slot: cs, gain: gain };
+                });
+            });
+        });
+        return best;
+    }
+    // A bag piece the ladder equip would put on now - kept from the merchant until it is on. The supply asks for every
+    // bag item: the best piece per ladder slot is worked out once per bag / worn state (and at most every 3 s).
+    let wantMemo = { key: "", at: 0, per: {} };
+    function ladderWants(item) {
+        const s = item && ladderSlotOfItem(item.name);
+        if (!s || !ladderRuns(s)) return false;
+        const num = character.items.indexOf(item);
+        if (num === -1) return false;
+        const key = gr.bagKey() + "|" + JSON.stringify(Object.keys(character.slots || {}).map(function (k) {
+            const i = character.slots[k];
+            return i ? k + ":" + i.name + ":" + (i.level || 0) : k;
+        }));
+        if (wantMemo.key !== key || Date.now() - wantMemo.at > 3000) wantMemo = { key: key, at: Date.now(), per: {} };
+        if (!(s in wantMemo.per)) wantMemo.per[s] = ladderEquip(function (cs) { return lad.ladderSlotOf(cs) === s; });
+        const up = wantMemo.per[s];
+        return !!up && up.num === num;
+    }
+
+    Object.assign(gr, {
+        ladderRuns: ladderRuns,
+        ladderReplacesWish: ladderReplacesWish,
+        ladderEquip: ladderEquip,
+        ladderWants: ladderWants,
+    });
+};

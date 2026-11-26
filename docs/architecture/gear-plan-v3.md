@@ -1,9 +1,10 @@
 # Gear plan v3 – ladders per slot and the gear evaluation
 
-Status: **step 3 of 6 built** (2026-11-26, branch `gear-plan-v3`, switched off): the evaluation (`gear/gear-evaluation.js`,
+Status: **steps 1 - 4 built** (2026-11-26, branch `gear-plan-v3`, switched off): the evaluation (`gear/gear-evaluation.js`,
 checked live on the mage: attack / frequency / armor / resistance exact; burn measured), the ladder config
 (`gearPlan.ladders`, `gear/ladders.js`, guide pages) and the merchant's ladder round (`roles/workshop/ladders.js`,
-`scripts/test-ladder-round.cjs`). Not live yet: `ladders.enabled` is false; the fighter's equip pass (step 4) is next. Its own branch (`gear-plan-v3`, a big rebuild – see the
+`scripts/test-ladder-round.cjs`) and the fighter's ladder equip (`gear/ladder-equip.js`, `scripts/test-ladder-equip.cjs`).
+Not live yet: `ladders.enabled` is false; step 5 (live on the branch, orb and helmet first) is next. Its own branch (`gear-plan-v3`, a big rebuild – see the
 branch rule); pushed without asking while on the branch, merged into main after the live comparison.
 Weapons stay on today's system for now (weapon lists, fire-weapon caps, the essence ladder); a ladder for weapons is a
 separate plan afterwards (section 12).
@@ -293,6 +294,11 @@ settles it.
      Rugged piece wins by STR, armor only breaks ties.
 4. **Fighter**: no class wishes for ladder slots, equip pass with `ev.compare` there. Tests: equip pass picks the
    evaluation's better piece, never undoes a stop rung.
+   *Built 2026-11-26* (`gear/ladder-equip.js`): first in the equip pass, the bag piece with the most dps gain for a running
+   ladder slot goes on (pairs: into the weaker slot); a stop rung worn keeps earlier rungs and pieces off the ladder away.
+   Guide rows, chain steps, better-copy and empty-slot rules and the off-stat take-off leave those slots. A carried /
+   luck-swap piece goes on only when it is a rung of our own ladder (the priest's Wanderer's pieces; the mage's swap set
+   stays off). The piece it would put on is kept from the merchant (isReserved); our wishes for those slots are not sent.
 5. **Live on the branch** (Viz team): slot by slot on; snapshots before / after (gear, gold spent, deliveries per
    hour); the merchant's ladder journal.
 6. **Clean-up**: remove the old chains, gear-goal stages, `fromTheBack`, `boxArmor`, `equivalent` for armor; README;

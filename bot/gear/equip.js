@@ -37,12 +37,23 @@ module.exports = function install(gr, deps) {
         gr.equipping = true;
         const wornBefore = JSON.stringify(gr.worn());
         try {
+            // Gear plan v3 (step 4): in a running ladder slot the gear evaluation decides - the best bag piece goes on,
+            // never behind a stop rung. The guide, the class chains and the copy / empty-slot rules below leave those slots.
+            const lu = gr.ladderEquip(slotOk);
+            if (lu) {
+                const li = character.items[lu.num];
+                await equip(lu.num, lu.slot);
+                util.log("gear", "equipped " + li.name + " +" + (li.level || 0) + (li.stat_type ? " " + li.stat_type : "") + " -> " + lu.slot +
+                    " (ladder: +" + (Math.round(lu.gain * 100) / 100) + " % dps)", "green");
+                return;
+            }
+            const free = function (s) { return slotOk(s) && !gr.ladderRuns(s); };
             const rows = (gr.guide().rows || []).filter(function (r) { return r.action && r.action.kind === "equip"; });
             for (const row of rows) {
                 const a = row.action;
                 const item = character.items[a.num];
                 if (!item || item.name !== a.name || (item.level || 0) !== (a.level || 0)) continue; // bag changed meanwhile
-                if (!slotOk(a.slot)) continue;
+                if (!free(a.slot)) continue;
                 if (gr.isCarry(item.name)) continue; // carried for a later mode, not worn
                 if (gr.NO_EQUIP.has(G.items[item.name])) continue;
                 if (equipBlocked(item, a.slot)) continue; // min level, max worn, luck-swap piece (2026-11-22)
@@ -60,7 +71,7 @@ module.exports = function install(gr, deps) {
                 const def = item && G.items[item.name];
                 if (!def || !WEARABLE.includes(def.type) || !gr.usable(def)) continue;
                 const slot = gr.slotsFor(def).find(function (s) {
-                    if (!slotOk(s)) return false;
+                    if (!free(s)) return false;
                     if (equipBlocked(item, s)) return false;
                     const w = character.slots && character.slots[s];
                     if (w && gr.equivalentOf(item, w)) return true;
@@ -78,7 +89,7 @@ module.exports = function install(gr, deps) {
             }
             // A piece further along a class wish chain (e.g. Orb of Strength +1 over
             // Orb of Beginnings +2): the guide doesn't know our chains.
-            const up = gr.chainUpgrade(slotOk);
+            const up = gr.chainUpgrade(free);
             if (up) {
                 const item = character.items[up.num];
                 await equip(up.num, up.slot);
@@ -116,7 +127,7 @@ module.exports = function install(gr, deps) {
                 const def = item && G.items[item.name];
                 if (!def || !WEARABLE.includes(def.type) || !gr.usable(def)) continue;
                 if (gr.isCarry(item.name)) continue;
-                const slot = gr.slotsFor(def).find(function (s) { return slotOk(s) && !(character.slots && character.slots[s]) && !equipBlocked(item, s); });
+                const slot = gr.slotsFor(def).find(function (s) { return free(s) && !(character.slots && character.slots[s]) && !equipBlocked(item, s); });
                 if (!slot) continue;
                 await equip(num, slot);
                 util.log("gear", "equipped " + item.name + " +" + (item.level || 0) + " -> " + slot + " (slot was empty)", "green");
@@ -126,7 +137,7 @@ module.exports = function install(gr, deps) {
             // the merchant passes it on (and fills the slot with something else).
             if (character.esize > 1) {
                 const slot = Object.keys(character.slots || {}).find(function (sl) {
-                    if (!slotOk(sl)) return false;
+                    if (!free(sl)) return false;
                     const w = character.slots[sl];
                     return w && G.items[w.name] && (offStat(G.items[w.name]) || gr.NO_EQUIP.has(G.items[w.name]));
                 });

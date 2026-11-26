@@ -272,6 +272,8 @@ module.exports = function install(gr, deps) {
         gr.nextWishAt = Date.now() + cfg.wishEveryMs;
         gr.wishes = readWishes(guide());
         gr.wishes = gr.wishes.concat(classWishes(gr.wishes));
+        // Gear plan v3: no wishes of ours for a running ladder slot - the merchant's ladder round decides there.
+        gr.wishes = gr.wishes.filter(function (w) { return !gr.ladderReplacesWish(w); });
         const key = JSON.stringify(gr.wishes);
         if (key !== gr.lastWishSent) {
             gr.lastWishSent = key;

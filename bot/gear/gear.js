@@ -26,6 +26,7 @@ const PARTS = [
     require("./luck-swap.js"),
     require("./weapons.js"),
     require("./value.js"),
+    require("./ladder-equip.js"),
 ];
 
 module.exports = function createGear(ctx) {
@@ -170,6 +171,7 @@ module.exports = function createGear(ctx) {
         if (swapSword(item)) return true;
         if (gr.pairPart(item)) return true; // half of a weapon pair that beats our two-hander
         if (gr.keptBook(item) || gr.keptStaff(item)) return true;
+        if (gr.ladderWants(item)) return true; // gear plan v3: the ladder equip puts it on next
         if (gr.wishes.some(function (w) { return w.name === item.name && (item.level || 0) >= w.level; })) return true;
         const carried = gr.chainOf(item.name);
         // A finished carried piece – a stand-in only while the preferred copies are missing.
