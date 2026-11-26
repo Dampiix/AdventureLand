@@ -53,8 +53,10 @@ module.exports = function install(wks, deps) {
             return false;
         }
         // Copies from earlier boxes come first: opening more while 3+ wait only piled up
-        // Rugged pants and coats (2026-11-17).
-        if (wks.waitingBoxArmor() >= 3) return false;
+        // Rugged pants and coats (2026-11-17). Waiting: unworked copies (below +7) of what this box gives.
+        const gives = (G.drops[sources[0]] || []).map(function (d) { return d && d[1]; }).filter(function (n) { return n && G.items[n] && G.items[n].upgrade; });
+        const waiting = gives.reduce(function (sum, n) { return sum + wks.unlockedCopies(n).filter(function (l) { return l < 7; }).length; }, 0);
+        if (waiting >= 3) return false;
         if (character.esize < (ex.keepFree || 8)) return false;
         for (const src of sources) {
             const need = G.items[src].e || 1;

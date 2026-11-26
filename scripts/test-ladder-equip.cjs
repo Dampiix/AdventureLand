@@ -31,7 +31,7 @@ function setup(ctype, level, slots, bag, opts) {
         { str: d.str, int: d.int, dex: d.dex, vit: d.vit, for: raw.for, attack: d.attack, frequency: d.frequency, crit: d.crit,
             critdamage: d.critdamage, apiercing: d.apiercing, rpiercing: d.rpiercing, armor: d.armor, resistance: d.resistance,
             max_hp: d.max_hp, max_mp: d.max_mp });
-    const ladders = Object.assign({}, config0.gearPlan.ladders, { enabled: true, onSlots: (opts && opts.on) || ["orb", "helmet", "gloves", "ring"] });
+    const ladders = Object.assign({}, config0.gearPlan.ladders, { enabled: !(opts && opts.off) });
     const config = { gearPlan: Object.assign({}, config0.gearPlan, { ladders }) };
     const carried = (opts && opts.carry) || [];
     const luckOnly = (opts && opts.luck) || [];
@@ -87,8 +87,8 @@ const PRIEST = { mainhand: I("firestaff", 7), helmet: I("helmet", 8, "int"), che
     check(pick(gr) === "helmet+0 -> helmet", "no helmet: a helmet +0 goes on (" + pick(gr) + ")");
     const gr2 = setup("priest", 70, PRIEST, [I("rabbitsfoot", 0)], { carry: ["rabbitsfoot"] });
     check(pick(gr2) === "none", "priest: the carried Rabbit's Foot (luck swap) is not put on as an orb");
-    const gr3 = setup("mage", 73, Object.assign({}, MAGE, { orb: I("orbofint", 0) }), [I("cave_loaded_die", 0)], { on: ["helmet"] });
-    check(pick(gr3) === "none" && !gr3.ladderRuns("orb") && gr3.ladderRuns("helmet"), "orb not on: the ladder equip leaves it to today's rules");
+    const gr3 = setup("mage", 73, Object.assign({}, MAGE, { orb: I("orbofint", 0) }), [I("cave_loaded_die", 0)], { off: true });
+    check(pick(gr3) === "none" && !gr3.ladderRuns("orb"), "ladders switched off (kill switch): the ladder equip does nothing");
 }
 // our wishes for running ladder slots are not sent
 {
@@ -97,7 +97,8 @@ const PRIEST = { mainhand: I("firestaff", 7), helmet: I("helmet", 8, "int"), che
         "priest: its orb and helmet wishes are left to the ladder round");
     check(!gr.ladderReplacesWish({ name: "rabbitsfoot", level: 0 }) && !gr.ladderReplacesWish({ name: "wcap", level: 0 }),
         "priest: carried wishes (Rabbit's Foot, Wanderer's cap for the swap) stay");
-    check(!gr.ladderReplacesWish({ name: "intbelt", level: 3 }), "priest: a belt wish stays (belt not on)");
+    check(gr.ladderReplacesWish({ name: "intbelt", level: 3 }) && !gr.ladderReplacesWish({ name: "firestaff", level: 8 }),
+        "priest: a belt wish goes to the ladders too, a weapon wish stays");
 }
 
 console.log(failed ? failed + " FAILED" : "all passed");

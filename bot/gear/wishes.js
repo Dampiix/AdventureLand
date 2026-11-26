@@ -237,36 +237,6 @@ module.exports = function install(gr, deps) {
         });
         return list;
     }
-    // A bag piece that is further along a class chain than the worn one: { num, slot }.
-    function chainUpgrade(slotOk) {
-        for (let num = 0; num < character.items.length; num++) {
-            const item = character.items[num];
-            const steps = item && chainOf(item.name);
-            if (!steps || steps.carry || (steps.replace && !reachedStep(steps, item))) continue;
-            const mine = chainProgress(steps, item);
-            const slot = (steps.slots || gr.SLOTS_BY_TYPE[G.items[item.name].type] || []).find(function (s) {
-                if (slotOk && !slotOk(s)) return false;
-                if (gr.equipBlocked(item, s)) return false;
-                const worn = character.slots && character.slots[s];
-                if (!worn || steps.alts.includes(worn.name)) return false; // a worn alternative stays
-                // Never trade a worn stat scroll away (a stat-less Wanderer's Cap over a DEX helmet).
-                if (worn.stat_type && G.items[item.name].stat && item.stat_type !== worn.stat_type) return false;
-                const p = chainProgress(steps, worn);
-                return (p >= 0 || steps.replace) && worn.name !== item.name && mine > p;
-            });
-            if (slot) return { num: num, slot: slot };
-        }
-        return null;
-    }
-    // Would equipping this piece step back on a class chain (guide rows don't know them)?
-    function chainDowngrade(item, slot) {
-        const worn = character.slots && character.slots[slot];
-        const steps = worn && chainOf(worn.name);
-        if (!steps) return false;
-        const p = chainProgress(steps, item);
-        return (p >= 0 || steps.replace) && p < chainProgress(steps, worn);
-    }
-
     function sendWishes() {
         if (!merchant || !cfg.enabled || Date.now() < gr.nextWishAt) return;
         gr.nextWishAt = Date.now() + cfg.wishEveryMs;
@@ -378,8 +348,6 @@ module.exports = function install(gr, deps) {
         carryKept: carryKept,
         carryWish: carryWish,
         classWishes: classWishes,
-        chainUpgrade: chainUpgrade,
-        chainDowngrade: chainDowngrade,
         sendWishes: sendWishes,
         worn: worn,
     });

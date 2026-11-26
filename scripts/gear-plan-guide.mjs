@@ -83,37 +83,11 @@ const arrow = `<div class="ar">→</div>`;
 const ladder = (steps, opts) => `<div class="ladder">${steps.map((s) => step(s, opts)).join(arrow)}</div>`;
 const tuple = (t) => ({ item: t[0], to: t[1] == null ? undefined : t[1], how: t[2] === "craft" ? "craft" : undefined, found: t[2] === "found" });
 
-// ---- the plan per slot ---------------------------------------------------------
+// ---- the plan per slot: the ladders (gear plan v3) ------------------------------------
 const SLOT_LABEL = { helmet: "Helmet", chest: "Chest", pants: "Pants", shoes: "Shoes", gloves: "Gloves", cape: "Cape", earring: "Earrings", ring: "Rings", amulet: "Amulet", belt: "Belt", orb: "Orb", elixir: "Elixir", mainhand: "Main hand", offhand: "Offhand" };
-function slotSteps(slot) {
-    const out = [];
-    if (plan.shop[slot]) out.push({ item: plan.shop[slot], to: plan.caps.armor, scroll: true, how: "NPC shop · gear goals" });
-    for (const w of plan.wishes) {
-        if (w.slot !== slot || w.carry) continue;
-        if (w.steps) w.steps.forEach((s) => out.push({ item: s[0], to: s[1], for: w.for, how: w.how }));
-        else out.push({ item: w.item, to: w.to, from: w.from, for: w.for, how: w.how });
-    }
-    return out;
-}
-const slotAlts = (slot) => plan.wishes.filter((w) => w.slot === slot).flatMap((w) => w.alts || []);
-function commonPage(slots, heading) {
-    let rows = "";
-    for (const slot of slots) {
-        let lad, alt = "", found = "", flags = "";
-        if (slot === "elixir") {
-            lad = `<div class="ladder">${plan.elixirs.options.map((s) => step(s)).join("")}</div><div class="nt">${esc(plan.elixirs.note)}</div>`;
-            flags = `<span class="opt">${plan.elixirs.off ? "off" : "optional"}</span>`;
-        } else {
-            lad = ladder(slotSteps(slot));
-            alt = slotAlts(slot).map((s) => step(s)).join("");
-            found = (plan.found[slot] || []).map((s) => step(s)).join("");
-            if (["earring", "ring"].includes(slot)) flags = `<span class="x2">×2</span>`;
-        }
-        rows += `<tr><td class="sl">${SLOT_LABEL[slot]}${flags}</td><td>${lad}</td><td><div class="col">${alt || '<span class="dash">–</span>'}</div></td><td><div class="col fd">${found || '<span class="dash">–</span>'}</div></td></tr>`;
-    }
-    return `<section class="page common"><h2>${heading}</h2>
-    <p class="sub">Generic pieces use the class's main stat (STR, DEX or INT). Levels are targets; armor stops at +${plan.caps.armor}, weapons at +${plan.caps.weapon}. Coloured tags: only for these classes.</p>
-    <table class="rules"><tr><th></th><th>Ladder – wished and upgraded</th><th>Alternative – valuation decides</th><th>When found</th></tr>${rows}</table></section>`;
+// The class's ladder per slot (the first entry whose for matches, as gear/ladders.js).
+function classLadder(slot, cls) {
+    return ((plan.ladders && plan.ladders.slots && plan.ladders.slots[slot]) || []).find((e) => !e.for || forClasses(e.for).includes(cls)) || null;
 }
 function classPage(cls) {
     const c = plan.classes[cls];
@@ -131,11 +105,16 @@ function classPage(cls) {
         if (only(w.for)) spec.push({ slot: w.slot, kind: w.carry ? "carried" : "wish", s: w.steps ? { item: w.steps.at(-1)[0], to: w.steps.at(-1)[1], how: w.how } : { item: w.item, to: w.to, from: w.from, how: w.how } });
         for (const a of w.alts || []) if (only(a.for)) spec.push({ slot: w.slot, kind: "alternative", s: a });
     }
-    for (const [slot, list] of Object.entries(plan.found)) for (const f of list) if (only(f.for)) spec.push({ slot, kind: "when found", s: f });
     // Bonus (gearPlan.bonus, 2026-11-26): carried for an extra, not for the class's own strength - the luck swap sets.
     const bonusHtml = (plan.bonus || []).filter((w) => only(w.for)).map((w) => `<div class="spr"><span class="sk">${SLOT_LABEL[w.slot] || w.slot}</span>${step({ item: w.item, to: w.to, how: w.how }, { cls, noChips: true })}<span class="kd">${w.count > 1 ? "carried ×" + w.count : "carried"}</span></div>`).join("");
     const specHtml = spec.map(({ slot, kind, s }) => `<div class="spr"><span class="sk">${SLOT_LABEL[slot] || slot}</span>${step(s, { cls, noChips: true })}<span class="kd">${kind}</span></div>`).join("");
-    const generic = ["earring", "ring", "amulet", "belt"].map((sl) => { const w = plan.wishes.find((x) => x.slot === sl); return step({ item: w.item, to: w.to }, { cls }); }).join("");
+    // The end of each ladder of this class (its last rung).
+    const generic = Object.keys((plan.ladders && plan.ladders.slots) || {}).map((sl) => {
+        const e = classLadder(sl, cls);
+        if (!e || !e.ladder.length) return "";
+        const r = e.ladder[e.ladder.length - 1];
+        return `<div class="spr"><span class="sk">${SLOT_LABEL[sl] || sl}</span>${step({ item: r[0], to: r[1], note: r[2] ? "stop" : undefined }, { cls, noChips: true })}</div>`;
+    }).join("");
     const sw = (chart.swaps[cls] || []).map((n) => `<div class="sw">${icon(n, 24)}<span>${esc(title(n))}</span></div>`).join("");
     const rules = (c.rules || []).map((t) => `<li>${esc(t)}</li>`).join("");
     return `<section class="page cls" style="--acc:${COLOR[cls]}">
@@ -144,7 +123,7 @@ function classPage(cls) {
       ${rules ? `<div class="mode"><h3>Our own rules</h3><ul class="ov">${rules}</ul></div>` : ""}
       <div class="mode"><h3>Class specifics</h3><div class="specs">${specHtml || "<p class=dash>none</p>"}</div></div>
       ${bonusHtml ? `<div class="mode"><h3>Bonus – luck swap</h3><div class="specs">${bonusHtml}</div></div>` : ""}</div>
-    <div class="right"><h3>Jewelry end goals</h3><div class="gen">${generic}</div>
+    <div class="right"><h3>Ladder ends</h3><div class="specs">${generic}</div>
       ${sw ? `<h3>Swapouts in the community chart</h3><div class="swl">${sw}</div>` : ""}</div></div></section>`;
 }
 // Gear plan v3 (docs/architecture/gear-plan-v3.md): the ladders per slot - one row per entry, its classes, the rungs
@@ -169,23 +148,22 @@ function laddersPage(slots, part) {
 }
 const decisions = Object.entries(plan.decisions || {}).map(([d, list]) => `<li><b>${esc(d)}:</b> ${list.map(esc).join(" · ")}</li>`).join("");
 const cover = `<section class="page cover"><h1>Gear Plan <span class="dr">v${esc(plan.version)}</span></h1>
-<p class="lead">${esc(plan.about)} The bot builds its class wishes from exactly this plan (bot/config.js, gearPlan).</p>
+<p class="lead">${esc(plan.about)} The bot follows exactly this plan (bot/config.js, gearPlan): the ladders for armor, cape, orb and jewelry, the weapon lists for weapons.</p>
 <h3>How the bot uses it</h3><ol class="pr">${plan.principles.map((p) => `<li>${esc(p)}</li>`).join("")}</ol>
 <div class="legend">
- <div><h3>Ladder</h3><p>Left to right. The bot wishes for the next step and upgrades what it wears up to the step's level; an earlier step is the stand-in for a later one.</p></div>
- <div><h3>Alternative</h3><p>A different item for the same slot, worn when the game's valuation rates it higher. While one is worn, the ladder of its slot pauses.</p></div>
- <div><h3>When found</h3><p>Event, boss and box items. Worn when we have them and they rate higher – never farmed or bought on purpose.</p></div>
+ <div><h3>Ladder</h3><p>Left to right, each item with its highest level. The merchant builds, from the back, the first rung that beats what the fighter wears now – at the lowest level that does – and delivers it at once.</p></div>
+ <div><h3>Stop</h3><p>Once a stop rung (or a later one) is worn, nothing before it comes back – the Wanderer's pieces of the chest opener, the end items.</p></div>
+ <div><h3>Hunt</h3><p>A better rung we can't build from our copies is looked for: Ponty, players' stands, buy orders, the farm list – one copy per item and visit.</p></div>
 </div>
-${decisions ? `<h3>Decisions</h3><ul class="pr dec">${decisions}</ul>` : ""}
 <p class="src">Updated ${esc(plan.updated)} · bot v${esc(config.version)} · icons and names: Adventure Land game data v${G.version}</p></section>`;
 
 const body = [cover,
-    commonPage(["helmet", "chest", "pants", "shoes", "gloves", "cape"], "Every class – armor"),
-    commonPage(["earring", "ring", "amulet", "belt", "orb", "elixir"], "Every class – jewelry, orb and elixir"),
     laddersPage(["helmet", "chest", "pants"], "helmet, chest, pants"),
     laddersPage(["gloves", "shoes", "cape", "offhand"], "gloves, shoes, cape, offhand"),
     laddersPage(["orb", "ring", "earring", "amulet", "belt"], "orb and jewelry"),
-    ...CLASSES.map(classPage)].join("\n");
+    ...CLASSES.map(classPage),
+    // The decisions on a page of their own (gear plan v3: the list outgrew the cover).
+    decisions ? `<section class="page cover"><h2>Decisions</h2><ul class="pr dec">${decisions}</ul></section>` : ""].join("\n");
 for (const s of usedSets) await sheet(s);
 const css = await readFile(path.join(dir, "gear-plan.css"), "utf8");
 const vars = `:root{${[...usedSets].map((s) => `--s-${s || "pack_20"}:url(${sheetData[s]})`).join(";")}}`;

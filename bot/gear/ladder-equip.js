@@ -1,6 +1,6 @@
 // =====================================================================
 // gear/ladder-equip.js - gear plan v3 step 4 (docs/architecture/gear-plan-v3.md 7): the fighter's side of the ladders.
-// For a ladder slot that runs (gearPlan.ladders.enabled, onSlots, the class has a ladder there) the equip pass asks the
+// For a ladder slot that runs (gearPlan.ladders.enabled, the class has a ladder there) the equip pass asks the
 // gear evaluation (gear/gear-evaluation.js, the game's own formulas, no target) instead of the guide, the class chains
 // and the "better copy" / "empty slot" rules: the bag piece that raises our damage (priest: healing) per second most
 // goes on - into the weaker ring / earring of a pair. A stop rung worn (or a later one) is never replaced by anything
@@ -38,8 +38,7 @@ module.exports = function install(gr, deps) {
     function ladderRuns(slot) {
         const l = plan().ladders;
         if (!l || !l.enabled || !slot) return false;
-        const s = lad.ladderSlotOf(slot);
-        return (!l.onSlots || l.onSlots.indexOf(s) !== -1) && !!ladders()[s];
+        return !!ladders()[lad.ladderSlotOf(slot)];
     }
     function ladderSlotOfItem(name) {
         const def = G.items[name];

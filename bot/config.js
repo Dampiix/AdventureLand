@@ -21,7 +21,7 @@ function setWishes(name, entry) {
 }
 
 const config = {
-    version: "1.239.2-pilot",
+    version: "1.239.3-pilot",
 
     // One account per player (2026-11-25, docs/architecture/team-config.md). A new character goes into
     // account.characters; who plays together is leader + team. How a character was started decides its mode: the leader
@@ -233,24 +233,23 @@ const config = {
     },
 
     // =================================================================
-    // Gear plan: the ONE place for our gear progression. Class wishes are built from `wishes` (chainsFor, called by
-    // gear/) and `equivalent`; scripts/gear-plan-guide.mjs renders the block as docs/gear-guide/gear-plan.pdf.
+    // Gear plan: the ONE place for our gear progression. Armor, cape, orb and jewelry: `ladders` (gear plan v3,
+    // docs/architecture/gear-plan-v3.md); weapons: `weapons` / `weaponCaps` and the class modes; carried pieces:
+    // `wishes` with carry and `bonus` (chainsFor, called by gear/). scripts/gear-plan-guide.mjs renders the block as
+    // docs/gear-guide/gear-plan.pdf.
     // Items: "{stat}" = the class's main stat (str/int/dex). `for`: a class or a group.
     // =================================================================
     gearPlan: {
-        version: "2.0",
+        version: "3.0",
         updated: "2026-11-26",
         about: "General gear progression rules the bot follows. Derived from the community chart and our own decisions.",
         principles: [
-            "Every slot has a ladder: base -> better pieces -> end goal. Each step has a target upgrade level.",
-            "Keep upgrading instead of waiting: the worn piece goes up to its cap until the next step is in hand.",
-            "The game's progression valuation decides what is better (the bot's equip pass already uses it). The plan only says what to wish for and what stands in.",
-            "A missing item is replaced by its stand-in (e.g. green Lolipop Mace for the orange one).",
-            "Wish: shop, craft and farmable drops are pursued actively. Found: event and boss items are worn when we have them, never chased.",
-            "Item stages: an item goes up level by level across the team - e.g. STR rings +4 are wished only once every STR-ring wish at +3 is fulfilled. Different items never block each other.",
-            "A worn alternative pauses the ladder of its slot: while e.g. a Loaded Die is worn, no class orb is built.",
-            "Shop weapons stop at +8 and only while no better copy is there (a worn Fiery Blade +7 already beats a Blade +8: 54 + burn vs 50). Above that the fire weapon ladder is the way up.",
-            "Wanderer's set: each piece has the stats of the shop piece of its slot plus a little (cap +120 HP, attire +80 MP, breeches +1 speed) and the set bonus (2: +200 HP, 3: +100 MP, 4: +10% gold, 5: +16 luck). Only the chest opener (priest) runs it (2026-11-23): it wishes its pieces actively (2026-11-20); once its Wanderer goals are done, spare copies are sold. The mage carries a +0 set as its luck swap set (2026-11-26).",
+            "Every slot has a ladder per class: items worst to best, each with its highest level; a stop rung is never undone.",
+            "The merchant builds, from the back, the first rung that beats what the fighter wears now - at the lowest level that does - and delivers it at once.",
+            "Better is the game's own formula: damage per second (the priest: healing), no target, no zone bonus; ties go to armor, resistance, HP.",
+            "What would be better but can't be built from our copies is hunted: Ponty, players' stands, buy orders, the farm list - one copy per item and visit, never more bases than the ladder keeps.",
+            "The fighter puts on what the same evaluation calls better; carried pieces (luck swap sets, mode weapons) stay in the bag.",
+            "Weapons keep their own lists: shop weapons through the gear goals, drop and fire weapons through the weapon lists and the essence ladder.",
         ],
         decisions: {
             "2026-11-19": [
@@ -277,6 +276,9 @@ const config = {
                 "Rugged +0 copies nobody wears and nobody wishes are sold (e.g. Rugged Coats after the warrior's Dracul's Attire).",
             ],
             "2026-11-26": [
+                "Gear plan v3: ladders per slot and class with max levels and stop rungs, the game's formulas decide (gear evaluation); the old chains, armor gear goals, box armor and equivalents are gone.",
+                "Ladders: Orb of stat to +3, Winged Boots to +7, the Loaded Die the damage classes' end, Sucker Punch and Knife Belt stop rungs, the priest's Wanderer's pieces stop rungs (a replaced one stays for the luck swap).",
+                "The merchant reads only what is worn; hunts for every better rung in parallel; Ponty one copy per item and visit.",
                 "The mage carries a +0 Wanderer's set as its luck swap set (the +16 luck is the five-piece set bonus; the level adds none).",
                 "Gear plan split: `wishes` for the class's own strength, `bonus` for extras (the luck swap sets).",
                 "Predefined sets (SETS, setItems, setWishes at the top of config.js) - the Wanderer's set first; later e.g. a default kit for every class.",
@@ -318,7 +320,6 @@ const config = {
                 return e;
             });
         },
-        caps: { armor: 8, weapon: 9 }, // for the gear plan PDF only (scripts/gear-plan-guide.mjs); the bot uses workshop.gearGoals
         // Weapon lists, worst to best: the merchant upgrades the last item we hold while a step beats the weaker worn weapon
         // (util.weaponPower), else the one before it. The front shop weapon: gear goals; material weapons: materialGoals.
         weapons: {
@@ -331,69 +332,15 @@ const config = {
         },
         // Highest level the list items are upgraded to (per item, else default).
         weaponCaps: { default: 7, fireblade: 7, firestaff: 7, firebow: 7 }, // fire weapons capped at +7 (2026-11-25, see materialGoals)
-        // Shop armor per slot: gear goals push the worn piece through workshop.gearGoals.stages - no wish needed.
-        shop: { helmet: "helmet", chest: "coat", pants: "pants", shoes: "shoes", gloves: "gloves" },
-        // A piece that replaces the worn shop piece of its slot at the same level or higher.
-        equivalent: { wcap: "helmet", wattire: "coat", wbreeches: "pants", wshoes: "shoes", wgloves: "gloves" },
-        // Equivalents run with the armor goals for this group (built to the worn shop piece's level, then replace it).
-        parallel: "opener",
-        // ...and crafted only when every ingredient is in stock (never a reason to farm; market.buy keeps materials coming).
+        // Crafted only when every ingredient is in stock (never a reason to farm; market.buy keeps materials coming) - the
+        // ladder round counts these as bases it can get.
         craftFromStock: ["wcap", "wattire", "wbreeches", "wgloves", "wshoes"],
-        // Wish chains, in wish order. `item` + `to` (and `from`: one step per level from..to) or
-        // `steps`: [[item, level], ...]. replace: worn over pieces outside the chain; anytime: not
-        // only after the shop gear is done; alts: worn alternatives pause the chain; carry: kept
-        // in the bag for a mode (count copies, insteadOf: stand-in for another carried item).
+        // Carried pieces (gear plan v3: everything worn comes from the ladders): kept in the bag for a mode. `item` + `to`,
+        // `count` copies, `insteadOf`: a stand-in for another carried item.
         wishes: [
-            { slot: "cape", item: "cape", to: 0, single: true, how: "exchange: 40 Leather" },
-            // Tanks take the Winged Boots after their Rugged Shoes +8 (tank shoes chain below).
-            { slot: "shoes", item: "wingedboots", to: 7, replace: true, for: "nontank", how: "craft: Shoes + 20 Magical Feathers" },
-            { slot: "offhand", steps: [["quiver", 0], ["quiver", 7], ["quiver", 8]], for: "ranger", how: "craft: Armadillo Scale + 200 Bee Wings" },
-            // Orb (player decision 2026-11-26): the Loaded Die (crit 8, crit damage 10) is the end goal of every damage class -
-            // warrior, ranger, rogue, mage and (as the community chart says) paladin; for the priest it stays an alternative.
-            { slot: "orb", steps: [["orbg", 0], ["orbg", 1], ["orbof{stat}", 0], ["cave_loaded_die", 0]], for: ["warrior", "ranger", "rogue", "mage", "paladin"],
-                how: "craft (Cole) / Loaded Die: craft 10 Cave Amber + 8 Seashells + 2 Reef Glass, or the cave shop" },
-            { slot: "orb", steps: [["orbg", 0], ["orbg", 1], ["orbof{stat}", 0]], alts: [{ item: "cave_loaded_die", how: "craft: 10 Cave Amber + 8 Seashells + 2 Reef Glass" }], for: "priest", how: "craft (Cole)" },
-            // Rings: main-stat rings +2 -> +4, then the crafted seals +2 (12 main stat vs 10). Sucker Punch: ranger only.
-            { slot: "ring", item: "{stat}ring", from: 2, to: 4, replace: true, anytime: true, for: ["ranger", "rogue", "mage", "paladin"],
-                alts: [{ item: "suckerpunch", for: "ranger", how: "drop: crabs" }] },
-            { slot: "ring", steps: [["strring", 2], ["strring", 3], ["strring", 4], ["emberseal", 2]], replace: true, anytime: true, for: "warrior",
-                how: "craft: STR ring +2 + ember core + 6 essence of fire" },
-            { slot: "ring", steps: [["intring", 2], ["intring", 3], ["intring", 4], ["glacierseal", 2]], replace: true, anytime: true, for: "priest",
-                how: "craft: INT ring +2 + frost core + 6 essence of frost" },
-            { slot: "earring", item: "{stat}earring", from: 2, to: 4, replace: true, anytime: true, for: ["warrior", "ranger", "rogue", "mage", "paladin"] },
-            // Moonshard +2: 12.5 INT + 160 MP (an INT earring +4 has 11).
-            { slot: "earring", steps: [["intearring", 2], ["intearring", 3], ["intearring", 4], ["moonshardearring", 2]], replace: true, anytime: true, for: "priest",
-                how: "craft: INT earring +2 + 8 void thread + 40 bat wings + 4 essence of ether" },
-            { slot: "amulet", item: "{stat}amulet", from: 2, to: 4, replace: true, anytime: true },
-            { slot: "belt", item: "{stat}belt", from: 0, to: 4, replace: true, anytime: true, how: "map drop: Spooky Town", for: ["warrior", "priest", "rogue", "mage", "paladin"],
-                alts: [{ item: "knifebelt", for: "rogue", how: "craft - gives Fan of Knives" }] },
-            // Ranger: DEX belt +4, then the Wind Belt +2 (16 DEX like the belt +4, plus armor and speed).
-            { slot: "belt", steps: [["dexbelt", 0], ["dexbelt", 1], ["dexbelt", 2], ["dexbelt", 3], ["dexbelt", 4], ["windbelt", 2]], replace: true, anytime: true, for: "ranger",
-                how: "craft: DEX belt +2 + 40 storm feathers + 4 essence of ether" },
-            // Tanks: Rugged set from armor boxes, +7 then +8, worn over the shop piece once the shop gear is done.
-            { slot: "helmet", steps: [["helmet1", 7], ["helmet1", 8]], replace: true, for: "tank", how: "armor box" },
-            { slot: "pants", steps: [["pants1", 7], ["pants1", 8]], replace: true, for: "tank", how: "armor box" },
-            // Warrior gloves: Rugged +8, then the Fiery Gloves (+7, then +8 - never more than one level below).
-            { slot: "gloves", steps: [["gloves1", 7], ["gloves1", 8], ["fierygloves", 7], ["fierygloves", 8]], replace: true, for: "warrior",
-                how: "armor box / craft: gloves + 20 feathers + 2 essence of fire" },
-            { slot: "gloves", steps: [["gloves1", 7], ["gloves1", 8]], replace: true, for: "paladin", how: "armor box" },
-            // Warrior chest: Rugged +7, then Dracul's Attire from +7 (no stat drop below +7), then +8 slowly
-            // (workshop.dailyTries). No Rugged Coat +8 - the Attire replaces it.
-            { slot: "chest", steps: [["coat1", 7], ["mcape", 7], ["mcape", 8]], replace: true, for: "warrior", how: "armor box / drop: Dracul, Ms. Dracul" },
-            { slot: "chest", steps: [["coat1", 7], ["coat1", 8]], replace: true, for: "paladin", how: "armor box" },
-            { slot: "shoes", steps: [["shoes1", 7], ["shoes1", 8], ["wingedboots", 7]], replace: true, for: "tank", how: "armor box / craft: shoes + 20 magical feathers" },
-            // Priest (chest opener): Wanderer's pieces +8 once its shop gear is done; the shoes stand in for Winged Boots.
-            { slot: "chest", item: "wattire", to: 8, replace: true, for: "priest", how: "Ponty / craft" },
-            { slot: "pants", item: "wbreeches", to: 8, replace: true, for: "priest", how: "Ponty / craft" },
-            { slot: "gloves", steps: [["wgloves", 8], ["fierygloves", 7], ["fierygloves", 8]], replace: true, for: "priest", how: "Ponty / craft" },
-            // Ranger gloves: Thundergrips, crafted from Gloves of the Hunter Ranger +6 (8 Monster Tokens).
-            { slot: "gloves", steps: [["thundergrips", 7], ["thundergrips", 8]], replace: true, for: "ranger",
-                how: "craft: hunter gloves +6 + 80 storm feathers + 12 essence of ether" },
             // Ranger AoE: Poucher and Alloy Quiver are held in the bag for a later AoE mode.
             { slot: "mainhand", item: "pouchbow", to: 7, carry: true, for: "ranger", how: "craft: bow + Pouch of Poof" },
             { slot: "offhand", item: "alloyquiver", to: 0, carry: true, for: "ranger", how: "drop: targetrons 1:4,000" },
-            { slot: "shoes", item: "wshoes", to: 8, replace: true, for: "priest", how: "Ponty / craft",
-                alts: [{ item: "wingedboots", how: "craft: Shoes + 20 Magical Feathers" }] },
             // Warrior Agitate mode: two orange Lolipop Maces carried; green ones stand in (weapons: gearPlan.weapons).
             { slot: "mainhand", item: "ololipop", to: 7, carry: true, count: 2, for: "warrior", how: "drop: Jr." },
             { slot: "mainhand", item: "glolipop", to: 7, carry: true, count: 2, insteadOf: "ololipop", for: "warrior", how: "drop: Green Jr." },
@@ -417,15 +364,12 @@ const config = {
         // Gear plan v3 (docs/architecture/gear-plan-v3.md, player decisions 2026-11-26): per slot one ladder per class,
         // worst -> best, each rung [item, max level, stop]. The merchant builds, from the back, the first rung whose item
         // at some level <= max beats what the fighter wears now (gear/gear-evaluation.js: the game's own formulas, no
-        // target); stop: once worn (or a later rung), earlier rungs never come back. "{stat}" = the class's main stat;
-        // for: a class or a group; the first entry whose for matches is the class's ladder (gear/ladders.js). Rings and
-        // earrings are pairs. enabled: false = today's wishes / gear goals rule (roles/workshop/ladders.js; the fighters
-        // send their stats with the wishes for the evaluation).
+        // target); stop: once worn (or a later rung), earlier rungs never come back. Better rungs it can't build are hunted
+        // (Ponty, stands, buy orders, farm list). "{stat}" = the class's main stat; for: a class or a group; the first entry
+        // whose for matches is the class's ladder (gear/ladders.js). Rings and earrings are pairs. The fighters send their
+        // stats with the wishes for the evaluation.
         ladders: {
-            enabled: true, // live test on the gear-plan-v3 branch since v1.239.0 (2026-11-26): orb and helmet
-            // The slots the ladder round runs for (missing = all): orb and one armor slot first (plan step 3/5).
-            // orb + helmet first, shoes for the player's Winged Boots test, every slot since 2026-11-26 evening (player decision).
-            onSlots: ["helmet", "chest", "pants", "gloves", "shoes", "cape", "offhand", "orb", "ring", "earring", "amulet", "belt"],
+            enabled: true, // the kill switch: false = no armor / jewelry progression at all (there is no old way any more)
             slots: {
                 helmet: [
                     { for: "tank", ladder: [["helmet", 8], ["helmet1", 8]] },
@@ -437,7 +381,8 @@ const config = {
                     { for: "warrior", ladder: [["coat", 8], ["coat1", 7], ["mcape", 8, true]] },
                     { for: "paladin", ladder: [["coat", 8], ["coat1", 8]] },
                     { for: "priest", ladder: [["coat", 8], ["wattire", 8, true]] },
-                    { for: ["ranger", "rogue", "mage"], ladder: [["coat", 8]] },
+                    { for: "ranger", ladder: [["coat", 9]] }, // the ranger's coat to +9 (was gearGoals.capBy, 2026-11-22)
+                    { for: ["rogue", "mage"], ladder: [["coat", 8]] },
                 ],
                 pants: [
                     { for: "tank", ladder: [["pants", 8], ["pants1", 8]] },
@@ -484,20 +429,6 @@ const config = {
                     { for: ["warrior", "priest", "mage", "paladin"], ladder: [["{stat}belt", 4]] },
                 ],
             },
-        },
-        // Not wished: worn when we have them and the valuation rates them higher.
-        found: {
-            helmet: [{ item: "fury", for: "physical" }, { item: "xhelmet" }],
-            chest: [{ item: "tshirt9" }, { item: "vattire", for: "caster" }, { item: "cdragon", for: "tank" }],
-            pants: [{ item: "fallen", for: ["warrior", "rogue"] }, { item: "starkillers", for: "caster" }],
-            shoes: [{ item: "wshoes", for: "nontank" }],
-            gloves: [{ item: "supermittens" }, { item: "mpxgloves", for: ["paladin", "priest", "rogue"] }],
-            cape: [{ item: "horsecape" }, { item: "ecape" }, { item: "vcape" }, { item: "gcape", for: "priest" }],
-            earring: [{ item: "cearring" }, { item: "moonshardearring", for: "mage" }, { item: "frostfang" }, { item: "molesteeth" }],
-            ring: [{ item: "cring", for: "caster" }, { item: "zapper", for: "priest" }, { item: "vring", for: "warrior" }, { item: "emberseal", for: "paladin" }],
-            amulet: [{ item: "mpxamulet", for: ["paladin", "rogue"] }, { item: "keepsakependant", for: "paladin" }, { item: "gloampendant", for: "rogue" }],
-            belt: [],
-            orb: [{ item: "rabbitsfoot", for: "priest" }],
         },
         // Documentation only - the bot follows config.elixirs.
         elixirs: { off: true, note: "Superseded by config.elixirs (2026-11-23): Liquid Luck for the priest, main stat tier 0 for the others.", options: [{ item: "pumpkinspice", for: "physical" }, { item: "elixirluck", for: "priest" }] },
@@ -574,8 +505,6 @@ const config = {
         // Ladder pot: income share (last 24 h) for the materialGoals "ladder" budget; optional extra: { amount, until }.
         // (The 25M extra for the 100M bank slot, 2026-11-25 until 23:12Z, was removed after its review on 2026-11-26.)
         bruteForce: { incomeShare: 0.25 },
-        // Box armor: spare Rugged copies are upgraded towards upTo while wished; sold once nobody needs them.
-        boxArmor: { names: ["helmet1", "gloves1", "pants1", "coat1", "shoes1"], upTo: 8 },
         // At most this many upgrade tries per day for "item:level" (rare copies).
         dailyTries: { "mcape:8": 3 },
         // Shared material: a recipe waits while an item listed before it (or a material weapon goal) is still wished.
@@ -593,13 +522,12 @@ const config = {
         },
         // The workshop never spends below share x the merchant's highest gold of the last 24 h (at most max).
         keepGold: { share: 0.2, max: 5000000 },
-        // Gear goals: when idle, the merchant pushes worn shop armor and weapons to `upTo` with the main-stat scroll.
+        // Gear goals: worn shop weapons to `upTo` (armor: the ladders since gear plan v3).
         gearGoals: {
-            upTo: 8,                  // weapons and the "shop gear done" mark for class wishes
-            stages: [7, 8],           // team-wide: every fighter's shop gear reaches a stage before anyone goes on
-            capBy: { ranger: { chest: 9 } }, // per-piece caps once the whole team is through the stages
+            upTo: 8,                  // shop weapons
+            stages: [7, 8],           // team-wide: every fighter's shop weapons reach a stage before anyone goes on
             // offhand: a second shop weapon (dual wield) goes to upTo too; shields, books, quivers stay out.
-            slots: ["helmet", "chest", "pants", "shoes", "gloves", "mainhand", "offhand"],
+            slots: ["mainhand", "offhand"],
             weapons: [], // drop weapons: materialGoals and gearPlan.weapons
             // The gear pot: incomeShare of the last 24 h of income (minus consumables); everything on gear pays from it.
             budget: {
@@ -647,7 +575,7 @@ const config = {
         sellList: [
             "slimestaff", "mushroomstaff",
             { name: "stinger", maxLevel: 2 }, // +3 and up are rogue daggers
-            // Wanderer's set: sold only when no fighter can use the copy (workshop.equivalentWanted).
+            // Wanderer's set: sold only when no ladder keeps the copy (workshop.isLadderStock) and no swap set carries it.
             "wcap", "wshoes", "wattire", "wbreeches", "wgloves",
             "snowball",
             { name: "hpamulet", maxLevel: 10 },

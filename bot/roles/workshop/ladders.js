@@ -4,7 +4,7 @@
 // first rung that beats what the fighter wears now - gear/gear-evaluation.js, the game's own formulas, no target) becomes
 // one wish { name, level, stat, ladder: slot, gain, full }. It runs through the usual wish pipeline (wishList: develop,
 // budget, earmarks, Ponty, delivery); the fighter's own wishes for that slot are dropped, carried / bonus items stay.
-// Switch: gearPlan.ladders.enabled and gearPlan.ladders.onSlots (the slots it runs for; missing = all).
+// Switch: gearPlan.ladders.enabled (a kill switch since step 6: the old chains / armor goals are gone).
 // Kept for the ladders: copies of an item on a team fighter's ladder up to the rung's max (bases for later steps) - not
 // past a stop rung the fighter already wears, upgrade items only as many as fighters need it (+1 to build from).
 // The fighter sends its stats with the wishes (gear/wishes.js); without them its ladder slots wait.
@@ -32,9 +32,7 @@ module.exports = function install(wks, deps) {
     // Does the ladder round run for this ladder slot (helmet, ring, ...) or character slot (ring1)?
     function ladderOn(slot) {
         if (!laddersEnabled() || !slot) return false;
-        const s = lad.ladderSlotOf(slot);
-        const on = plan().ladders.onSlots;
-        return !!(plan().ladders.slots || {})[s] && (!on || on.indexOf(s) !== -1);
+        return !!(plan().ladders.slots || {})[lad.ladderSlotOf(slot)];
     }
     // Does the ladder round run for this fighter's slot (its class has a ladder there and the slot is on)?
     function ladderRuns(f, slot) {
@@ -104,8 +102,10 @@ module.exports = function install(wks, deps) {
         });
         return levels;
     }
+    // A base we can get without a drop: the NPC shop, a craft from stock, a box we hold that gives it (Rugged armor from
+    // armor boxes: the wish's develop opens one, exchange.js openSourceFor).
     function buyable(name) {
-        return !!(wks.sellerOf(name) || wks.craftableFromStock(name));
+        return !!(wks.sellerOf(name) || wks.craftableFromStock(name) || (wks.heldBoxFor && wks.heldBoxFor(name)));
     }
 
     // The ladder wishes of a fighter (cached for a few seconds: wishList runs many times per round), and its hunts:
@@ -160,7 +160,7 @@ module.exports = function install(wks, deps) {
             if (hk) util.log("workshop", "ladder " + util.shortName(f) + " looking for: " + hk, "white");
             // Drops we can only farm go on the farm list (as a failed wish did before the ladders) - for fighters playing now.
             if (wks.fighters && wks.fighters().indexOf(f) !== -1) hunts.forEach(function (x) {
-                if (!wks.sellerOf(x.name) && !G.craft[x.name] && !(wks.tokenOffer && wks.tokenOffer(x.name))) wks.noteShortage(x.name, 0);
+                if (!wks.sellerOf(x.name) && !G.craft[x.name] && !(wks.tokenOffer && wks.tokenOffer(x.name)) && !(wks.heldBoxFor && wks.heldBoxFor(x.name))) wks.noteShortage(x.name, 0);
             });
         }
         memo[f] = { at: Date.now(), list: list, hunts: hunts };
@@ -193,9 +193,9 @@ module.exports = function install(wks, deps) {
         return !carriedNames(f)[w.name];
     }
 
-    // Kept as a base for a later ladder step (never sold): the item is on a team fighter's ladder for a running slot, the
-    // copy is not above that rung's max, the fighter has not passed a stop rung after it, and (upgrade items) it is
-    // among the best copies we need - one per such fighter, plus one to build from.
+    // Kept as a base for a later ladder step (never sold): the item is on a team fighter's ladder, the fighter has not
+    // passed a stop rung after it, and (upgrade items) the copy is among the best we need - one per such fighter slot,
+    // plus one to build from. A copy above the rung's max is kept too: it is delivered as it is.
     function isLadderStock(item) {
         if (!laddersEnabled() || !item || !G.items[item.name]) return false;
         const s = ladderSlotOfItem(item.name);
@@ -207,15 +207,14 @@ module.exports = function install(wks, deps) {
         const better = wks.unlockedCopies(item.name).filter(function (l) { return l > lvl; }).length;
         return better < need + 1;
     }
-    // Fighter slots that still need this item at this level: on their ladder, not above the rung's max, no stop rung
-    // after it already worn.
+    // Fighter slots that still need this item: on their ladder, no stop rung after it already worn.
     function ladderNeed(name, lvl, s) {
         let need = 0;
         ((config.team && config.team.fighters) || []).forEach(function (f) {
             const l = laddersOf(f)[s];
             if (!l) return;
             const at = l.rungs.map(function (r) { return r.name; }).lastIndexOf(name);
-            if (at === -1 || lvl > l.rungs[at].level) return;
+            if (at === -1) return;
             const eq = wks.worn[f] || {};
             const passed = lad.slotsOf(s).every(function (cs) {
                 const w = eq[cs];
@@ -231,7 +230,7 @@ module.exports = function install(wks, deps) {
     // For a look from the console (BOT_CMD_CTX.workshop.ladderState()): per fighter its stats' age, the profile's
     // residuals and the ladder wishes now.
     function ladderState() {
-        const out = { enabled: laddersEnabled(), onSlots: (plan().ladders || {}).onSlots || null, fighters: {} };
+        const out = { enabled: laddersEnabled(), fighters: {} };
         Object.keys(wks.classes).forEach(function (f) {
             const st = wks.fighterStats && wks.fighterStats[f];
             const p = profileOf(f);
@@ -244,8 +243,23 @@ module.exports = function install(wks, deps) {
         return out;
     }
 
+    // Armor on a ladder that no fighter needs any more (gear plan v3 step 6 - replaces the old orphan-stat, done-box-armor
+    // and outgrown-goal rules): an upgrade item on some team fighter's ladder that is not ladder stock. Jewelry (compound
+    // items) keeps its own rules (auto-compound, sellTo).
+    function isLadderSpare(item) {
+        if (!laddersEnabled() || !item || !G.items[item.name] || G.items[item.name].compound) return false;
+        const s = ladderSlotOfItem(item.name);
+        if (!s || !ladderOn(s)) return false;
+        const onLadder = ((config.team && config.team.fighters) || []).some(function (f) {
+            const l = laddersOf(f)[s];
+            return !!l && l.rungs.some(function (r) { return r.name === item.name; });
+        });
+        return onLadder && !isLadderStock(item);
+    }
+
     Object.assign(wks, {
         ladderState: ladderState,
+        isLadderSpare: isLadderSpare,
         laddersEnabled: laddersEnabled,
         ladderOn: ladderOn,
         ladderRuns: ladderRuns,

@@ -1,7 +1,7 @@
 // =====================================================================
-// roles/workshop/off-plan-armor.js - the gear goals' core and off-plan armor: which worn pieces are goals (goalNames,
-// goalNeeds), when a goal is done or a copy outgrown, the stat scroll before delivery, workOnGoals; shop armor outside the
-// gear plan (offPlanNeed).
+// roles/workshop/goals-core.js - the gear goals' core (shop weapons since gear plan v3 - armor comes from the ladders):
+// which worn pieces are goals (goalNames, goalNeeds), when a goal is done or a copy outgrown, the stat scroll before
+// delivery, workOnGoals. (Was off-plan-armor.js; the off-plan armor rule went with the ladders, 2026-11-26.)
 // Part of bot_workshop (module plan, stage 6): moved verbatim from the old single-file roles/workshop.js. The parts
 // share one internal state (wks: wishes, bank snapshot, budgets, blocks, caches) and call each other through wks;
 // outside dependencies come in deps (config, util, comms).
@@ -11,66 +11,6 @@ module.exports = function install(wks, deps) {
     const config = deps.config;
     const util = deps.util;
     const cfg = config.workshop;
-
-    function inPlanGroup(spec, cls) {
-        if (!spec) return true;
-        const groups = (config.gearPlan || {}).groups || {};
-        return (Array.isArray(spec) ? spec : [spec]).some(function (x) { return x === cls || (groups[x] || []).includes(cls); });
-    }
-    function planItems(f, slot) {
-        const plan = config.gearPlan || {};
-        const cls = wks.fighterClass(f);
-        const main = cls && G.classes[cls] ? G.classes[cls].main_stat : "";
-        const set = new Set();
-        const shop = (plan.shop || {})[slot];
-        if (shop) set.add(shop);
-        if (wks.parallelFor(f)) Object.keys(plan.equivalent || {}).forEach(function (n) { if (plan.equivalent[n] === shop) set.add(n); });
-        (plan.wishes || []).forEach(function (w) {
-            if (w.slot !== slot || !inPlanGroup(w.for, cls)) return;
-            if (w.item) set.add(String(w.item).replace("{stat}", main));
-            (w.steps || []).forEach(function (s) { set.add(String(s[0]).replace("{stat}", main)); });
-            (w.alts || []).forEach(function (a) { if (inPlanGroup(a.for, cls)) set.add(a.item); });
-        });
-        ((plan.found || {})[slot] || []).forEach(function (x) { if (inPlanGroup(x.for, cls)) set.add(x.item); });
-        return set;
-    }
-    function chainReplaces(f, slot) {
-        const cls = wks.fighterClass(f);
-        return ((config.gearPlan || {}).wishes || []).some(function (w) { return w.slot === slot && w.replace && inPlanGroup(w.for, cls); });
-    }
-    function itemProps(it) {
-        try { return parent.calculate_item_properties(it) || {}; } catch (e) { return G.items[it.name] || {}; }
-    }
-    function atLeastAsGood(a, b, main) {
-        const pa = itemProps(a), pb = itemProps(b);
-        const m = function (p) { return (main && p[main]) || 0; };
-        const d = function (p) { return (p.armor || 0) + (p.resistance || 0); };
-        return m(pa) >= m(pb) && d(pa) >= d(pb) && (m(pa) > m(pb) || d(pa) > d(pb));
-    }
-    // The shop piece an off-plan slot gets (name, without the comparison), or null.
-    function offPlanShop(f, slot) {
-        if (!wks.ARMOR_SLOTS.includes(slot) || !wks.worn[f]) return null; // unknown gear (offline since the restart): no guess
-        const w = wks.worn[f][slot];
-        if (w && planItems(f, slot).has(w.name)) return null;
-        if (chainReplaces(f, slot)) return null;
-        const shop = ((config.gearPlan || {}).shop || {})[slot];
-        return shop && G.items[shop] ? shop : null;
-    }
-    function offPlanNeed(f, slot, target) {
-        const shop = target ? offPlanShop(f, slot) : null;
-        if (!shop) return null;
-        const w = wks.worn[f] && wks.worn[f][slot];
-        const cls = wks.fighterClass(f);
-        const main = cls && G.classes[cls] ? G.classes[cls].main_stat : null;
-        const stat = G.items[shop].stat ? main : null;
-        if (w && !atLeastAsGood({ name: shop, level: target, stat_type: stat || undefined }, { name: w.name, level: w.level || 0, stat_type: w.stat || undefined }, main)) return null;
-        const k = f + ":" + slot + ":" + (w ? w.name + (w.level || 0) : "-") + ":" + target;
-        if (!wks.offPlanLogged[k]) {
-            wks.offPlanLogged[k] = true;
-            util.log("workshop", f + " " + slot + ": " + (w ? w.name + " +" + (w.level || 0) + " is outside the gear plan" : "empty") + " - building " + shop + " +" + target + (stat ? " " + stat : ""), "white");
-        }
-        return { fighter: f, slot: slot, name: shop, stat: stat, weapon: null, level: target, offPlan: true };
-    }
 
     function goalNeeds() {
         return goalNeedsAll().filter(function (n) { return Date.now() - (wks.goalSentAt[n.fighter + ":" + n.slot] || 0) > 15 * 60 * 1000; });
@@ -91,7 +31,6 @@ module.exports = function install(wks, deps) {
             const shopWeapon = wks.shopWeaponGoal(f);
             if (shopWeapon) list.push({ fighter: f, slot: "mainhand", name: shopWeapon, stat: null, weapon: null, level: g.upTo });
             g.slots.forEach(function (slot) {
-                if (wks.ladderRuns(f, slot)) return; // gear plan v3: the ladder round builds this slot
                 const w = eq[slot];
                 const def = w && G.items[w.name];
                 // Offhand: only a second shop weapon (dual wield) – shields, books and
@@ -99,41 +38,6 @@ module.exports = function install(wks, deps) {
                 if (slot === "offhand" && (!def || def.type !== "weapon")) return;
                 // Weapons follow the stages too, never above upTo (the shop weapon cap).
                 const target = slot === "mainhand" || slot === "offhand" ? (stage === null ? null : Math.min(stage, g.upTo)) : stage;
-                const cls0 = wks.classes[f] && G.classes[wks.classes[f]];
-                const statOf = function (d) { return d && d.stat ? (w.stat || (cfg.mainStatOnArmor && cls0 ? cls0.main_stat : null)) : null; };
-                // Empty, or a piece outside the class's gear plan: the plan's next step (2026-11-22).
-                // A fighter whose shop armor is done (all +8) has no stage of its own any more - the off-plan slot still
-                // gets the team stage, or the last one (2026-11-22: the ranger kept the T-Shirt +3, no Coat +8 was built).
-                const off = offPlanNeed(f, slot, target !== null ? target : (team !== null ? team : wks.finalStage()));
-                if (off) { list.push(off); return; }
-                if (w && def && def.upgrade && wks.parallelFor(f) && slot !== "mainhand" && slot !== "offhand") {
-                    const map = wks.equivMap();
-                    const equiv = Object.keys(map).find(function (n) { return map[n] === w.name; });
-                    // Worn shop piece + a copy of its equivalent in hand: build that to the same
-                    // level (or the stage being worked on) - it takes the slot.
-                    if (equiv && wks.sellerOf(w.name) && (wks.unlockedCopies(equiv).length || wks.craftableFromStock(equiv))) {
-                        const lvl = target && target > (w.level || 0) ? target : (w.level || 0);
-                        list.push({ fighter: f, slot: slot, name: equiv, stat: statOf(G.items[equiv]), weapon: null, level: lvl, noCraft: !wks.craftableFromStock(equiv) });
-                        return;
-                    }
-                    // Worn equivalent: upgraded like shop armor from a spare copy; without one the
-                    // shop piece is built to the stage and takes the slot back.
-                    if (map[w.name]) {
-                        if (!target || (w.level || 0) >= target) return;
-                        const spare = wks.unlockedCopies(w.name).some(function (l) { return l < target; });
-                        const craft = !spare && wks.craftableFromStock(w.name);
-                        list.push({ fighter: f, slot: slot, name: spare || craft ? w.name : map[w.name], stat: statOf(def), weapon: null, level: target, noCraft: !craft });
-                        return;
-                    }
-                }
-                // Per-piece caps (gearGoals.capBy, 2026-11-22): once the whole team is through the stages, this worn shop
-                // piece goes on to its own cap (the ranger's coat to +9).
-                const cap = ((g.capBy || {})[wks.fighterClass(f)] || {})[slot];
-                if (cap && team === null && def && def.upgrade && wks.sellerOf(w.name) && (w.level || 0) >= wks.finalStage() && (w.level || 0) < cap) {
-                    const cl = wks.classes[f] && G.classes[wks.classes[f]];
-                    list.push({ fighter: f, slot: slot, name: w.name, stat: def.stat ? (w.stat || (cfg.mainStatOnArmor && cl ? cl.main_stat : null)) : null, weapon: null, level: cap });
-                    return;
-                }
                 if (!target || !def || !def.upgrade || !wks.sellerOf(w.name) || (w.level || 0) < g.fromLevel || (w.level || 0) >= target) return;
                 // A drop weapon is being readied for this fighter: its shop weapon stays as it is.
                 if (slot === "mainhand" && wks.weaponPlans().some(function (p) { return p.fighter === f; })) return;
@@ -169,10 +73,6 @@ module.exports = function install(wks, deps) {
         });
         (cfg.gearGoals.weapons || []).forEach(function (rule) { names.add(rule.name); });
         config.team.fighters.forEach(function (f) { const n = wks.shopWeaponGoal(f); if (n) names.add(n); });
-        // Shop pieces an off-plan slot is waiting for (2026-11-22): their copies are goal stock.
-        config.team.fighters.forEach(function (f) {
-            wks.ARMOR_SLOTS.forEach(function (s) { const n = offPlanShop(f, s); if (n) names.add(n); });
-        });
         return names;
     }
 
@@ -330,7 +230,7 @@ module.exports = function install(wks, deps) {
         const assigned = goalAssignments(needs);
         const takenIdx = new Set(assigned.map(function (a) { return a.index; }));
         // Weapons first (player request 2026-11-15): the risky spare weapons when grace
-        // allows (else they wait 30 min), then the worn shop weapons, armor only after that.
+        // allows (else they wait 30 min), then the worn shop weapons.
         // The offhand weapon (dual wield) is a weapon too: it ranked with the armor and the
         // warrior's Blade +5 waited behind four armor pieces (player decision 2026-11-20).
         function rank(n) { return n.weapon ? 0 : n.slot === "mainhand" || n.slot === "offhand" ? 1 : 2; }
@@ -387,7 +287,7 @@ module.exports = function install(wks, deps) {
                     return true;
                 }
 
-                // 4. Shop armor: continue with the best copy we have, else buy one.
+                // 4. A shop weapon: continue with the best copy we have, else buy one.
                 const banked = wks.bankFind(need.name, function (l) { return l < need.level; });
                 if (banked && banked.level > bestBagLevel(need.name, need.level)) await wks.retrieve(banked);
                 util.status("gear goal: " + need.name + " +" + need.level + " for " + need.fighter, "orange");
@@ -409,13 +309,6 @@ module.exports = function install(wks, deps) {
     }
 
     Object.assign(wks, {
-        inPlanGroup: inPlanGroup,
-        planItems: planItems,
-        chainReplaces: chainReplaces,
-        itemProps: itemProps,
-        atLeastAsGood: atLeastAsGood,
-        offPlanShop: offPlanShop,
-        offPlanNeed: offPlanNeed,
         goalNeeds: goalNeeds,
         goalNeedsAll: goalNeedsAll,
         goalSlotItem: goalSlotItem,

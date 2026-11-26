@@ -53,7 +53,7 @@ module.exports = function install(wks, deps) {
             const def = w && G.items[w.name];
             if (!def || !def.upgrade) return null;
             if (s === "mainhand" || s === "offhand") return def.type === "weapon" && wks.sellerOf(w.name) ? (w.level || 0) : null;
-            return wks.sellerOf(w.name) || (wks.parallelFor(f) && wks.equivMap()[w.name]) ? (w.level || 0) : null;
+            return wks.sellerOf(w.name) ? (w.level || 0) : null;
         }).filter(function (l) { return l !== null; });
         if (!levels.length) return null;
         const low = Math.min.apply(null, levels);

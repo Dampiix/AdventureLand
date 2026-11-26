@@ -33,7 +33,7 @@ module.exports = function createGear(ctx) {
     // Outside dependencies of the parts (module plan, stage 7a). Supply is created after gear; only this facade uses it (ctx.supply).
     const deps = { config: ctx.config, util: ctx.util, comms: ctx.comms, WEARABLE: WEARABLE };
     // The internal state shared by the parts; they put their functions here too (the facade's as well).
-    const gr = { tick: tick, equivalentOf: equivalentOf, swapSword: swapSword, isReserved: isReserved, guideWantsOn: guideWantsOn };
+    const gr = { tick: tick, swapSword: swapSword, isReserved: isReserved, guideWantsOn: guideWantsOn };
     PARTS.forEach(function (install) { install(gr, deps); });
 
     // ---- state, start-up and the facade's own functions, in the old order (the parts' functions are all there
@@ -131,18 +131,6 @@ module.exports = function createGear(ctx) {
         }
     }
 
-    // An equivalent piece (gearPlan.equivalent, e.g. Wanderer's Cap for the Helmet) that replaces
-    // the worn one: at least its level, and the worn stat scroll is not lost.
-    function equivalentOf(item, worn) {
-        const map = (config.gearPlan && config.gearPlan.equivalent) || cfg.equivalent || {};
-        if (!worn) return false;
-        if (!worn.stat_type || item.stat_type === worn.stat_type) {
-            if (map[item.name] && worn.name === map[item.name] && (item.level || 0) >= (worn.level || 0)) return true;
-            // ...and back: the shop piece built higher than the worn equivalent (no spare copy).
-            if (map[worn.name] === item.name && (item.level || 0) > (worn.level || 0)) return true;
-        }
-        return false;
-    }
     // Swords carried for the warrior's sword swap (classes.warrior.swordSwap, 2026-11-21): while fire blades
     // are our usual weapons, the best two copies of swordSwap.names (worn or in the bag) stay with us.
     function swapSword(item) {
@@ -180,7 +168,6 @@ module.exports = function createGear(ctx) {
         // A stronger copy of something we wear (e.g. a finished gear goal) stays
         // with us until the equip pass puts it on.
         const slots = character.slots || {};
-        if (Object.keys(slots).some(function (s) { return slots[s] && equivalentOf(item, slots[s]); })) return true;
         if (Object.keys(slots).some(function (s) {
             const w = slots[s];
             if (!w || w.name !== item.name) return false;
@@ -188,18 +175,6 @@ module.exports = function createGear(ctx) {
             return (item.level || 0) > (w.level || 0) || ((item.level || 0) === (w.level || 0) && !!item.stat_type && !w.stat_type);
         })) return true;
         if (gr.strongerWeapon(item) || gr.strongerOffhand(item)) return true;
-        // Further along a class wish chain than what we wear: the equip pass takes it.
-        // Only the slots this piece goes into: with every slot, a replace chain counted any
-        // other worn item (a helmet ...) as "behind", and the warrior kept a spare STR
-        // earring +2 next to his two +3 for good (2026-11-17).
-        const steps = gr.chainOf(item.name);
-        const ownSlots = gr.SLOTS_BY_TYPE[G.items[item.name].type] || [];
-        if (steps && !steps.carry && !(steps.replace && !gr.reachedStep(steps, item)) && ownSlots.some(function (s) {
-            const w = slots[s];
-            if (!w) return false;
-            const p = gr.chainProgress(steps, w);
-            return (p >= 0 || steps.replace) && gr.chainProgress(steps, item) > p;
-        })) return true;
         // Equipment for a slot we leave empty, or that just arrived (the merchant's
         // delivery may no longer be among our top wishes): give the equip pass a chance.
         const def = G.items[item.name];

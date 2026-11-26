@@ -3,7 +3,7 @@
 One bot for a whole Adventure Land team: up to three fighters and one merchant, all running the same code.
 The fighters farm, hunt bosses and level up; the merchant supplies them, sells, banks, trades with other players and upgrades their gear.
 
-> **Version:** `1.239.2-pilot` (branch `gear-plan-v3`: ladders live for every slot, hunts) (`bot/config.js` → `version`) · **Teams:** `Dmpx…` (main account) and `Viz…` (second account) · **Code:** `bot/` → in-game CODE slots 20–44
+> **Version:** `1.239.3-pilot` (branch `gear-plan-v3`: gear plan v3 - ladders, the old chains removed) (`bot/config.js` → `version`) · **Teams:** `Dmpx…` (main account) and `Viz…` (second account) · **Code:** `bot/` → in-game CODE slots 20–44
 
 ## Repository
 
@@ -206,10 +206,11 @@ No config change for solo play (v1.238.4, [team-config.md](docs/architecture/tea
 | Highest level for list weapons | `gearPlan.weaponCaps` (`default: 7`) |
 | Essence and Bones goals | `materialGoals.materials.<material>` (`upTo`, `deliver`, `budget`, `buyCopies`, `sources`) |
 | Items turned into material | `dismantle.names` |
-| Gear wish chains (rings, belts, Rugged, Wanderer's …) | `gearPlan.wishes` |
+| Gear ladders per slot and class (gear plan v3) | `gearPlan.ladders` (`enabled`: kill switch) |
+| Carried pieces (mode weapons) | `gearPlan.wishes` |
 | Bonus chains (luck swap sets), v1.238.9 | `gearPlan.bonus` |
 | Predefined sets (Wanderer's …), v1.238.10 | `SETS` + `setItems(name)` / `setWishes(name, entry)` at the top of `config.js` |
-| Shop gear stages | `workshop.gearGoals.stages` (`[7, 8]`) |
+| Shop weapon stages | `workshop.gearGoals.stages` (`[7, 8]`) |
 | Never equip | `gear.noEquip` |
 | Ponty base buying | `workshop.baseTargetPieces` (1), `maxBaseCopies` (20) |
 
@@ -321,7 +322,7 @@ Only `main.js` calls `require_code()`. Every other module is a factory: it gets 
 | [`team/party.js`](bot/team/party.js) | 31 `bot_party` | Invites, leader broadcast, following, team goal (bundle, stage 4a: with `safety/spots.js` and `team/team-view.js`; reads boss, search and manual from the bus) |
 | [`farming/hunts.js`](bot/farming/hunts.js) | 32 `bot_hunts` | Monster Hunts and Daisy trips (stage 3c: explicit deps config, util, comms, party, targeting, drops) |
 | [`gear/`](bot/gear/) | 33 `bot_gear` | Fighter wishes and equipping - `gear.js` is the facade (bundle, stage 7a: tick, reserved items) of wishes, equip, luck-swap, weapons, value; shared state `gr` |
-| [`roles/workshop/`](bot/roles/workshop/) | 34 `bot_workshop` | Merchant: upgrades, gear goals, weapons, materials, pots, Ponty - `workshop.js` is the facade (bundle, stage 6a: one per character, the main step) of common, wishes, bank, budget, crafting, compound, dismantle, material-goals, exchange, grace, gear-goals, off-plan-armor, better-weapons, scrolls, ponty; the parts share one internal state `wks` |
+| [`roles/workshop/`](bot/roles/workshop/) | 34 `bot_workshop` | Merchant: upgrades, gear goals, weapons, materials, pots, Ponty - `workshop.js` is the facade (bundle, stage 6a: one per character, the main step) of common, wishes, bank, budget, crafting, compound, dismantle, material-goals, exchange, grace, gear-goals, goals-core, better-weapons, scrolls, ponty, ladders; the parts share one internal state `wks` |
 | [`core/events.js`](bot/core/events.js) | 35 `bot_events` | Events and world bosses - the facade (bundle, stage 4c) of `encounters/` (boss-check, boss-tracker, boss-search, encounters = the per-tick flow), `events/witch-cipher.js` and `team/team-port.js` (magiport consent); the parts share one internal state `evs` |
 | [`classes/ranger/`](bot/classes/ranger/) | 36 `bot_class_ranger` | Ranger (bundle, stage 2): `ranger.js`, `three-shot.js`, `sturdy-shots.js` (Hunter's Mark, Supershot, Poison Arrow) |
 | [`farming/drops.js`](bot/farming/drops.js) | 37 `bot_drops` | Drop farming and spot gold (deps: config, util, comms, bus, party, targeting) |
@@ -706,56 +707,50 @@ Items that can't be bought come before XP when they are worth more (`drops`).
 
 **Wishes.** Every 5 min, and at once after a gear change, each fighter sends the merchant:
 - **its wish list:**
-  - the progression guide's requests (up to 12);
-  - the class chains from `gearPlan.wishes`;
-- what it wears, its class, its XP value, and whether it carries a Tracktrix.
+  - the progression guide's requests (up to 12) - not for ladder slots;
+  - its carried pieces from `gearPlan.wishes` / `gearPlan.bonus` (mode weapons, luck swap sets);
+- what it wears (with `p`), its stats (gear plan v3: the evaluation; not while the luck gear or a mode's weapons are on), its class, its XP value, and whether it carries a Tracktrix.
 
-**Class chains** (`gearPlan.wishes`, gear plan v2 since v1.219.0 - the per-class overview is `docs/gear-guide/gear-plan-v2.pdf`, built by `scripts/gear-plan-v2.mjs`; `{stat}` = the class's main stat):
+**Gear plan v3** (v1.239, `gearPlan.ladders`, [docs/architecture/gear-plan-v3.md](docs/architecture/gear-plan-v3.md), the per-class overview is `docs/gear-guide/gear-plan.pdf`): armor, cape, offhand quiver, orb and jewelry come from **ladders** - per slot and class the items worst → best, each `[item, max level, stop]`; `{stat}` = the class's main stat.
+- **The evaluation** (`gear/gear-evaluation.js`) values a set of worn pieces with the game's own formulas (server `calculate_player_stats` + damage multiplier): damage per second, the priest healing per second; burn of fire weapons counted (4.12 × the hit per proc, measured 2026-11-26); no target, no zone bonus; ties: armor, resistance, HP. Checked live on the mage: attack, frequency, armor, resistance exact.
+- **The merchant's round** (`roles/workshop/ladders.js`): per fighter and slot, from the back of the ladder, the first rung that beats what the fighter wears now, at the lowest such level, that our copies (or a shop / craft / box base) can reach - one wish `{ name, level, ladder, gain }`; delivered at once. A stop rung worn keeps the earlier rungs away. Rings and earrings: the weaker slot first. Better rungs it can't build are **hunts** (Ponty, players' stands, buy orders, the farm list - in parallel; one copy per item and visit, never more bases than the ladder keeps).
+- **The fighter** (`gear/ladder-equip.js`) puts on the bag piece the same evaluation rates best; never behind a stop rung; carried pieces stay off unless they are a rung of its own ladder (the priest's Wanderer's pieces).
+- **Kept / sold:** copies on a team fighter's ladder are kept as bases (upgrade items: one per fighter slot + 1; above the max: delivered as they are); armor on a ladder nobody needs any more is sold (`isLadderSpare`).
+- **Read-out:** `BOT_DEBUG_CTX.workshop.ladderState()` (merchant), `BOT_DEBUG_CTX.gear.ladderState()` (fighter).
 
-| Slot | Chain | For |
+| Slot | Ladder (max level, ! = stop) | For |
 |---|---|---|
-| cape | Cape +0 (40 Leather) | all |
-| shoes | Winged Boots +7 | non-tanks |
-| shoes | Rugged +7 → +8 → Winged Boots +7 | tanks |
-| offhand | Quiver +0 → +7 → +8 | ranger |
-| orb | orbg +0 → +1 → Orb of {stat} (alt: Loaded Die) | all |
-| ring | {stat} ring +2 → +4 (alt: Sucker Punch, ranger only) | ranger, rogue, mage, paladin |
-| ring | STR ring +2 → +4 → Ember Seal +2 | warrior |
-| ring | INT ring +2 → +4 → Glacier Seal +2 | priest |
-| earring | {stat} earring +2 → +4 | all but the priest |
-| earring | INT earring +2 → +4 → Moonshard Earring +2 | priest |
-| amulet | {stat} amulet +2 → +4 | all |
-| belt | {stat} belt +0 → +4 (alt: Knife Belt for the rogue) | all but the ranger |
-| belt | DEX belt +0 → +4 → Wind Belt +2 | ranger |
-| helmet, pants | Rugged +7 → +8 | tanks |
-| gloves | Rugged +7 → +8 → Fiery Gloves +7 → +8 | warrior |
-| chest | Rugged +7 → Dracul's Attire +7 → +8 (at most 3 tries a day) | warrior |
-| chest, pants, shoes | Wanderer's pieces +8 (shoes alt: Winged Boots) | priest (chest opener) |
-| gloves | Wanderer's Gloves +8 → Fiery Gloves +7 → +8 | priest |
-| gloves | Thundergrips +7 → +8 (crafted from hunter gloves +6) | ranger |
+| helmet / pants | shop +8 → Rugged +8 | tanks |
+| chest | coat +8 → Rugged +7 → Dracul's Attire +8! | warrior |
+| chest | coat +9 | ranger |
+| gloves | gloves +8 → Rugged +8 → Fiery Gloves +8! | warrior |
+| shoes | shoes +8 → Rugged +8 → Winged Boots +7 | tanks |
+| helmet / chest / pants / gloves / shoes | shop +8 → Wanderer's +8! (gloves → Fiery Gloves +8!, shoes → Winged Boots +7!) | priest |
+| gloves | gloves +8 → Thundergrips +8! | ranger |
+| shoes | shoes +8 → Winged Boots +7 | ranger, rogue, mage |
+| cape | cape +0 (better found capes by the evaluation) | all |
+| offhand | quiver +8 | ranger |
+| orb | orbg +1 → Orb of {stat} +3 → Loaded Die +3! | damage classes |
+| orb | orbg +1 → Orb of {stat} +3 | priest |
+| ring | {stat} ring +4 → Ember Seal +2! / Glacier Seal +2! / Sucker Punch +2! | warrior / priest / ranger (others: ring +4) |
+| earring | INT earring +4 → Moonshard +2! | priest (others: {stat} earring +4) |
+| amulet | {stat} amulet +4 | all |
+| belt | DEX belt +4 → Wind Belt +2! / Knife Belt +0! | ranger / rogue (others: {stat} belt +4) |
 | carried | 2 orange Lolipop Maces +7 (green ones stand in) | warrior |
-| carried | Shield M +7, Rabbit's Foot, 2x Clover Stud (luck swap set) | priest |
+| carried | Shield M +7, Rabbit's Foot, 2x Clover Stud, Wanderer's set (luck swap) | priest |
 | carried | Wanderer's set +0 (luck swap set, v1.238.8) | mage |
 | carried | Poucher +7, Alloy Quiver (held for a later AoE mode) | ranger |
 
-**From the back** (v1.219.1, like the weapon lists): when the merchant holds a copy of a later item of a fighter's chain (a Dracul's Attire +0 in the bank), it works on that one at its first step's level instead of the wished earlier step; paused there, one item further to the front. **Tokens** (`workshop.tokenOrder`): Fun Tokens go to the Rabbit's Foot before the Shield M. **Fire weapons** go to +8 (`materialGoals` essence of fire `upTo: 8`, `gearPlan.weaponCaps`) before essence goes to the Fiery Gloves or Ember Seals.
-
-Crafted compound pieces (seals, Moonshard, Wind Belt) are wished at **+2**: the first level that beats the worn +4 piece (+2 = 9 crafted copies). Weapons per class (`gearPlan.weapons`): the ranger's list is Bow → Hunting Bow → Fire Bow → Crossbow.
+**Tokens** (`workshop.tokenOrder`): Fun Tokens go to the Rabbit's Foot before the Shield M. **Fire weapons** go to +8 (`materialGoals` essence of fire `upTo: 8`, `gearPlan.weaponCaps`) before essence goes to the Fiery Gloves or Ember Seals. Weapons per class (`gearPlan.weapons`): the ranger's list is Bow → Hunting Bow → Fire Bow → Crossbow.
 
 **Luck swap** (priest, `classes.priest.luckSwap`, v1.219.0): the priest wears its INT gear; right before Absorb Sins (luck catch) it puts on Shield M, Rabbit's Foot, the five Wanderer's pieces (+16 luck) and two Clover Studs (one per earring slot, v1.223.2) with one `equip_batch` call, and changes back 3 s after the last catch. Meanwhile the equip pass and the wish report pause; the best copies of each luck piece (as many as listed) and the swapped-out gear stay in the bag. **Since v1.238.8** (player decision 2026-11-26) `luckOn(ms, ids)` takes the monsters the luck is for: the gear comes back as soon as all of them are dead or out of sight (not before `minMs` 500), `backMs` 3 s at the latest - the drops are rolled at the death; the priest passes the dying ones of each catch. **Mage** (`classes.mage.luckSwap`, v1.238.8): a +0 Wanderer's set (the +16 luck is the five-piece set bonus, the level adds none; gear plan: five carried wishes `to: 0`) goes on when its target dies with the next hit - a boss (`bosses`), any target while it fights alone (`solo`), every kill only with `everyKill` - not below `minHp` 0.6, back once the target is dead. With Welcome Back the bonus roll is scaled by contribution and luck, and the mage does the most damage.
 
 **Limits** (`gear.minLevel`, `gear.maxWorn`): Dracul's Attire and Heavy Underarmor are never put on below +7; at most one Zapper is worn.
 
-Chain rules:
-- A worn alternative pauses its chain.
-- A piece of a later step counts for the earlier ones (a lucky drop skips ahead).
-- `replace` chains wait until the shop gear is done (+8 armor, +8 weapons), unless marked `anytime`.
-- **Item stages:** a level is wished only once every lower wish for that item is filled.
-
 **Equipping** (one action per pass, at most every 3 s):
-1. the guide's "equip" advice;
-2. a better copy of a worn piece (higher level, or the right stat);
-3. the next step of a class chain;
+1. the ladder equip for ladder slots (the evaluation's best bag piece);
+2. the guide's "equip" advice (other slots);
+3. a better copy of a worn piece (higher level, or the right stat);
 4. two one-handers over a two-hander;
 5. a stronger weapon (`util.weaponPower` + 3 %);
 6. any usable piece for an empty slot;
@@ -995,8 +990,8 @@ The workshop is the merchant's brain for gear. It does **one unit of work per ch
 5. a Tracktrix for each fighter;
 6. a Ponty check;
 7. earmarks for empty slots, better weapons and material goals;
-8. parallel jobs: Rugged spares, material goals, compounding when the bank is nearly full;
-9. **no open wishes:** compounding → better weapons → Rugged armor → **gear goals** → exchanges;
+8. parallel jobs: material goals, compounding when the bank is nearly full;
+9. **no open wishes:** compounding → better weapons → **gear goals** (shop weapons) → exchanges;
 10. **open wishes:** the best wish by value. Every 3 min the step-9 list gets a turn anyway, and so does a bonus wish such as a Wanderer's piece.
 
 **Wish order** (`valueReport.orderWishes`):
@@ -1021,7 +1016,8 @@ A delivered wish is not fulfilled again for 6 h (rings and earrings excepted).
 - The old piece comes back on the next pickup and becomes the next base.
 
 **Ponty and player-stand purchases.** Offers are checked highest level first:
-- **Wishes and gear goals:** a copy above what we hold, or a **base**. For upgradeable items, copies are bought until the reach chances of the copies we hold add up to one finished piece (`baseTargetPieces` 1, at most `maxBaseCopies` 20). A +6 counts its ~25 %, a +0 its ~5 %. Worn copies count as finished, never as bases.
+- **Wishes, ladder hunts and gear goals:** a copy above what we hold, or a **base**. For upgradeable items, copies are bought until the reach chances of the copies we hold add up to one finished piece (`baseTargetPieces` 1, at most `maxBaseCopies` 20). A +6 counts its ~25 %, a +0 its ~5 %. Worn copies count as finished, never as bases.
+- **Ladder items** (gear plan v3, player decision 2026-11-26): one copy per item and visit (players' stands: the best offer per item), and no base below the target while we hold as many as the ladder keeps (fighter slots that need it + 1; compound items keep their rule).
 - **Finds:** pieces nobody wished, rated by gain per gold against our best own upgrade. The best one worth it is bought (`buyFinds`), gets the main-stat scroll and is earmarked.
 - **Material sources:** Of-the-Dead +0 for Bones, Short Swords as bases ([§30](#30-workshop-weapons-and-material-goals)).
 - **Price rules:** at most 1.2 × our own cost (`maxShareOfOwn`) and at most 20 % of the gear pot (`maxShareOfPot`).
@@ -1029,19 +1025,18 @@ A delivered wish is not fulfilled again for 6 h (rings and earrings excepted).
 
 ## 29. Workshop: gear goals and stages
 
-`workshop.gearGoals` pushes what the fighters wear to `upTo` (+8) when there is time.
+`workshop.gearGoals` pushes the fighters' worn **shop weapons** to `upTo` (+8) when there is time. Armor went to the ladders with gear plan v3 (v1.239.3: the armor slots, `capBy` - the ranger's coat +9 is now its ladder -, off-plan armor and the Wanderer's equivalents are gone; §20).
 
-- **Slots:** helmet, chest, pants, shoes, gloves, mainhand, and the offhand when it holds a weapon.
-- **Team-wide stages** (`stages: [7, 8]`): everyone's shop gear reaches +7 before anyone goes to +8.
-- **Per-piece caps** (`capBy`, v1.219.0): once the whole team is through the stages, a listed worn shop piece goes on to its own cap - the ranger's coat to +9.
-- **Shop pieces** are re-buyable, so every attempt is made. Finished copies get the fighter's main-stat scroll and are delivered; the old piece comes back as a base.
+- **Slots:** mainhand, and the offhand when it holds a weapon.
+- **Team-wide stages** (`stages: [7, 8]`): everyone's shop weapons reach +7 before anyone goes to +8.
+- **Shop pieces** are re-buyable, so every attempt is made. The old piece comes back as a base.
 - **Shop weapon goal:** a fighter wearing a drop weapon gets its class's shop weapon built to +8 if that would beat the drop weapon.
-- **Off-plan armor** (v1.206.0). An armor slot that is **empty** or holds a piece **outside the class's gear plan** gets the plan's next step. The plan here means: shop piece, Wanderer's equivalents for the priest, wish chains with their alternatives, and found items.
+- (removed with gear plan v3) **Off-plan armor** (v1.206.0). An armor slot that is **empty** or holds a piece **outside the class's gear plan** gets the plan's next step. The plan here means: shop piece, Wanderer's equivalents for the priest, wish chains with their alternatives, and found items.
   - A wish chain with `replace` (Rugged for tanks, Wanderer's for the priest) already does this.
   - Otherwise the shop piece is built at the current stage with the main stat. A fighter whose shop armor is done (all at the last stage) uses the team stage, or the last one (v1.210.8; before, the ranger with all pieces at +8 got nothing for his chest). Only if it is at least as good as the worn piece in main stat and in armor + resistance, and better in one.
   - Log: `VizRng chest: tshirt1 +3 is outside the gear plan - building coat +8 dex`.
   - Why: the ranger's lucky T-Shirt +3 (9 DEX, nothing else) kept the gear goals from ever building his Coat +8 (12 DEX, 12 armor, 10 resistance).
-- **Wanderer's set** (`gearPlan.equivalent`, `gearPlan.parallel: "opener"` = the priest only since v1.224.0):
+- (removed with gear plan v3: the priest's Wanderer's pieces are ladder rungs) **Wanderer's set** (`gearPlan.equivalent`, `gearPlan.parallel: "opener"` = the priest only since v1.224.0):
   - A Wanderer's piece is built at least to the level of the worn shop piece of its slot (or to the stage) and replaces it. Example: the priest's helmet +7 → Wanderer's Cap +7 (INT).
   - From then on it is upgraded instead of the shop piece.
   - Pieces are crafted from stock only when every ingredient is in the bank (`craftFromStock`).
@@ -1067,7 +1062,7 @@ A delivered wish is not fulfilled again for 6 h (rings and earrings excepted).
 
 **Planner.** The planner walks each list **from the back**. It takes the first item it can work on that, at most at its cap (`weaponCaps` 7), beats the fighter's weaker weapon hand by 3 % (`betterWeapons.margin`). Shop weapons are left to the gear goals; fire and Dead weapons to the material goals.
 
-**Shared materials** (v1.219.0): a recipe that is no weapon waits while the material's weapon goals are open (essence of fire: fire weapons before Fiery Gloves and Ember Seals); `workshop.materialOrder` sets who gets a material first (essence of ether: Thundergrips, then Moonshard, then Wind Belt). A missing ingredient at a level (hunter gloves +6, INT ring +2) is built first when we have a lower copy, a shop or a token offer. `workshop.dailyTries` caps upgrade tries per day (Dracul's Attire +8: 3). The Rugged spare copies (`boxArmor.upTo`) go to +8.
+**Shared materials** (v1.219.0): a recipe that is no weapon waits while the material's weapon goals are open (essence of fire: fire weapons before Fiery Gloves and Ember Seals); `workshop.materialOrder` sets who gets a material first (essence of ether: Thundergrips, then Moonshard, then Wind Belt). A missing ingredient at a level (hunter gloves +6, INT ring +2) is built first when we have a lower copy, a shop or a token offer. `workshop.dailyTries` caps upgrade tries per day (Dracul's Attire +8: 3). Rugged pieces come from armor boxes when a ladder wants one (the box is opened on demand).
 
 **Material goals** (`materialGoals`). The weapons made from a dismantled material:
 
@@ -1101,7 +1096,7 @@ A delivered wish is not fulfilled again for 6 h (rings and earrings excepted).
   - Leather is exchanged, 10 at a time, while 8+ bag slots are free. Seashells (off in v1.227.4, back in v1.229.0) only while a stat elixir of the team is short - see Elixirs in §21; 40 always stay for Loaded Dice.
   - Gems, Market Parcels and (since v1.224.5) Armor Boxes are held (`hold`): stockpiled for Band of Fury and Heavy armor later.
   - Without the hold, Armor Boxes open only when a wished Rugged piece can come out (3 at a time, bank with 10+ free slots).
-- **Rugged spares** (`boxArmor`): while a Rugged piece is wished, spare copies are upgraded towards +8. Once a piece is held at +8, or (v1.224.0) nobody wears or wishes it, its +0 copies are sold.
+- **Armor spares** (gear plan v3, replaces `boxArmor`, the orphan-stat and outgrown-goal rules): armor on a team fighter's ladder is kept as a base (one per fighter slot that needs it + 1); a copy no ladder needs any more is sold (`isLadderSpare`).
 - **Dismantling** (`dismantle`):
   - +0 copies on `dismantle.names` are dismantled at Leo into their material: Fiery weapons → Essence of Fire; Mace, Bow, Dagger and Staff of the Dead → Bones.
   - Never dismantled: worn, wished, earmarked, locked or protected copies, or copies a material goal needs.
@@ -1113,7 +1108,7 @@ A delivered wish is not fulfilled again for 6 h (rings and earrings excepted).
 
 | Pot | Fed by | Pays for |
 |---|---|---|
-| **Gear pot** (`goals`) | 70 % of the net income of 24 h (`gearGoals.budget.incomeShare`) − gear spending | wishes, gear goals, stat scrolls, Ponty and player purchases, wish orders, Bones goals, Rugged spares |
+| **Gear pot** (`goals`) | 70 % of the net income of 24 h (`gearGoals.budget.incomeShare`) − gear spending | wishes (ladders too), gear goals, stat scrolls, Ponty and player purchases, wish orders, Bones goals |
 | **Ladder pot** | 25 % (`bruteForce.incomeShare`) | essence goals (borrows from the gear pot while gear goals are idle) |
 
 - **Floor:** the workshop never spends below `workshop.keepGold` (20 % of the highest gold of 24 h, at most 5M) or the merchant's gold reserve.

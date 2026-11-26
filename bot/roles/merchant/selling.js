@@ -33,10 +33,9 @@ module.exports = function install(mer, deps) {
         if (item.p || item.l) return false;            // shiny / locked never
         if (workshop.isReserved(item)) return false;    // a fighter wishes for it
         if (workshop.isLadderStock && workshop.isLadderStock(item)) return false; // a base for a later ladder step (gear plan v3)
+        if (workshop.isLadderSpare && workshop.isLadderSpare(item)) return true;  // armor on a ladder no fighter needs any more
         if (workshop.fillsEmptySlot(item)) return false; // a team fighter has that slot empty (e.g. a new rogue)
-        if (workshop.isOrphanStatCopy(item)) return true;   // shop armor in a stat no fighter still builds
         if (workshop.isSpareJoyRing(item)) return true;     // every fighter wears two rings at +2 or better
-        if (workshop.isDoneBoxArmor(item)) return true;     // Rugged piece already worn/held at +7 (before the goal-stock rule: a worn Rugged helmet makes its name a goal name)
         if (workshop.isGoalStock(item)) return false;   // a gear-goal copy (worn piece, level 1+)
         if (workshop.isOutgrownGoalCopy(item)) return true; // shop gear below a finished gear goal
         const rule = sellRule(item.name);

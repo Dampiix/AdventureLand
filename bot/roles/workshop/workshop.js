@@ -15,12 +15,12 @@
 // per wish (a safety cap; all gear spending comes out of the gear pot since 2026-11-19), no offerings, no shells. Upgradeable items are upgraded step by
 // step; compound items (rings, earrings, books, ...) are built from three
 // matching copies per level out of bag and bank (copies can't be bought).
-// Without open wishes (and every gearGoals.everyMs while wishes are open),
+// Armor, cape, orb and jewelry come from the ladders (gear plan v3, ladders.js): the next rung per fighter and slot
+// is a wish like any other. Without open wishes (and every gearGoals.everyMs while wishes are open),
 // spare compound items are combined up to
 // config.workshop.compound.autoUpTo (same chance/budget rules), drop weapons
-// are worked on (gearPlan.weapons lists / betterWeapons), box armor is
-// upgraded, the fighters' worn gear is pushed to
-// config.workshop.gearGoals.upTo with an income-based budget, then
+// are worked on (gearPlan.weapons lists / betterWeapons), the fighters' worn shop
+// weapons are pushed to config.workshop.gearGoals.upTo with an income-based budget, then
 // boxes/gems/seashells from config.workshop.exchange.items are exchanged.
 // Weapons made from a material (fire weapons from the Phoenix's essence,
 // Of-the-Dead from Bones) go through materialGoals first; spare drop copies
@@ -42,7 +42,7 @@ const PARTS = [
     require("./exchange.js"),
     require("./grace.js"),
     require("./gear-goals.js"),
-    require("./off-plan-armor.js"),
+    require("./goals-core.js"),
     require("./better-weapons.js"),
     require("./scrolls.js"),
     require("./ponty.js"),
@@ -53,7 +53,7 @@ module.exports = function createWorkshop(ctx) {
     // Outside dependencies of the parts (module plan, stage 6).
     const deps = { config: ctx.config, util: ctx.util, comms: ctx.comms };
     // The internal state shared by the parts; they put their functions here too (the facade's as well).
-    const wks = { oneEachList: oneEachList, oneEachOwn: oneEachOwn, oneEachFor: oneEachFor, stockOneEach: stockOneEach, openWishes: openWishes, waitingBoxArmor: waitingBoxArmor, upgradeBoxArmor: upgradeBoxArmor, isOrphanStatCopy: isOrphanStatCopy, isSpareJoyRing: isSpareJoyRing, isDoneBoxArmor: isDoneBoxArmor, work: work, workRound: workRound };
+    const wks = { oneEachList: oneEachList, oneEachOwn: oneEachOwn, oneEachFor: oneEachFor, stockOneEach: stockOneEach, openWishes: openWishes, isSpareJoyRing: isSpareJoyRing, work: work, workRound: workRound };
     PARTS.forEach(function (install) { install(wks, deps); });
 
     // ---- state, start-up and the facade's own functions, in the old order (the parts' functions are all there
@@ -217,13 +217,6 @@ module.exports = function createWorkshop(ctx) {
         }
     });
 
-    // Class chains from the back (2026-11-22, player decision - like the weapon lists): a fighter wishes the first step
-    // of a gearPlan chain it has not reached. When we hold a copy (any level) of a LATER item of that chain, that one is
-    // worked on instead - the furthest such item, at its first step's level (a Dracul's Attire +0 in the bank: Attire +7
-    // while the warrior still wishes Rugged). Paused there (blocked): one item further to the front. The fighter takes
-    // the delivered piece as the further chain step.
-    wks.backMemo = {}; // fighter|name|level -> { at, w } (wishList runs often; 2 s is fresh enough)
-
     // Fighters playing now (v1.225.0, player decision 2026-11-23): nothing is built in the background for characters that are
     // not played. A fighter counts as online while its heartbeat ("bot_beat:<name>", every 10 s) is fresher than
     // workshop.onlineMs. Planning - wishes, gear and material goals, weapons, Ponty buys, deliveries - serves only them;
@@ -351,18 +344,6 @@ module.exports = function createWorkshop(ctx) {
     wks.weaponWaitUntil = {}; // weapon name -> timestamp (chance too low, waiting for grace)
     wks.goalsPausedUntil = 0;
     wks.lastBudgetLog = 0;
-
-    // ---- off-plan armor (player decision 2026-11-22) ---------------------------------------
-    // The gear goals push the WORN piece up - a slot holding something outside the class's gear plan was
-    // skipped for good: the ranger's lucky T-Shirt +3 (9 DEX, nothing else) kept the merchant from ever
-    // building him a Coat +8 (12 DEX, 12 armor, 10 resistance). Now an armor slot that is empty or holds a
-    // piece outside its ladder (gearPlan: shop piece, equivalents for the parallel group, wish chains with
-    // their alts, found items - for this class) gets the ladder's next step: a wish chain with "replace"
-    // (Rugged for tanks, Wanderer's for the priest) already handles it; otherwise the shop piece at the
-    // current stage, with the main stat - if it is at least as good as the worn piece in main stat and in
-    // armor + resistance (and better in one). The equip pass decides with the game's valuation as before.
-    wks.ARMOR_SLOTS = ["helmet", "chest", "pants", "shoes", "gloves"];
-    wks.offPlanLogged = {};
 
     // ---- empty slots ---------------------------------------------------------
     //
@@ -503,79 +484,6 @@ module.exports = function createWorkshop(ctx) {
     const readySince = {}; // fighter -> since when something waits for it
     let lastGoalStep = 0;  // last gear-goal unit of work
     let lastBonusStep = 0; // last unit of work on a bonus wish (no measurable gain, e.g. Wanderer's set)
-    // Box armor in parallel (config.workshop.boxArmor, player decision 2026-11-17): armor
-    // boxes give all five Rugged pieces, but only one is wished at a time – the others
-    // would fill the bank. While a fighter wishes any piece of the set, every spare copy
-    // of every piece is upgraded towards upTo right away (normal scroll, no floor, no
-    // grace – high grade): failures free bank slots, and the later chain steps are ready
-    // early. One copy per piece at upTo is enough; nothing happens without such a wish.
-    // Spare copies of wished box armor still below upTo (bag + bank).
-    function waitingBoxArmor() {
-        const b = cfg.boxArmor;
-        if (!b || !b.names) return 0;
-        return b.names.filter(function (n) {
-            return wks.fighters().some(function (f) { return wks.wishList(f).some(function (w) { return w.name === n; }); });
-        }).reduce(function (sum, n) {
-            const copies = wks.unlockedCopies(n);
-            if (copies.some(function (l) { return l >= b.upTo; })) return sum;
-            return sum + copies.filter(function (l) { return l < b.upTo; }).length;
-        }, 0);
-    }
-
-    async function upgradeBoxArmor() {
-        const b = cfg.boxArmor;
-        if (!b || !b.names || !b.names.length) return false;
-        // Only pieces some fighter still wishes (each Rugged chain is its own wish; a piece
-        // worn at upTo is no longer wished, so no second copy is built for it).
-        const wanted = b.names.filter(function (n) {
-            return wks.fighters().some(function (f) { return wks.wishList(f).some(function (w) { return w.name === n; }); });
-        });
-        if (!wanted.length) return false;
-        const now = Date.now();
-        for (const name of wanted) {
-            const k = wks.key("_box", { name: name, level: b.upTo });
-            if (wks.blockedUntil[k] > now) continue;
-            const copies = wks.unlockedCopies(name);
-            if (!copies.length || copies.some(function (l) { return l >= b.upTo; })) continue; // none, or one done
-            if (character.esize < 3) return false;
-            util.status("upgrading spare " + name + " +" + Math.max.apply(null, copies) + " towards +" + b.upTo, "orange");
-            // The wished stat goes on before the step into the next grade, like on the wish
-            // path: Rugged +6 takes 10 scrolls, +7 takes 100 (2026-11-18: Rugged Shoes +7 got
-            // their STR at +7 for ~800k instead of ~80k).
-            let stat = null;
-            wks.fighters().some(function (f) {
-                const w = wks.wishList(f).find(function (x) { return x.name === name && x.stat; });
-                if (w) stat = w.stat;
-                return !!w;
-            });
-            try {
-                await wks.develop("_box", { name: name, level: b.upTo }, { budgetKey: wks.GOALS, minChance: 0, spare: true, stat: stat });
-            } catch (e) {
-                const why = util.errReason(e);
-                util.log("workshop", name + " +" + b.upTo + ": " + why, "orange");
-                wks.blockedUntil[k] = Date.now() + wks.pauseAfter(k, why);
-            }
-            return true;
-        }
-        return false;
-    }
-
-    // Shop armor with a stat nobody in the team still builds (player decision 2026-11-17):
-    // e.g. gloves +7 STR once the only STR fighter wears +8 – priest/ranger need INT/DEX.
-    // Copies in a stat some team fighter still wears below the final stage stay as bases.
-    function isOrphanStatCopy(item) {
-        if (!wks.goalsOn() || !item || !item.stat_type || !wks.sellerOf(item.name)) return false;
-        if (wks.statCopyWanted(item)) return false;
-        const def = G.items[item.name];
-        if (!def || !def.stat || (item.level || 0) >= wks.finalStage()) return false;
-        return !config.team.fighters.some(function (f) {
-            const eq = wks.worn[f] || {};
-            return Object.keys(eq).some(function (s) {
-                const w = eq[s];
-                return w && w.name === item.name && w.stat === item.stat_type && (w.level || 0) < wks.finalStage();
-            });
-        });
-    }
 
     // Rings of Small Joys up to +2 once every team fighter wears two rings that are at least
     // as good – a Ring of Joy +2 or another ring at +2 (stat rings) – player decision
@@ -587,28 +495,6 @@ module.exports = function createWorkshop(ctx) {
             if (!eq) return false;
             return ["ring1", "ring2"].every(function (s) { return eq[s] && (eq[s].level || 0) >= 2; });
         });
-    }
-
-    // A box armor piece we are done with (player decision 2026-11-17): nobody wishes it any
-    // more and a fighter wears it at upTo (or we hold a copy at upTo) – further copies from
-    // the boxes are sold. The copy at upTo itself is kept.
-    function isDoneBoxArmor(item) {
-        const b = cfg.boxArmor;
-        if (!b || !item || !(b.names || []).includes(item.name) || (item.level || 0) >= b.upTo) return false;
-        if (wks.allFighters().some(function (f) { return wks.wishList(f).some(function (w) { return w.name === item.name; }); })) return false;
-        // A +0 copy of a piece nobody wears and nobody wishes (2026-11-23, player decision): the warrior went from the Rugged
-        // Coat +7 on to Dracul's Attire, so no Coat is ever built to upTo - four +0 copies sat in the full bank.
-        // Only once every fighter's gear is known; higher copies stay (they cost upgrades).
-        if (!(item.level || 0) && config.team.fighters.every(function (f) { return !!wks.worn[f]; }) &&
-            !config.team.fighters.some(function (f) {
-                const eq = wks.worn[f] || {};
-                return Object.keys(eq).some(function (s) { return eq[s] && eq[s].name === item.name; });
-            })) return true;
-        const wornDone = config.team.fighters.some(function (f) {
-            const eq = wks.worn[f] || {};
-            return Object.keys(eq).some(function (s) { return eq[s] && eq[s].name === item.name && (eq[s].level || 0) >= b.upTo; });
-        });
-        return wornDone || wks.unlockedCopies(item.name).some(function (l) { return l >= b.upTo; });
     }
 
     // One workshop round and what it came to (v1.224.4, player decision 2026-11-23 - between two upgrades the merchant
@@ -707,9 +593,6 @@ module.exports = function createWorkshop(ctx) {
             }
         }
 
-        // Waiting box armor copies are upgraded every round (not only every gear-goal step),
-        // before the wish job opens new boxes.
-        if (waitingBoxArmor() >= 3 && await upgradeBoxArmor()) return;
         // Material goals (config.materialGoals: essence, Bones) every round as well, after the box armor copies.
         if (await wks.workOnMaterialGoals()) return;
         // A tight bank comes first: every compound (3 -> 1) frees two slots, and the armor
@@ -720,7 +603,6 @@ module.exports = function createWorkshop(ctx) {
             if (await wks.autoCompound()) return;
             lastGoalStep = Date.now();
             if (await wks.workOnBetterWeapons()) return;
-            if (await upgradeBoxArmor()) return;
             if (await wks.workOnGoals()) return;
             await wks.autoExchange();
             return;
@@ -733,7 +615,6 @@ module.exports = function createWorkshop(ctx) {
             // orb) it used to wait for an idle moment that never came (2026-11-17).
             if (await wks.autoCompound()) return;
             if (await wks.workOnBetterWeapons()) return;
-            if (await upgradeBoxArmor()) return;
             if (await wks.workOnGoals()) return;
             // Exchanging used to wait for a moment without open wishes – with the Rugged
             // wishes that never came, and 45 Tiny Rubies piled up (2026-11-17).
@@ -793,8 +674,8 @@ module.exports = function createWorkshop(ctx) {
     return {
         work: work, handOver: wks.handOver, isReserved: wks.isReserved,
         isGoalStock: wks.isGoalStock, isGoalFinished: wks.isGoalFinished, isOutgrownGoalCopy: wks.isOutgrownGoalCopy,
-        isDoneBoxArmor: isDoneBoxArmor, isOrphanStatCopy: isOrphanStatCopy, isSpareJoyRing: isSpareJoyRing,
-        isLadderStock: wks.isLadderStock,
+        isSpareJoyRing: isSpareJoyRing,
+        isLadderStock: wks.isLadderStock, isLadderSpare: wks.isLadderSpare,
         ladderState: wks.ladderState,
         fillsEmptySlot: wks.fillsEmptySlot,
         classOf: function (fighter) { return wks.classes[fighter] || null; },

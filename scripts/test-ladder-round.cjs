@@ -161,7 +161,7 @@ const show = (it) => it ? it.name + " +" + it.level : "nothing";
     g.character = { items: [{ name: "cave_loaded_die", level: 0 }, { name: "cave_loaded_die", level: 0 }, { name: "cave_loaded_die", level: 0 },
         { name: "helmet", level: 3, stat_type: "str" }, null], name: "Merch" };
     const cfg = JSON.parse(JSON.stringify({ team: config.team }));
-    const gp = Object.assign({}, config.gearPlan, { ladders: Object.assign({}, config.gearPlan.ladders, { enabled: true, onSlots: ["orb", "helmet"] }) });
+    const gp = Object.assign({}, config.gearPlan, { ladders: Object.assign({}, config.gearPlan.ladders, { enabled: true }) });
     const conf = { gearPlan: gp, team: { fighters: ["Mage", "Priest"] } };
     const slots = slotsWith("mage", { orb: I("cave_loaded_die", 0) });
     const live = fighter("mage", 73, slots);
@@ -176,12 +176,13 @@ const show = (it) => it ? it.name + " +" + it.level : "nothing";
     check(wl.length === 1 && wl[0].name === "cave_loaded_die" && wl[0].level === 1 && wl[0].ladder === "orb" && wl[0].full,
         "workshop: the mage's ladder wish is the Loaded Die +1 (" + JSON.stringify(wl) + ")");
     check(logs.some((m) => m.includes("ladder Mage orb: cave_loaded_die+1 beats cave_loaded_die+0")), "workshop: the ladder job is logged once");
-    check(wks.replacedByLadder("Mage", { name: "orbofint", level: 2 }) && !wks.replacedByLadder("Mage", { name: "intring", level: 3 }),
-        "workshop: the mage's own orb wish is replaced, its ring wish (slot not on) stays");
+    check(wks.replacedByLadder("Mage", { name: "orbofint", level: 2 }) && wks.replacedByLadder("Mage", { name: "intring", level: 3 }) &&
+        !wks.replacedByLadder("Mage", { name: "firestaff", level: 8 }), "workshop: the mage's own orb and ring wishes are replaced, a weapon wish stays");
     check(!wks.replacedByLadder("Priest", { name: "rabbitsfoot", level: 0 }), "workshop: the priest's carried Rabbit's Foot (luck swap) stays a wish");
-    check(wks.isLadderStock({ name: "cave_loaded_die", level: 0 }) && !wks.isLadderStock({ name: "cave_loaded_die", level: 4 }),
-        "workshop: Loaded Die copies up to +3 are kept as bases, a +4 is not");
-    check(!wks.isLadderStock({ name: "gloves", level: 5 }), "workshop: a slot that is not on keeps today's rules");
+    check(wks.isLadderStock({ name: "cave_loaded_die", level: 0 }) && wks.isLadderStock({ name: "cave_loaded_die", level: 4 }),
+        "workshop: Loaded Die copies are kept - up to +3 as bases, a +4 to deliver as it is");
+    check(!wks.isLadderSpare({ name: "helmet", level: 3 }) && !wks.isLadderSpare({ name: "intring", level: 1 }),
+        "workshop: a needed shop helmet is no spare; jewelry is never a ladder spare (own rules)");
     check(wks.isLadderStock({ name: "helmet", level: 3 }), "workshop: a shop helmet +3 is kept as a base (helmet slot on)");
     gp.ladders.enabled = false;
     check(!wks.ladderRuns("Mage", "orb") && wks.ladderWishes("Mage").length === 0 && !wks.isLadderStock({ name: "cave_loaded_die", level: 0 }),
@@ -210,7 +211,7 @@ const show = (it) => it ? it.name + " +" + it.level : "nothing";
     // the workshop part: hunts, the farm list, the base limit; Ponty's base rule
     const g = globalThis;
     g.character = { items: [{ name: "helmet1", level: 0 }, null], name: "Merch" };
-    const gp = Object.assign({}, config.gearPlan, { ladders: Object.assign({}, config.gearPlan.ladders, { enabled: true, onSlots: null }) });
+    const gp = Object.assign({}, config.gearPlan, { ladders: Object.assign({}, config.gearPlan.ladders, { enabled: true }) });
     const slots = slotsWith("warrior", { helmet: I("helmet", 8, "str") });
     const live = fighter("warrior", 70, slots);
     const worn2 = {}; Object.keys(slots).forEach((k) => { worn2[k] = { name: slots[k].name, level: slots[k].level, stat: slots[k].stat_type || null }; });

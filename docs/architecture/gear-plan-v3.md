@@ -1,10 +1,10 @@
 # Gear plan v3 – ladders per slot and the gear evaluation
 
-Status: **steps 1 - 4 built** (2026-11-26, branch `gear-plan-v3`, switched off): the evaluation (`gear/gear-evaluation.js`,
+Status: **steps 1 - 6 built** (2026-11-26, branch `gear-plan-v3`, live; the old way is gone - v1.239.3): the evaluation (`gear/gear-evaluation.js`,
 checked live on the mage: attack / frequency / armor / resistance exact; burn measured), the ladder config
 (`gearPlan.ladders`, `gear/ladders.js`, guide pages) and the merchant's ladder round (`roles/workshop/ladders.js`,
 `scripts/test-ladder-round.cjs`) and the fighter's ladder equip (`gear/ladder-equip.js`, `scripts/test-ladder-equip.cjs`).
-Not live yet: `ladders.enabled` is false; step 5 (live on the branch, orb and helmet first) is next. Its own branch (`gear-plan-v3`, a big rebuild – see the
+Next: the whole team live (the player starts the priest as leader), then the merge into main. Its own branch (`gear-plan-v3`, a big rebuild – see the
 branch rule); pushed without asking while on the branch, merged into main after the live comparison.
 Weapons stay on today's system for now (weapon lists, fire-weapon caps, the essence ladder); a ladder for weapons is a
 separate plan afterwards (section 12).
@@ -320,8 +320,15 @@ settles it.
    Live: the mage's hunts are the Loaded Die +1 and the jewelry levels it used to wish itself.
 6. **Clean-up**: remove the old chains, gear-goal stages, `fromTheBack`, `boxArmor`, `equivalent` for armor; README;
    merge into main.
+   *Done 2026-11-26 (v1.239.3), merge after the team test:* `gearPlan.wishes` keeps only carried pieces; `shop`,
+   `equivalent`, `parallel`, `found`, `caps`, `onSlots` and `workshop.boxArmor` are gone; `gearGoals` covers shop weapons only
+   (`capBy` became the ranger's ladder `["coat", 9]`); `off-plan-armor.js` is `goals-core.js` without the off-plan rule;
+   `fromTheBack`, the equivalents, `chainUpgrade` / `chainDowngrade` and the box-armor jobs are out. Selling: `isLadderSpare`
+   (armor on a ladder no fighter needs) replaces the orphan-stat / done-box-armor rules; copies above a rung's max are
+   kept (delivered as they are). Armor boxes open on demand when a ladder wants a Rugged piece (a held box counts as a base).
+   `ladders.enabled` is a kill switch now. The gear plan PDF shows the ladders, the class pages their ladder ends.
 
-Rollback at any step: `gearPlan.ladders.enabled = false` brings back today's behaviour (until step 6).
+Rollback until step 6: `gearPlan.ladders.enabled = false` brought back the old behaviour; since step 6 it only stops the ladders (the branch's earlier commits keep the old way).
 
 ## 12. Afterwards / related
 

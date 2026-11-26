@@ -149,8 +149,10 @@ async function run(load, sc) {
     for (const sc of SCENARIOS) {
         // New facade questions the old merchant never asked (no effect while they answer false): gear plan v3's
         // isLadderStock (2026-11-26, selling.js).
-        const NEW_ONLY = ["workshop.isLadderStock"];
-        const o = await run(loadOld, sc), n = (await run(loadNew, sc)).filter(c => !NEW_ONLY.includes(c[0]));
+        // Gear plan v3 step 6: isLadderSpare replaces the old isOrphanStatCopy / isDoneBoxArmor questions.
+        const NEW_ONLY = ["workshop.isLadderStock", "workshop.isLadderSpare"];
+        const OLD_ONLY = ["workshop.isOrphanStatCopy", "workshop.isDoneBoxArmor"];
+        const o = (await run(loadOld, sc)).filter(c => !OLD_ONLY.includes(c[0])), n = (await run(loadNew, sc)).filter(c => !NEW_ONLY.includes(c[0]));
         const same = JSON.stringify(o) === JSON.stringify(n);
         const errs = o.filter(c => /threw|tick error|work failed/.test(JSON.stringify(c)));
         check(same && o.length > 2, sc.name + " (" + o.length + " records, " + errs.length + " errors in both)");

@@ -45,42 +45,13 @@ module.exports = function install(wks, deps) {
         ((cfg.wishes || {})[fighter] || []).forEach(function (w) {
             if (G.items[w.name] && !list.some(function (x) { return x.name === w.name && x.level >= w.level; })) list.push(w);
         });
-        return list.map(function (w) { return w.ladder ? w : wks.withMainStat(fighter, fromTheBack(fighter, w)); })
+        return list.map(function (w) { return w.ladder ? w : wks.withMainStat(fighter, w); })
             // Rings and earrings come in pairs: the second copy is not held back by the
             // 6 h redelivery pause (player decision 2026-11-17).
             .filter(function (w) {
                 const t = G.items[w.name] && G.items[w.name].type;
                 return t === "ring" || t === "earring" || (w.count || 1) > 1 || !recentlyDelivered(fighter, w);
             });
-    }
-    function fromTheBack(fighter, w) {
-        const mk = fighter + "|" + w.name + "|" + (w.level || 0);
-        const m = wks.backMemo[mk];
-        if (m && Date.now() - m.at < 2000) return m.w;
-        const r = fromTheBackNow(fighter, w);
-        wks.backMemo[mk] = { at: Date.now(), w: r };
-        return r;
-    }
-    function fromTheBackNow(fighter, w) {
-        const plan = config.gearPlan;
-        const cls = wks.fighterClass(fighter);
-        if (!plan || !plan.chainsFor || !cls || !G.classes[cls] || w.count > 1) return w;
-        const chain = plan.chainsFor(cls, G.classes[cls].main_stat).find(function (e) {
-            return e && e.steps && !e.carry && e.steps.some(function (st) { return st.name === w.name && (st.level || 0) === (w.level || 0); });
-        });
-        if (!chain) return w;
-        const steps = chain.steps;
-        const at = steps.findIndex(function (st) { return st.name === w.name && (st.level || 0) === (w.level || 0); });
-        const now = Date.now();
-        for (let j = steps.length - 1; j > at; j--) {
-            const name = steps[j].name;
-            if (name === w.name || !G.items[name] || !wks.unlockedCopies(name).length) continue;
-            const first = steps.find(function (st, i) { return i > at && st.name === name; });
-            const sub = { name: name, level: first.level || 0, full: true };
-            if ((wks.blockedUntil[key(fighter, wks.withMainStat(fighter, sub))] || 0) > now) continue; // can't right now: step back
-            return sub;
-        }
-        return w;
     }
     function saveEarmarks() {
         try { set(wks.EARMARK_KEY, wks.earmarks); } catch (e) { /* storage unavailable */ }
@@ -130,11 +101,6 @@ module.exports = function install(wks, deps) {
     }
 
     // Items reserved for a fighter must not be sold or banked.
-    // Equivalent pieces running with the armor goals (gearPlan.equivalent / gearPlan.parallel,
-    // player decision 2026-11-19): a Wanderer's piece replaces the shop piece of its slot at
-    // the same level and is then upgraded instead of it; without a spare copy the shop piece
-    // is built higher and takes the slot back. Tanks (Rugged) are not part of it.
-    function equivMap() { return (config.gearPlan && config.gearPlan.equivalent) || {}; }
     // Every ingredient of a recipe in stock (bag + bank) - crafting from what we hold, never a
     // reason to send the team farming (gearPlan.craftFromStock, player decision 2026-11-19).
     function craftableFromStock(name) {
@@ -142,33 +108,7 @@ module.exports = function install(wks, deps) {
         if (!r || !((config.gearPlan || {}).craftFromStock || []).includes(name)) return false;
         return r.items.every(function (it) { return wks.ingredientCount(it[1], 0) >= it[0]; });
     }
-    function parallelFor(f) {
-        const plan = config.gearPlan || {};
-        const g = plan.parallel && plan.groups && plan.groups[plan.parallel];
-        const cls = wks.fighterClass(f);
-        return !!(g && cls && g.includes(cls));
-    }
-    // A copy of an equivalent piece is kept while some such fighter can still use it: it wears
-    // the shop piece of that slot, or the same piece below the last armor stage (or lower than
-    // this copy). Otherwise it is sold like any drop (2026-11-19: no spare copies kept).
-    function equivalentWanted(item) {
-        const shop = equivMap()[item.name];
-        if (!shop || !G.items[item.name]) return false;
-        const slots = wks.SLOTS_BY_TYPE[G.items[item.name].type] || [];
-        return config.team.fighters.some(function (f) {
-            if (!parallelFor(f)) return false;
-            const eq = wks.worn[f];
-            if (!eq) return true; // unknown yet
-            return slots.some(function (s) {
-                const w = eq[s];
-                if (!w || w.name === shop) return true;
-                if (w.name === item.name) return (w.level || 0) < wks.finalStage() || (item.level || 0) > (w.level || 0);
-                return false;
-            });
-        });
-    }
     function isReserved(item) {
-        if (equivalentWanted(item)) return true;
         if (activeEarmarks().some(function (e) { return e.name === item.name && (item.level || 0) >= e.level; })) return true;
         return wks.allFighters().some(function (f) {
             return wishList(f).some(function (w) { return w.name === item.name; });
@@ -295,18 +235,13 @@ module.exports = function install(wks, deps) {
         recentlyDelivered: recentlyDelivered,
         key: key,
         wishList: wishList,
-        fromTheBack: fromTheBack,
-        fromTheBackNow: fromTheBackNow,
         saveEarmarks: saveEarmarks,
         activeEarmarks: activeEarmarks,
         earmark: earmark,
         statReserved: statReserved,
         restatOk: restatOk,
         wishIndex: wishIndex,
-        equivMap: equivMap,
         craftableFromStock: craftableFromStock,
-        parallelFor: parallelFor,
-        equivalentWanted: equivalentWanted,
         isReserved: isReserved,
         copyAtLeast: copyAtLeast,
         readyFor: readyFor,

@@ -38,7 +38,7 @@ module.exports = function install(gr, deps) {
         const wornBefore = JSON.stringify(gr.worn());
         try {
             // Gear plan v3 (step 4): in a running ladder slot the gear evaluation decides - the best bag piece goes on,
-            // never behind a stop rung. The guide, the class chains and the copy / empty-slot rules below leave those slots.
+            // never behind a stop rung. The guide and the copy / empty-slot rules below leave those slots (weapons, elixir ...).
             const lu = gr.ladderEquip(slotOk);
             if (lu) {
                 const li = character.items[lu.num];
@@ -57,7 +57,6 @@ module.exports = function install(gr, deps) {
                 if (gr.isCarry(item.name)) continue; // carried for a later mode, not worn
                 if (gr.NO_EQUIP.has(G.items[item.name])) continue;
                 if (equipBlocked(item, a.slot)) continue; // min level, max worn, luck-swap piece (2026-11-22)
-                if (gr.chainDowngrade(item, a.slot)) continue;
                 const there = character.slots && character.slots[a.slot];
                 if (wrongStat(item) && ownStat(there) && (there.level || 0) >= (item.level || 0) - 1) continue; // our stat wins
                 await equip(a.num, a.slot);
@@ -74,7 +73,6 @@ module.exports = function install(gr, deps) {
                     if (!free(s)) return false;
                     if (equipBlocked(item, s)) return false;
                     const w = character.slots && character.slots[s];
-                    if (w && gr.equivalentOf(item, w)) return true;
                     if (!w || w.name !== item.name) return false;
                     const lvl = item.level || 0, wl = w.level || 0;
                     if (wrongStat(w) && ownStat(item)) return lvl >= wl - 1; // our stat over a wrong one
@@ -85,15 +83,6 @@ module.exports = function install(gr, deps) {
                 if (!slot) continue;
                 await equip(num, slot);
                 util.log("gear", "equipped " + item.name + " +" + (item.level || 0) + (item.stat_type ? " " + item.stat_type : "") + " -> " + slot + " (better copy)", "green");
-                return;
-            }
-            // A piece further along a class wish chain (e.g. Orb of Strength +1 over
-            // Orb of Beginnings +2): the guide doesn't know our chains.
-            const up = gr.chainUpgrade(free);
-            if (up) {
-                const item = character.items[up.num];
-                await equip(up.num, up.slot);
-                util.log("gear", "equipped " + item.name + " +" + (item.level || 0) + " -> " + up.slot + " (next class wish step)", "green");
                 return;
             }
             // Two one-handers that together beat the worn two-hander: mainhand first (the
