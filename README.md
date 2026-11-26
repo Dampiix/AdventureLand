@@ -724,22 +724,23 @@ Items that can't be bought come before XP when they are worth more (`drops`).
 | chest | coat +8 → Rugged +7 → Dracul's Attire +8! → Spike's Attire +8! | warrior |
 | pants | shop +8 → Rugged +8 → Heavy +8 → Pants of the Fallen Master +7 | warrior |
 | helmet / chest / pants | shop +8 → Rugged +8 (paladin) | paladin |
-| gloves | gloves +8 → Rugged +8 → Fiery Gloves +8! | warrior |
+| gloves | gloves +8 → Rugged +8 → Fiery Gloves +8 | warrior |
 | shoes | shoes +8 → Rugged +8 → Winged Boots +7 | tanks |
 | helmet / chest / pants | shop +8 → Wanderer's +8! → Rugged +8 → Heavy +8 (helmet → Cybernetic Implants +8) | priest |
-| gloves / shoes | shop +8 → Wanderer's +8! → Fiery Gloves +8! / Winged Boots +7! | priest |
+| gloves / shoes | shop +8 → Wanderer's +8! → Fiery Gloves +8 / Winged Boots +7 | priest |
 | helmet | shop +8 → Heavy +8 → Hat of the Hunter Mage +8 | mage |
 | chest / pants | shop +8 → Heavy +8 (pants → Star Killer's Pants +8) | mage |
-| gloves | gloves +8 → Fiery Gloves +8! | mage |
+| gloves | gloves +8 → Fiery Gloves +8 | mage |
 | chest | coat +9 | ranger |
 | gloves | gloves +8 → Thundergrips +8! | ranger |
 | shoes | shoes +8 → Winged Boots +7 | ranger, rogue, mage |
 | cape | cape +0 (better found capes by the evaluation) | all |
-| offhand | quiver +8 | ranger |
+| offhand | quiver +8 → Agile Quiver +7 | ranger |
+| offhand | Book of Knowledge +4 → Laughing Grimoire +0! | priest, mage |
 | orb | orbg +1 → Orb of {stat} +3 → Loaded Die +3! | damage classes |
 | orb | orbg +1 → Orb of {stat} +3 | priest |
-| ring | {stat} ring +4 → Ember Seal +2! / Glacier Seal +2! / Sucker Punch +2! | warrior / priest / ranger (others: ring +4) |
-| earring | INT earring +4 → Moonshard +2! | priest (others: {stat} earring +4) |
+| ring | {stat} ring +4 → Ember Seal +2 / Glacier Seal +2 / Sucker Punch +2! | warrior / priest / ranger (others: ring +4) |
+| earring | INT earring +4 → Moonshard +2 | priest (others: {stat} earring +4) |
 | amulet | {stat} amulet +4 | all |
 | belt | DEX belt +4 → Wind Belt +2! / Knife Belt +0! | ranger / rogue (others: {stat} belt +4) |
 | carried | 2 orange Lolipop Maces +7 (green ones stand in) | warrior |
