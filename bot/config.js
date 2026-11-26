@@ -562,7 +562,10 @@ const config = {
             budget: {
                 incomeShare: 0.7,
                 // One-time fresh start of every pot (no effect after 24 h). Optional: extra: { amount, until } on top.
-                resetAt: "2026-11-24T00:00:00Z",
+                // Fresh start 2026-11-26 23:50Z (player: a new bank slot was bought - every pot from 0) and 50M for the gear pot
+                // for 24 h (the ladder pot gets nothing).
+                resetAt: "2026-11-26T23:50:00Z",
+                extra: { amount: 50000000, until: "2026-11-27T23:50:00Z" },
                 // (The 70M extra for the 100M bank slot, 2026-11-25 until 23:12Z, was removed after its review on 2026-11-26.)
             },
         },
