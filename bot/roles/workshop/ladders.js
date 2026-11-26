@@ -108,25 +108,38 @@ module.exports = function install(wks, deps) {
         return !!(wks.sellerOf(name) || wks.craftableFromStock(name));
     }
 
-    // The ladder wishes of a fighter (cached for a few seconds: wishList runs many times per round).
-    const memo = {}; // fighter -> { at, list }
+    // The ladder wishes of a fighter (cached for a few seconds: wishList runs many times per round), and its hunts:
+    // better rungs we cannot build yet - looked for at Ponty, on players' stands and with buy orders, drops noted for the
+    // farm list (player decision 2026-11-26, the warrior's Rugged / Heavy helmet example). Every such rung, in parallel.
+    const memo = {}; // fighter -> { at, list, hunts }
     const logged = {}; // "fighter|slot" -> "name+level" last logged
-    function ladderWishes(f) {
-        if (!laddersEnabled()) return [];
+    const huntLogged = {}; // fighter -> hunts last logged
+    function ladderWishes(f) { return ladderRound(f).list; }
+    function ladderHunts(f) { return ladderRound(f).hunts; }
+    function ladderRound(f) {
+        if (!laddersEnabled()) return { list: [], hunts: [] };
         const m = memo[f];
-        if (m && Date.now() - m.at < 3000) return m.list;
-        const list = [];
+        if (m && Date.now() - m.at < 3000) return m;
+        const list = [], hunts = [];
         const p = profileOf(f);
         if (p) {
             const ladders = laddersOf(f);
             Object.keys(ladders).forEach(function (s) {
                 if (!ladderOn(s)) return;
                 let best = null;
+                const slotHunts = {};
                 lad.slotsOf(s).forEach(function (cs) {
+                    const h = [];
                     const job = lad.nextRung({ ev: evaluation(), profile: p, slot: cs, rungs: ladders[s].rungs, worn: p.slots[cs] || null,
                         mainStat: mainStat(f), G: G, copies: function (n) { return copiesFor(f, n); },
-                        fixed: function (n) { return copiesFor(f, n, true); }, buyable: buyable });
+                        fixed: function (n) { return copiesFor(f, n, true); }, buyable: buyable, hunts: h });
                     if (job && (!best || job.gain > best.gain)) best = Object.assign({ charSlot: cs }, job);
+                    // a pair: one hunt per item, the highest level either slot asks for
+                    h.forEach(function (x) { if (!slotHunts[x.name] || x.level > slotHunts[x.name].level) slotHunts[x.name] = x; });
+                });
+                Object.keys(slotHunts).forEach(function (n) {
+                    const x = slotHunts[n];
+                    hunts.push({ name: x.name, level: x.level, stat: x.stat, ladder: s, gain: Math.round(x.gain * 100) / 100 });
                 });
                 if (!best) return;
                 const w = { name: best.name, level: best.level, ladder: s, gain: Math.round(best.gain * 100) / 100, full: true };
@@ -141,8 +154,35 @@ module.exports = function install(wks, deps) {
                 }
             });
         }
-        memo[f] = { at: Date.now(), list: list };
-        return list;
+        const hk = hunts.map(function (x) { return x.name + "+" + x.level; }).join(", ");
+        if (huntLogged[f] !== hk) {
+            huntLogged[f] = hk;
+            if (hk) util.log("workshop", "ladder " + util.shortName(f) + " looking for: " + hk, "white");
+            // Drops we can only farm go on the farm list (as a failed wish did before the ladders) - for fighters playing now.
+            if (wks.fighters && wks.fighters().indexOf(f) !== -1) hunts.forEach(function (x) {
+                if (!wks.sellerOf(x.name) && !G.craft[x.name] && !(wks.tokenOffer && wks.tokenOffer(x.name))) wks.noteShortage(x.name, 0);
+            });
+        }
+        memo[f] = { at: Date.now(), list: list, hunts: hunts };
+        return memo[f];
+    }
+
+    // Ponty and buy orders for a ladder item (player decision 2026-11-26): an item on a running ladder of a team fighter,
+    // and how many base copies below its target we keep - one per fighter slot that needs it, plus one (upgrade items;
+    // compound items need three of a level and keep their own rule).
+    function isLadderItem(name) {
+        const s = ladderSlotOfItem(name);
+        if (!s || !ladderOn(s)) return false;
+        return ((config.team && config.team.fighters) || []).some(function (f) {
+            const l = laddersOf(f)[s];
+            return !!l && l.rungs.some(function (r) { return r.name === name; });
+        });
+    }
+    function ladderBaseLimit(name) {
+        const s = ladderSlotOfItem(name);
+        if (!s || !ladderOn(s) || !G.items[name] || G.items[name].compound) return Infinity;
+        const need = ladderNeed(name, 0, s);
+        return need ? need + 1 : 0;
     }
 
     // A fighter's own wish that the ladders replace: an item of a ladder slot that runs, unless the class carries it.
@@ -161,11 +201,20 @@ module.exports = function install(wks, deps) {
         const s = ladderSlotOfItem(item.name);
         if (!s || !ladderOn(s)) return false;
         const lvl = item.level || 0;
+        const need = ladderNeed(item.name, lvl, s);
+        if (!need) return false;
+        if (G.items[item.name].compound) return true;
+        const better = wks.unlockedCopies(item.name).filter(function (l) { return l > lvl; }).length;
+        return better < need + 1;
+    }
+    // Fighter slots that still need this item at this level: on their ladder, not above the rung's max, no stop rung
+    // after it already worn.
+    function ladderNeed(name, lvl, s) {
         let need = 0;
         ((config.team && config.team.fighters) || []).forEach(function (f) {
             const l = laddersOf(f)[s];
             if (!l) return;
-            const at = l.rungs.map(function (r) { return r.name; }).lastIndexOf(item.name);
+            const at = l.rungs.map(function (r) { return r.name; }).lastIndexOf(name);
             if (at === -1 || lvl > l.rungs[at].level) return;
             const eq = wks.worn[f] || {};
             const passed = lad.slotsOf(s).every(function (cs) {
@@ -176,10 +225,7 @@ module.exports = function install(wks, deps) {
             });
             if (!passed) need += lad.slotsOf(s).length;
         });
-        if (!need) return false;
-        if (G.items[item.name].compound) return true;
-        const better = wks.unlockedCopies(item.name).filter(function (l) { return l > lvl; }).length;
-        return better < need + 1;
+        return need;
     }
 
     // For a look from the console (BOT_CMD_CTX.workshop.ladderState()): per fighter its stats' age, the profile's
@@ -191,7 +237,7 @@ module.exports = function install(wks, deps) {
             const p = profileOf(f);
             out.fighters[f] = {
                 ctype: wks.classes[f], statsAgeS: st ? Math.round((Date.now() - st.at) / 1000) : null,
-                res: p ? p.res : null, wishes: ladderWishes(f),
+                res: p ? p.res : null, wishes: ladderWishes(f), hunts: ladderHunts(f),
                 running: Object.keys(laddersOf(f)).filter(function (s) { return ladderRuns(f, s); }),
             };
         });
@@ -205,6 +251,9 @@ module.exports = function install(wks, deps) {
         ladderRuns: ladderRuns,
         ladderSlotOfItem: ladderSlotOfItem,
         ladderWishes: ladderWishes,
+        ladderHunts: ladderHunts,
+        isLadderItem: isLadderItem,
+        ladderBaseLimit: ladderBaseLimit,
         replacedByLadder: replacedByLadder,
         isLadderStock: isLadderStock,
         ladderEvaluation: evaluation,

@@ -47,10 +47,15 @@ module.exports = function install(gr, deps) {
         if (["quiver", "source", "misc_offhand", "shield"].indexOf(def.type) !== -1) return "offhand";
         return def.type;
     }
-    // A wish of ours (guide or class chain) for a running ladder slot - not sent; carried pieces stay.
+    // A wish of ours (guide or class chain) for a running ladder slot - not sent; carried pieces stay. By item and level:
+    // the priest's Wanderer's Shoes are a chain step (+8, the ladder's now) and a luck-swap piece (+0, kept).
     function ladderReplacesWish(w) {
         const s = ladderSlotOfItem(w.name);
-        return !!s && ladderRuns(s) && !gr.isCarry(w.name);
+        if (!s || !ladderRuns(s)) return false;
+        const carried = (gr.classChains ? gr.classChains() : []).some(function (steps) {
+            return steps && steps.carry && steps.some(function (st) { return st.name === w.name && (st.level || 0) === (w.level || 0); });
+        });
+        return !carried && !(gr.isCarry(w.name) && !gr.classChains);
     }
 
     // Our profile now (the live stats; short combat buffs are left out by the evaluation).

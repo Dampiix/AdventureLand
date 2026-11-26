@@ -107,6 +107,8 @@ module.exports = function install(wks, deps) {
         const wants = {};
         const add = function (name, level) { if (G.items[name]) wants[name] = Math.max(wants[name] || 0, level || 0); };
         wks.fighters().forEach(function (f) { wks.wishList(f).forEach(function (w) { add(w.name, w.level); }); });
+        // gear plan v3: the ladders' hunts - better rungs we cannot build yet (Rugged / Heavy pieces, jewelry levels)
+        wks.fighters().forEach(function (f) { wks.ladderHunts(f).forEach(function (h) { add(h.name, h.level); }); });
         if (wks.goalsOn()) wks.goalNeedsAll().forEach(function (n) { add(n.name, n.level); });
         listWants().forEach(function (x) { add(x.name, x.level); });
         return wants;
@@ -115,6 +117,7 @@ module.exports = function install(wks, deps) {
     function pontyCounts() {
         const counts = {};
         wks.fighters().forEach(function (f) { wks.wishList(f).forEach(function (w) { counts[w.name] = (counts[w.name] || 0) + (w.count || 1); }); });
+        wks.fighters().forEach(function (f) { wks.ladderHunts(f).forEach(function (h) { counts[h.name] = Math.max(counts[h.name] || 0, 1); }); });
         if (wks.goalsOn()) wks.goalNeedsAll().forEach(function (n) { counts[n.name] = Math.max(counts[n.name] || 0, 1); });
         listWants().forEach(function (x) { counts[x.name] = Math.max(counts[x.name] || 0, x.count); });
         return counts;
@@ -140,6 +143,9 @@ module.exports = function install(wks, deps) {
     // pieces (at the target): they are not upgraded - a fighter only swaps them for a better one (player
     // decision 2026-11-21: the warrior's worn Swords of the Dead +6/+5 counted as bases).
     function wantsAsBase(name, lvl, target, count, stock) {
+        // Ladder items (gear plan v3, player decision 2026-11-26): never more base copies below the target than the ladder
+        // keeps - one per fighter slot that needs it, plus one (bought ones beyond would be sold again).
+        if (lvl < target && stock.filter(function (l) { return l < target; }).length >= wks.ladderBaseLimit(name)) return false;
         const wornLv = wornLevelsOf(name);
         const levels = stock.concat(wornLv);
         if (lvl >= target) return lvl > levels.reduce(function (m, l) { return Math.max(m, l); }, -1);
@@ -351,6 +357,9 @@ module.exports = function install(wks, deps) {
                 continue;
             }
             if (!it || !wants.hasOwnProperty(it.name) || it.p === "glitched") continue;
+            // Ladder items: one copy per item and visit (player decision 2026-11-26 - no stack of Rugged helmets while a
+            // Heavy one goes up).
+            if (wks.isLadderItem(it.name) && (boughtLevels[it.name] || []).length) continue;
             const lvl = it.level || 0;
             const levels = allCopyLevels(it.name).concat(pendingBought(it.name));
             if (wks.sellerOf(it.name)) {
@@ -444,7 +453,15 @@ module.exports = function install(wks, deps) {
             });
         });
         // Wishes before finds; within each, the best deal (lowest share of our own cost) first.
-        return out.sort(function (a, b) { return (a.kind === "wish" ? 0 : 1) - (b.kind === "wish" ? 0 : 1) || a.score - b.score; });
+        out.sort(function (a, b) { return (a.kind === "wish" ? 0 : 1) - (b.kind === "wish" ? 0 : 1) || a.score - b.score; });
+        // Ladder items: the best offer per item only - one copy per trip (player decision 2026-11-26).
+        const seen = {};
+        return out.filter(function (o) {
+            if (o.kind !== "wish" || !wks.isLadderItem(o.name)) return true;
+            if (seen[o.name]) return false;
+            seen[o.name] = true;
+            return true;
+        });
     }
     // Book a purchase from a player's stand: the gear pot pays, the list of buys notes it.
     function bookPlayerBuy(o) {

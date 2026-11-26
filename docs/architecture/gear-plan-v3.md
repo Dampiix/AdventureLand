@@ -310,6 +310,14 @@ settles it.
    carries "p"; `BOT_DEBUG_CTX` (main.js) for a look from the console (`workshop.ladderState()`, `gear.ladderState()`).
    *Player decision:* the merchant reads only what is worn - no report of the fighter's bag. A piece that is not put on
    in time gets the next copy delivered after it, a safety net (the extra pieces go back with the next pickup).
+   *Every slot on* since v1.239.1. **Hunts** (v1.239.2, player decision): every rung behind the job that would beat the
+   worn piece but cannot be built from what we hold is a hunt - in parallel (Heavy and Rugged at once), never built
+   from. Ponty, players' stands and buy orders read them (`pontyWants` / `pontyCounts`); drop-only hunts of fighters
+   playing now go on the farm list (`noteShortage`). Ponty for ladder items: one copy per item and visit (players'
+   stands: the best offer per item), and no base below the target while we hold as many as the ladder keeps (fighter
+   slots needing it + 1; compound items keep their own rule) - bought copies are never sold again. The fighter keeps
+   sending its carried bonus wishes by item and level (the priest's Wanderer's Shoes +0 for the swap while it has none).
+   Live: the mage's hunts are the Loaded Die +1 and the jewelry levels it used to wish itself.
 6. **Clean-up**: remove the old chains, gear-goal stages, `fromTheBack`, `boxArmor`, `equivalent` for armor; README;
    merge into main.
 

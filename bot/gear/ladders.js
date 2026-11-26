@@ -105,7 +105,10 @@ function canReach(def, levels, target, buyable) {
 // copies (or a bought / crafted base) can reach. Same item as worn: a higher copy of it.
 //   args: { ev, profile, slot: the character slot ("helmet", "ring2"), rungs (laddersFor), worn: item or null,
 //           mainStat, copies(name) -> levels, buyable(name) -> bool, G,
-//           fixed(name) -> levels of copies we deliver as they are but never work on (marked "p", e.g. cavefound) }
+//           fixed(name) -> levels of copies we deliver as they are but never work on (marked "p", e.g. cavefound),
+//           hunts: optional array - every rung behind the job (or all, without a job) that would beat what is worn but
+//           cannot be reached with what we hold goes in as { index, name, level, stat, gain }: what to look for
+//           (Ponty, buy orders, the farm list), never built from (gear plan v3, player decision 2026-11-26) }
 function nextRung(a) {
     const rungs = a.rungs || [];
     const worn = a.worn || null;
@@ -122,12 +125,16 @@ function nextRung(a) {
         const level = a.ev.firstBetterLevel(a.profile, a.slot, item, r.level);
         if (level === null) continue;
         const asIs = (a.fixed ? a.fixed(r.name) : []).some(function (l) { return l >= level; });
-        if (!asIs && !canReach(def, a.copies(r.name), level, !!a.buyable(r.name))) continue;
         const slots = Object.assign({}, a.profile.slots);
         const before = a.ev.value(a.profile, slots).dps;
         slots[a.slot] = Object.assign({}, item, { level: level });
         const after = a.ev.value(a.profile, slots).dps;
-        return { index: i, name: r.name, level: level, stat: stat || null, gain: before > 0 ? (after / before - 1) * 100 : 0 };
+        const found = { index: i, name: r.name, level: level, stat: stat || null, gain: before > 0 ? (after / before - 1) * 100 : 0 };
+        if (!asIs && !canReach(def, a.copies(r.name), level, !!a.buyable(r.name))) {
+            if (a.hunts) a.hunts.push(found);
+            continue;
+        }
+        return found;
     }
     return null;
 }

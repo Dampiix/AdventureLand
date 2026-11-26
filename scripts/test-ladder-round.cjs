@@ -188,5 +188,55 @@ const show = (it) => it ? it.name + " +" + it.level : "nothing";
         "workshop: ladders switched off - no ladder wishes, no ladder stock");
 }
 
+// ---- 9. hunts: better rungs we can't build yet (player decision 2026-11-26, the Rugged / Heavy helmet example) -------
+{
+    const rungs = [{ name: "helmet", level: 8 }, { name: "helmet1", level: 8 }, { name: "hhelmet", level: 8 }];
+    const worn = I("helmet1", 5, "str");
+    const p = ev.profile(fighter("warrior", 70, slotsWith("warrior", { helmet: worn })));
+    const hunts = [];
+    const job = lad.nextRung({ ev, profile: p, slot: "helmet", rungs, worn, mainStat: "str", G, copies: () => [], buyable: (n) => n === "helmet", hunts });
+    console.log("      Rugged +5 worn, nothing held: job " + (job ? show(job) : "none") + ", hunts " + hunts.map(show).join(", "));
+    check(hunts.length === 2 && hunts[0].name === "hhelmet" && hunts[1].name === "helmet1" && hunts[1].level === 6,
+        "hunts: the Heavy helmet and the Rugged +6 in parallel (both beat the worn Rugged +5)");
+    check(job && job.name === "helmet", "hunts: meanwhile the shop helmet is built (the reachable rung)");
+    const h2 = [];
+    const job2 = lad.nextRung({ ev, profile: p, slot: "helmet", rungs, worn, mainStat: "str", G, copies: (n) => n === "hhelmet" ? [0] : [], buyable: () => false, hunts: h2 });
+    check(job2 && job2.name === "hhelmet" && h2.length === 0, "hunts: a Heavy copy in stock - the Heavy helmet is built, nothing behind it to hunt");
+    const h3 = [];
+    lad.nextRung({ ev, profile: ev.profile(fighter("warrior", 70, slotsWith("warrior", { helmet: I("helmet", 8, "str") }))), slot: "helmet",
+        rungs: lad.laddersFor(config.gearPlan, "warrior", "str").helmet.rungs, worn: I("helmet", 8, "str"), mainStat: "str", G, copies: () => [], buyable: (n) => n === "helmet", hunts: h3 });
+    check(h3.length === 1 && h3[0].name === "helmet1" && h3[0].level === 8, "hunts: shop helmet +8 worn, no Rugged held - look for a Rugged helmet +8 (" + h3.map(show).join(", ") + ")");
+
+    // the workshop part: hunts, the farm list, the base limit; Ponty's base rule
+    const g = globalThis;
+    g.character = { items: [{ name: "helmet1", level: 0 }, null], name: "Merch" };
+    const gp = Object.assign({}, config.gearPlan, { ladders: Object.assign({}, config.gearPlan.ladders, { enabled: true, onSlots: null }) });
+    const slots = slotsWith("warrior", { helmet: I("helmet", 8, "str") });
+    const live = fighter("warrior", 70, slots);
+    const worn2 = {}; Object.keys(slots).forEach((k) => { worn2[k] = { name: slots[k].name, level: slots[k].level, stat: slots[k].stat_type || null }; });
+    const shortages = [];
+    const wks = { classes: { War: "warrior" }, worn: { War: worn2 }, fighterStats: { War: { at: 1, level: 70, stats: live.stats, s: {} } }, bankSnapshot: { items: [] },
+        activeEarmarks: () => [], sellerOf: (n) => n === "helmet" ? "basics" : null, craftableFromStock: () => false, tokenOffer: () => null, fighters: () => ["War"],
+        noteShortage: (n) => shortages.push(n), unlockedCopies: (n) => g.character.items.filter((i) => i && i.name === n).map((i) => i.level || 0) };
+    require(path.join(root, "bot", "roles", "workshop", "ladders.js"))(wks, { config: { gearPlan: gp, team: { fighters: ["War"] } },
+        util: { damageMultiplier, log: () => {}, shortName: (n) => n, errReason: String } });
+    const wl = wks.ladderWishes("War");
+    check(wl.length === 1 && wl[0].name === "helmet1" && wl[0].level === 8, "workshop: a Rugged +0 held - the round builds it to +8 (" + JSON.stringify(wl) + ")");
+    g.character.items = [null];
+    const wks2 = Object.assign({}, wks);
+    require(path.join(root, "bot", "roles", "workshop", "ladders.js"))(wks2, { config: { gearPlan: gp, team: { fighters: ["War"] } },
+        util: { damageMultiplier, log: () => {}, shortName: (n) => n, errReason: String } });
+    const hs = wks2.ladderHunts("War");
+    check(hs.some((h) => h.name === "helmet1" && h.level === 8) && wks2.ladderWishes("War").length === 0, "workshop: no Rugged held - nothing to build, a Rugged +8 to look for (" + JSON.stringify(hs) + ")");
+    check(shortages.includes("helmet1"), "workshop: the Rugged helmet (a drop) goes on the farm list");
+    check(wks2.isLadderItem("helmet1") && wks2.ladderBaseLimit("helmet1") === 2 && wks2.ladderBaseLimit("intring") === Infinity,
+        "workshop: base limit for the Rugged helmet: one warrior slot + 1 = 2; compound items keep their own rule");
+    // Ponty's base rule with the limit (only the parts the limit decides)
+    const pw = Object.assign({}, wks2, { worn: { War: worn2 } });
+    require(path.join(root, "bot", "roles", "workshop", "ponty.js"))(pw, { config: { workshop: {}, market: {} }, util: {} });
+    check(pw.wantsAsBase("helmet1", 0, 7, 1, [0, 3]) === false, "Ponty: two Rugged bases below +7 held - no third bought");
+    check(pw.wantsAsBase("helmet1", 7, 7, 1, [0, 3]) === true, "Ponty: a Rugged +7 (a finished piece) is still bought");
+}
+
 console.log(failed ? failed + " FAILED" : "all passed");
 process.exit(failed ? 1 : 0);

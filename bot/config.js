@@ -21,7 +21,7 @@ function setWishes(name, entry) {
 }
 
 const config = {
-    version: "1.239.0-pilot",
+    version: "1.239.2-pilot",
 
     // One account per player (2026-11-25, docs/architecture/team-config.md). A new character goes into
     // account.characters; who plays together is leader + team. How a character was started decides its mode: the leader
@@ -424,7 +424,8 @@ const config = {
         ladders: {
             enabled: true, // live test on the gear-plan-v3 branch since v1.239.0 (2026-11-26): orb and helmet
             // The slots the ladder round runs for (missing = all): orb and one armor slot first (plan step 3/5).
-            onSlots: ["orb", "helmet", "shoes"], // shoes since 2026-11-26 evening (the player's Winged Boots test)
+            // orb + helmet first, shoes for the player's Winged Boots test, every slot since 2026-11-26 evening (player decision).
+            onSlots: ["helmet", "chest", "pants", "gloves", "shoes", "cape", "offhand", "orb", "ring", "earring", "amulet", "belt"],
             slots: {
                 helmet: [
                     { for: "tank", ladder: [["helmet", 8], ["helmet1", 8]] },
