@@ -204,25 +204,50 @@ module.exports = function install(wks, deps) {
         const need = ladderNeed(item.name, lvl, s);
         if (!need) return false;
         if (G.items[item.name].compound) return true;
-        const better = wks.unlockedCopies(item.name).filter(function (l) { return l > lvl; }).length;
-        return better < need + 1;
+        // The best need + 1 copies - equal levels count one by one (2026-11-26: seven Wanderer's Attire +0 were all kept).
+        const levels = wks.unlockedCopies(item.name);
+        const better = levels.filter(function (l) { return l > lvl; }).length;
+        if (better >= need + 1) return false;
+        const equal = levels.filter(function (l) { return l === lvl; }).length;
+        if (better + equal <= need + 1) return true;
+        return better + equalRank(item) < need + 1;
     }
-    // Fighter slots that still need this item: on their ladder, no stop rung after it already worn.
+    // This copy's place among our copies of the same item and level: the bag first (in bag order), then the bank.
+    function equalRank(item) {
+        const lvl = item.level || 0;
+        const same = function (x) { return x && x.name === item.name && (x.level || 0) === lvl && !x.l && !x.p; };
+        const bag = character.items.filter(same);
+        const i = bag.indexOf(item);
+        if (i !== -1) return i;
+        const bank = (wks.bankSnapshot ? wks.bankSnapshot.items : []).filter(same);
+        const j = bank.indexOf(item);
+        return bag.length + (j === -1 ? bank.length : j);
+    }
+    // Fighter slots this item can still bring further (player decision 2026-11-26): the slot holds an earlier rung (or
+    // nothing, or a piece off the ladder), or this item below its rung's max, or a later rung below its max with no stop
+    // rung in between (the leapfrog: a shop helmet +7 back from the warrior is the base of the next step over Rugged +7).
+    // A fighter wearing it at the max (the priest's Wanderer's pieces +8), a later rung at its max or a stop rung after it
+    // needs no more copies.
     function ladderNeed(name, lvl, s) {
         let need = 0;
         ((config.team && config.team.fighters) || []).forEach(function (f) {
             const l = laddersOf(f)[s];
             if (!l) return;
-            const at = l.rungs.map(function (r) { return r.name; }).lastIndexOf(name);
+            const names = l.rungs.map(function (r) { return r.name; });
+            const at = names.lastIndexOf(name);
             if (at === -1) return;
             const eq = wks.worn[f] || {};
-            const passed = lad.slotsOf(s).every(function (cs) {
+            lad.slotsOf(s).forEach(function (cs) {
                 const w = eq[cs];
-                if (!w) return false;
-                const wi = l.rungs.map(function (r) { return r.name; }).lastIndexOf(w.name);
-                return l.rungs.some(function (r, i) { return r.stop && i > at && i <= wi; });
+                const wi = w ? names.lastIndexOf(w.name) : -1;
+                if (wi === at) { if ((w.level || 0) < l.rungs[at].level) need++; return; }
+                if (wi > at) { // a later rung worn: still a base while that one can go up and no stop rung is passed
+                    const stopped = l.rungs.some(function (r, i) { return r.stop && i > at && i <= wi; });
+                    if (!stopped && (w.level || 0) < l.rungs[wi].level) need++;
+                    return;
+                }
+                need++;              // an earlier rung, nothing, or a piece off the ladder
             });
-            if (!passed) need += lad.slotsOf(s).length;
         });
         return need;
     }

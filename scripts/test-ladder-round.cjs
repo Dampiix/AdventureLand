@@ -262,5 +262,30 @@ const show = (it) => it ? it.name + " +" + it.level : "nothing";
     });
 }
 
+// ---- 10. ladder stock: only what can still bring a fighter further (2026-11-26: 14 Wanderer's +0 filled the bank) ----
+{
+    const g = globalThis;
+    const gp = Object.assign({}, config.gearPlan, { ladders: Object.assign({}, config.gearPlan.ladders, { enabled: true }) });
+    const attire = [0, 0, 0, 0, 0, 0, 0].map(() => ({ name: "wattire", level: 0 }));
+    g.character = { items: attire.concat([{ name: "helmet", level: 7, stat_type: "str" }, { name: "helmet", level: 0 }, null]), name: "Merch" };
+    const mk = (worn) => {
+        const w = { classes: { Pri: "priest", War: "warrior" }, worn, fighterStats: {}, bankSnapshot: { items: [] }, activeEarmarks: () => [],
+            sellerOf: () => null, craftableFromStock: () => false, fighters: () => ["Pri", "War"],
+            unlockedCopies: (n) => g.character.items.filter((i) => i && i.name === n && !i.l && !i.p).map((i) => i.level || 0) };
+        require(path.join(root, "bot", "roles", "workshop", "ladders.js"))(w, { config: { gearPlan: gp, team: { fighters: ["Pri", "War"] } },
+            util: { damageMultiplier, log: () => {}, shortName: (n) => n, errReason: String } });
+        return w;
+    };
+    const wornPri8 = { Pri: { chest: { name: "wattire", level: 8, stat: "int" }, helmet: { name: "wcap", level: 8, stat: "int" } }, War: { helmet: { name: "helmet1", level: 7, stat: "str" } } };
+    const a = mk(wornPri8);
+    check(attire.every((it) => !a.isLadderStock(it)) && a.isLadderSpare(attire[0]), "priest wears Wanderer's Attire +8 (its max): the +0 copies are spares");
+    const b = mk({ Pri: { chest: { name: "coat", level: 8, stat: "int" } }, War: wornPri8.War });
+    const kept = attire.filter((it) => b.isLadderStock(it)).length;
+    check(kept === 2, "priest wears a coat +8: of seven equal Attire +0 only need + 1 = 2 are kept (" + kept + ")");
+    check(b.isLadderStock(g.character.items[7]), "warrior wears Rugged +7 (below its max): a shop helmet +7 stays a base for the leapfrog");
+    const c = mk({ Pri: wornPri8.Pri, War: { helmet: { name: "helmet1", level: 8, stat: "str" } } });
+    check(!c.isLadderStock(g.character.items[7]) && c.isLadderSpare(g.character.items[7]), "warrior wears Rugged +8 (its max): the shop helmet +7 is a spare");
+}
+
 console.log(failed ? failed + " FAILED" : "all passed");
 process.exit(failed ? 1 : 0);
