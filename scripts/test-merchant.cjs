@@ -18,6 +18,9 @@ g.window = g;
 new Function(fs.readFileSync(process.argv[2], "utf8") + "\nglobalThis.G = G;")();
 g.character = { name: "VizMerch" };
 const CONFIG = require(path.join(root, "bot", "config.js"));
+// Old-vs-new regression of today's rules: the gear plan v3 ladders (live on their branch) stay off here -
+// scripts/test-ladder-round.cjs and test-ladder-equip.cjs test them.
+if (CONFIG.gearPlan && CONFIG.gearPlan.ladders) CONFIG.gearPlan.ladders.enabled = false;
 
 function loadOld() {
     const src = execSync("git show " + ref + ":bot/roles/merchant.js", { cwd: root, encoding: "utf8", maxBuffer: 1 << 24 });

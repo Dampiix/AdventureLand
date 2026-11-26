@@ -20,7 +20,8 @@ const of = (cls) => laddersFor(plan, cls, G.classes[cls].main_stat);
 const names = (l) => l.rungs.map((r) => r.name + "+" + r.level + (r.stop ? "!" : "")).join(" ");
 
 // the config as a whole
-check(plan.ladders && plan.ladders.enabled === false, "ladders are switched off (today's wishes rule until step 3)");
+check(plan.ladders && typeof plan.ladders.enabled === "boolean" && Array.isArray(plan.ladders.onSlots) &&
+    plan.ladders.onSlots.every((s) => plan.ladders.slots[s]), "the switch: enabled true / false, onSlots names ladder slots");
 const problems = checkLadders(plan, G, CLASSES);
 check(problems.length === 0, "checkLadders: no problems" + (problems.length ? " - " + problems.join("; ") : ""));
 

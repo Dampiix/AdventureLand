@@ -76,7 +76,7 @@ module.exports = function install(wks, deps) {
         const slots = {};
         Object.keys(eq).forEach(function (s) {
             const w = eq[s];
-            if (w && G.items[w.name]) slots[s] = { name: w.name, level: w.level || 0, stat_type: w.stat || undefined };
+            if (w && G.items[w.name]) slots[s] = { name: w.name, level: w.level || 0, stat_type: w.stat || undefined, p: w.p || undefined };
         });
         const key = JSON.stringify([st.at, slots]);
         if (profiles[f] && profiles[f].key === key) return profiles[f].p;
@@ -90,11 +90,13 @@ module.exports = function install(wks, deps) {
         return p;
     }
 
-    // Our copies of an item for a fighter: bag + bank, unlocked, not earmarked for another fighter.
-    function copiesFor(f, name) {
+    // Our copies of an item for a fighter: bag + bank, unlocked, not earmarked for another fighter. fixed: copies marked
+    // "p" (shiny, cavefound ...) - never worked on, but delivered as they are (the player's Loaded Die test, 2026-11-26:
+    // a cavefound die in the bag and the round asked for an Orb of Intelligence).
+    function copiesFor(f, name, fixed) {
         const levels = [];
-        character.items.forEach(function (it) { if (it && it.name === name && !it.l && !it.p) levels.push(it.level || 0); });
-        (wks.bankSnapshot ? wks.bankSnapshot.items : []).forEach(function (b) { if (b.name === name) levels.push(b.level || 0); });
+        character.items.forEach(function (it) { if (it && it.name === name && !it.l && !it.p === !fixed) levels.push(it.level || 0); });
+        (wks.bankSnapshot ? wks.bankSnapshot.items : []).forEach(function (b) { if (b.name === name && !b.p === !fixed) levels.push(b.level || 0); });
         wks.activeEarmarks().forEach(function (e) {
             if (e.fighter === f || e.name !== name) return;
             const i = levels.indexOf(Math.max.apply(null, levels.filter(function (l) { return l >= e.level; }).concat([-1])));
@@ -122,7 +124,8 @@ module.exports = function install(wks, deps) {
                 let best = null;
                 lad.slotsOf(s).forEach(function (cs) {
                     const job = lad.nextRung({ ev: evaluation(), profile: p, slot: cs, rungs: ladders[s].rungs, worn: p.slots[cs] || null,
-                        mainStat: mainStat(f), G: G, copies: function (n) { return copiesFor(f, n); }, buyable: buyable });
+                        mainStat: mainStat(f), G: G, copies: function (n) { return copiesFor(f, n); },
+                        fixed: function (n) { return copiesFor(f, n, true); }, buyable: buyable });
                     if (job && (!best || job.gain > best.gain)) best = Object.assign({ charSlot: cs }, job);
                 });
                 if (!best) return;
@@ -179,7 +182,24 @@ module.exports = function install(wks, deps) {
         return better < need + 1;
     }
 
+    // For a look from the console (BOT_CMD_CTX.workshop.ladderState()): per fighter its stats' age, the profile's
+    // residuals and the ladder wishes now.
+    function ladderState() {
+        const out = { enabled: laddersEnabled(), onSlots: (plan().ladders || {}).onSlots || null, fighters: {} };
+        Object.keys(wks.classes).forEach(function (f) {
+            const st = wks.fighterStats && wks.fighterStats[f];
+            const p = profileOf(f);
+            out.fighters[f] = {
+                ctype: wks.classes[f], statsAgeS: st ? Math.round((Date.now() - st.at) / 1000) : null,
+                res: p ? p.res : null, wishes: ladderWishes(f),
+                running: Object.keys(laddersOf(f)).filter(function (s) { return ladderRuns(f, s); }),
+            };
+        });
+        return out;
+    }
+
     Object.assign(wks, {
+        ladderState: ladderState,
         laddersEnabled: laddersEnabled,
         ladderOn: ladderOn,
         ladderRuns: ladderRuns,

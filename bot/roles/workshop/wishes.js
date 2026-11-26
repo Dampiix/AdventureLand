@@ -20,8 +20,12 @@ module.exports = function install(wks, deps) {
         wks.delivered[deliveredKey(fighter, w)] = Date.now();
         try { set(wks.DELIVERED_KEY, wks.delivered); } catch (e) { /* storage unavailable – only this session remembers */ }
     }
+    // A ladder wish (gear plan v3) comes from what the fighter wears now: after a delivery it waits only until the fighter
+    // reported the piece on (it reports right after each equip) - the 6 h pause held back a Loaded Die the player had
+    // taken off for a test (2026-11-26, delivered 3 h before).
     function recentlyDelivered(fighter, w) {
-        return Date.now() - (wks.delivered[deliveredKey(fighter, w)] || 0) < cfg.redeliverAfterMs;
+        const ms = w && w.ladder ? (cfg.ladderRedeliverAfterMs || 15 * 60 * 1000) : cfg.redeliverAfterMs;
+        return Date.now() - (wks.delivered[deliveredKey(fighter, w)] || 0) < ms;
     }
 
     function key(fighter, w) { return fighter + ":" + w.name + ":" + w.level; }

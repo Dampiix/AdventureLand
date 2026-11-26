@@ -163,6 +163,9 @@ function installChatCommands(ctx) {
     BOT_CMD_CTX = ctx;
 }
 var BOT_CMD_CTX = null;
+// Every role's module context for a look from the console (eval: BOT_DEBUG_CTX.workshop.ladderState()) - read only, the
+// chat commands keep BOT_CMD_CTX (fighters).
+var BOT_DEBUG_CTX = null;
 // Every boss by its own name (/phoenix, /jr, /greenjr, /mvampire, /fvampire) plus a few short or German
 // names (player request 2026-11-21); /search <boss> as before. true when handled.
 const BOSS_ALIASES = { "phönix": "phoenix", phonix: "phoenix", vampire: "mvampire", vampir: "mvampire", dracul: "mvampire", gjr: "greenjr",
@@ -256,6 +259,7 @@ function startBot() {
     // modules it uses (stage 7a; scripts/check-views.cjs keeps the lists complete), read and written through to ctx, so
     // one created later is there when used and the fighter's ctx.strike reaches the warrior.
     const ctx = { config: BOT_CONFIG, util: BOT_UTIL, comms: botComms, me: me };
+    BOT_DEBUG_CTX = ctx;
     // The bus (stage 4a): state a lower module reads without calling the higher one (lib/bus.js lists the names).
     ctx.bus = require_code("bot_bus")();
 

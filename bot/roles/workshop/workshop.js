@@ -795,6 +795,7 @@ module.exports = function createWorkshop(ctx) {
         isGoalStock: wks.isGoalStock, isGoalFinished: wks.isGoalFinished, isOutgrownGoalCopy: wks.isOutgrownGoalCopy,
         isDoneBoxArmor: isDoneBoxArmor, isOrphanStatCopy: isOrphanStatCopy, isSpareJoyRing: isSpareJoyRing,
         isLadderStock: wks.isLadderStock,
+        ladderState: wks.ladderState,
         fillsEmptySlot: wks.fillsEmptySlot,
         classOf: function (fighter) { return wks.classes[fighter] || null; },
         oneEachFor: oneEachFor,

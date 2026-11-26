@@ -301,6 +301,15 @@ settles it.
    stays off). The piece it would put on is kept from the merchant (isReserved); our wishes for those slots are not sent.
 5. **Live on the branch** (Viz team): slot by slot on; snapshots before / after (gear, gold spent, deliveries per
    hour); the merchant's ladder journal.
+   *Started 2026-11-26 evening* (v1.239.0-pilot, `onSlots: orb, helmet, shoes`). The player's test with the mage: Loaded Die
+   and Winged Boots +7 taken off and handed to the merchant. The boots came back at once (the ladder wish at the lowest
+   better level +0 takes our best copy, +7). The orb: the merchant delivered Loaded Die, Orb of Intelligence, Orb of
+   Beginnings +1 - strongest first - while the mage's luck swap (Snowman event) paused its equip pass; when it ended,
+   the mage put on the die. Fixed on the way: copies marked "p" (cavefound) count as delivered as they are, never
+   worked on; ladder wishes wait 15 min after a delivery instead of 6 h (`ladderRedeliverAfterMs`); the worn report
+   carries "p"; `BOT_DEBUG_CTX` (main.js) for a look from the console (`workshop.ladderState()`, `gear.ladderState()`).
+   *Player decision:* the merchant reads only what is worn - no report of the fighter's bag. A piece that is not put on
+   in time gets the next copy delivered after it, a safety net (the extra pieces go back with the next pickup).
 6. **Clean-up**: remove the old chains, gear-goal stages, `fromTheBack`, `boxArmor`, `equivalent` for armor; README;
    merge into main.
 

@@ -104,7 +104,8 @@ function canReach(def, levels, target, buyable) {
 // at or before the worn piece, the first rung whose item at some level <= its max beats what is worn - and that our
 // copies (or a bought / crafted base) can reach. Same item as worn: a higher copy of it.
 //   args: { ev, profile, slot: the character slot ("helmet", "ring2"), rungs (laddersFor), worn: item or null,
-//           mainStat, copies(name) -> levels, buyable(name) -> bool, G }
+//           mainStat, copies(name) -> levels, buyable(name) -> bool, G,
+//           fixed(name) -> levels of copies we deliver as they are but never work on (marked "p", e.g. cavefound) }
 function nextRung(a) {
     const rungs = a.rungs || [];
     const worn = a.worn || null;
@@ -120,7 +121,8 @@ function nextRung(a) {
         const item = { name: r.name, level: 0, stat_type: stat };
         const level = a.ev.firstBetterLevel(a.profile, a.slot, item, r.level);
         if (level === null) continue;
-        if (!canReach(def, a.copies(r.name), level, !!a.buyable(r.name))) continue;
+        const asIs = (a.fixed ? a.fixed(r.name) : []).some(function (l) { return l >= level; });
+        if (!asIs && !canReach(def, a.copies(r.name), level, !!a.buyable(r.name))) continue;
         const slots = Object.assign({}, a.profile.slots);
         const before = a.ev.value(a.profile, slots).dps;
         slots[a.slot] = Object.assign({}, item, { level: level });

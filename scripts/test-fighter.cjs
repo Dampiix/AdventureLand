@@ -18,6 +18,9 @@ g.window = g;
 new Function(fs.readFileSync(process.argv[2], "utf8") + "\nglobalThis.G = G;")();
 g.character = { name: "VizPri" };
 const CONFIG = require(path.join(root, "bot", "config.js"));
+// Old-vs-new regression of today's rules: the gear plan v3 ladders (live on their branch) stay off here -
+// scripts/test-ladder-round.cjs and test-ladder-equip.cjs test them.
+if (CONFIG.gearPlan && CONFIG.gearPlan.ladders) CONFIG.gearPlan.ladders.enabled = false;
 
 function freshRequire(rel) {
     Object.keys(require.cache).filter(k => /[\\/]bot[\\/]/.test(k) && !/config\.js$/.test(k)).forEach(k => delete require.cache[k]);

@@ -130,7 +130,19 @@ module.exports = function install(gr, deps) {
         return !!up && up.num === num;
     }
 
+    // For a look from the console (BOT_CMD_CTX.gear.ladderState()): the running slots, our profile's residuals and what
+    // the ladder equip would put on now.
+    function ladderState() {
+        const l = ladders();
+        const up = ladderEquip();
+        let res = null;
+        try { res = profileNow().res; } catch (e) { res = String(e); }
+        return { running: Object.keys(l).filter(ladderRuns), res: res,
+            next: up ? { item: character.items[up.num].name + "+" + (character.items[up.num].level || 0), slot: up.slot, gain: up.gain } : null };
+    }
+
     Object.assign(gr, {
+        ladderState: ladderState,
         ladderRuns: ladderRuns,
         ladderReplacesWish: ladderReplacesWish,
         ladderEquip: ladderEquip,

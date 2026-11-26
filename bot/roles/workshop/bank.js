@@ -21,7 +21,7 @@ module.exports = function install(wks, deps) {
         Object.keys(character.bank || {}).forEach(function (pack) {
             if (!/^items\d+$/.test(pack)) return;
             (character.bank[pack] || []).forEach(function (item, index) {
-                if (item) items.push({ pack: pack, index: index, name: item.name, level: item.level || 0, q: item.q || 1, stat: item.stat_type || null });
+                if (item) items.push({ pack: pack, index: index, name: item.name, level: item.level || 0, q: item.q || 1, stat: item.stat_type || null, p: item.p || null });
             });
         });
         const packs = Object.keys(character.bank || {}).filter(function (p) { return /^items\d+$/.test(p); });

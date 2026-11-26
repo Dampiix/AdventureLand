@@ -223,6 +223,6 @@ module.exports = function createGear(ctx) {
     }
 
     return { tick: tick, isReserved: isReserved, holdWeapons: gr.holdWeapons, weaponsHeld: gr.weaponsHeld, luckOn: gr.luckOn, equipBatch: gr.equipBatch,
-        luckActive: function () { return !!gr.luck; } };
+        luckActive: function () { return !!gr.luck; }, ladderState: gr.ladderState };
 
 };

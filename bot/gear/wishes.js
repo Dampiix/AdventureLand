@@ -318,6 +318,7 @@ module.exports = function install(gr, deps) {
         Object.keys(character.slots || {}).forEach(function (slot) {
             const item = character.slots[slot];
             if (item && item.name) out[slot] = { name: item.name, level: item.level || 0, stat: item.stat_type || null };
+            if (item && item.p) out[slot].p = item.p; // shiny / found marks change the item's stats (gear plan v3 evaluation)
         });
         if (gr.usualWeapons) Object.keys(gr.usualWeapons).forEach(function (s) { out[s] = gr.usualWeapons[s]; });
         // Luck gear on: report what goes back afterwards (the merchant must not see the swap set as our gear).

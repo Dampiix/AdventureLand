@@ -101,6 +101,15 @@ const show = (it) => it ? it.name + " +" + it.level : "nothing";
     check(job && job.name === "cave_loaded_die" && job.level === 1, "Loaded Die +0 worn, three spare +0: the die +1 (" + (job ? show(job) : "none") + ")");
     check(round("mage", 73, slotsWith("mage", { orb: I("cave_loaded_die", 3) }), "orb", { cave_loaded_die: [0, 0, 0, 0, 0, 0, 0, 0, 0] }, []) === null,
         "Loaded Die +3 worn: nothing (max)");
+    // a cavefound die (marked "p"): never worked on, but delivered as it is (live test 2026-11-26)
+    const p0 = ev.profile(fighter("mage", 73, slotsWith("mage", {})));
+    const rungs = lad.laddersFor(config.gearPlan, "mage", "int").orb.rungs;
+    const found = lad.nextRung({ ev, profile: p0, slot: "orb", rungs, worn: null, mainStat: "int", G, copies: () => [], fixed: (n) => n === "cave_loaded_die" ? [0] : [],
+        buyable: () => false });
+    check(found && found.name === "cave_loaded_die" && found.level === 0, "empty orb, only a cavefound die +0: the die as it is (" + (found ? show(found) : "none") + ")");
+    const fixedLow = lad.nextRung({ ev, profile: ev.profile(fighter("mage", 73, slotsWith("mage", { orb: I("cave_loaded_die", 0) }))), slot: "orb", rungs,
+        worn: I("cave_loaded_die", 0), mainStat: "int", G, copies: () => [], fixed: () => [0, 0, 0], buyable: () => false });
+    check(fixedLow === null, "die +0 worn, three cavefound +0: no +1 from them (marked copies are never compounded)");
     const fromOrb = round("mage", 73, slotsWith("mage", { orb: I("orbofint", 1) }), "orb", { cave_loaded_die: [0] }, []);
     check(fromOrb && fromOrb.name === "cave_loaded_die" && fromOrb.level === 0, "INT orb +1 worn, one Loaded Die: the die +0 (" + (fromOrb ? show(fromOrb) : "none") + ")");
 }
