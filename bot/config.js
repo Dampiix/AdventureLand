@@ -284,6 +284,7 @@ const config = {
                 "No stop rungs any more on Fiery Gloves, Winged Boots, Ember Seal, Glacier Seal, Moonshard Earring: worn only when really better (unlike the Loaded Die).",
                 "Weapons: no axes (no cleave - MP cost); the warrior keeps its weapons (Fiery Blades, AoE Lolipops); priest stops at the Lunar Mace (Worldroot Crook: 250M craft); mage stays on the Fiery Staff, AoE Blaster (Spark Staff later).",
                 "Offhand: priest and mage Book of Knowledge +4, the Scribe Orb to +3, then the Laughing Grimoire (stop).",
+                "Everything craftable on a ladder is crafted (ingredients in stock, missing ones on the farm list); token pieces (Hat of the Hunter Mage) are only hunted, never exchanged automatically.",
             ],
             "2026-11-26": [
                 "Gear plan v3: ladders per slot and class with max levels and stop rungs, the game's formulas decide (gear evaluation); the old chains, armor gear goals, box armor and equivalents are gone.",
