@@ -3,7 +3,7 @@
 One bot for a whole Adventure Land team: up to three fighters and one merchant, all running the same code.
 The fighters farm, hunt bosses and level up; the merchant supplies them, sells, banks, trades with other players and upgrades their gear.
 
-> **Version:** `1.239.4-pilot` (branch `gear-plan-v3`: gear plan v3 - ladders, the old chains removed) (`bot/config.js` → `version`) · **Teams:** `Dmpx…` (main account) and `Viz…` (second account) · **Code:** `bot/` → in-game CODE slots 20–44
+> **Version:** `1.239.5-pilot` (branch `gear-plan-v3`: gear plan v3 - ladders, the old chains removed) (`bot/config.js` → `version`) · **Teams:** `Dmpx…` (main account) and `Viz…` (second account) · **Code:** `bot/` → in-game CODE slots 20–44
 
 ## Repository
 
@@ -720,12 +720,18 @@ Items that can't be bought come before XP when they are worth more (`drops`).
 
 | Slot | Ladder (max level, ! = stop) | For |
 |---|---|---|
-| helmet / pants | shop +8 → Rugged +8 | tanks |
-| chest | coat +8 → Rugged +7 → Dracul's Attire +8! | warrior |
-| chest | coat +9 | ranger |
+| helmet | shop +8 → Rugged +8 → Heavy +8 → Band of Fury +8 | warrior |
+| chest | coat +8 → Rugged +7 → Dracul's Attire +8! → Spike's Attire +8! | warrior |
+| pants | shop +8 → Rugged +8 → Heavy +8 → Pants of the Fallen Master +7 | warrior |
+| helmet / chest / pants | shop +8 → Rugged +8 (paladin) | paladin |
 | gloves | gloves +8 → Rugged +8 → Fiery Gloves +8! | warrior |
 | shoes | shoes +8 → Rugged +8 → Winged Boots +7 | tanks |
-| helmet / chest / pants / gloves / shoes | shop +8 → Wanderer's +8! (gloves → Fiery Gloves +8!, shoes → Winged Boots +7!) | priest |
+| helmet / chest / pants | shop +8 → Wanderer's +8! → Rugged +8 → Heavy +8 (helmet → Cybernetic Implants +8) | priest |
+| gloves / shoes | shop +8 → Wanderer's +8! → Fiery Gloves +8! / Winged Boots +7! | priest |
+| helmet | shop +8 → Heavy +8 → Hat of the Hunter Mage +8 | mage |
+| chest / pants | shop +8 → Heavy +8 (pants → Star Killer's Pants +8) | mage |
+| gloves | gloves +8 → Fiery Gloves +8! | mage |
+| chest | coat +9 | ranger |
 | gloves | gloves +8 → Thundergrips +8! | ranger |
 | shoes | shoes +8 → Winged Boots +7 | ranger, rogue, mage |
 | cape | cape +0 (better found capes by the evaluation) | all |

@@ -217,7 +217,8 @@ const show = (it) => it ? it.name + " +" + it.level : "nothing";
     const h3 = [];
     lad.nextRung({ ev, profile: ev.profile(fighter("warrior", 70, slotsWith("warrior", { helmet: I("helmet", 8, "str") }))), slot: "helmet",
         rungs: lad.laddersFor(config.gearPlan, "warrior", "str").helmet.rungs, worn: I("helmet", 8, "str"), mainStat: "str", G, copies: () => [], buyable: (n) => n === "helmet", hunts: h3 });
-    check(h3.length === 1 && h3[0].name === "helmet1" && h3[0].level === 8, "hunts: shop helmet +8 worn, no Rugged held - look for a Rugged helmet +8 (" + h3.map(show).join(", ") + ")");
+    check(h3.some((h) => h.name === "helmet1" && h.level === 8) && h3.some((h) => h.name === "hhelmet") && h3.some((h) => h.name === "fury"),
+        "hunts: shop helmet +8 worn, nothing held - look for Rugged +8, Heavy and Band of Fury in parallel (" + h3.map(show).join(", ") + ")");
 
     // the workshop part: hunts, the farm list, the base limit; Ponty's base rule
     const g = globalThis;

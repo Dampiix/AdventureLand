@@ -59,7 +59,13 @@ check(names(rogue.belt) === "dexbelt+4 knifebelt+0!", "rogue belt: Knife Belt st
 check(names(ranger.belt) === "dexbelt+4 windbelt+2!", "ranger belt: Wind Belt +2");
 check(names(ranger.offhand) === "quiver+8 t2quiver+7" && names(priest.offhand) === "wbook0+4" && names(mage.offhand) === "wbook0+4",
     "offhand: Quiver +8 -> Agile Quiver +7 (ranger), Book of Knowledge +4 (priest, mage)");
-check(names(warrior.chest) === "coat+8 coat1+7 mcape+8!", "warrior chest: Dracul's Attire is the end, no Rugged Coat +8");
+check(names(warrior.chest) === "coat+8 coat1+7 mcape+8! vattire+8!", "warrior chest: Dracul's Attire, then Spike's Attire, no Rugged Coat +8");
+check(names(warrior.helmet) === "helmet+8 helmet1+8 hhelmet+8 fury+8" && names(warrior.pants) === "pants+8 pants1+8 hpants+8 fallen+7",
+    "warrior helmet / pants: shop, Rugged, Heavy, then Band of Fury / Fallen Master +7 (2026-11-27)");
+check(names(priest.helmet) === "helmet+8 wcap+8! helmet1+8 hhelmet+8 cyber+8" && names(priest.chest) === "coat+8 wattire+8! coat1+8 harmor+8",
+    "priest: Rugged and Heavy after the Wanderer's pieces, Cybernetic Implants last on the helmet");
+check(names(mage.helmet) === "helmet+8 hhelmet+8 mmhat+8" && names(mage.pants) === "pants+8 hpants+8 starkillers+8" &&
+    names(mage.chest) === "coat+8 harmor+8" && names(mage.gloves) === "gloves+8 fierygloves+8!", "mage: Heavy, Hunter Mage Hat, Star Killer's, Fiery Gloves");
 check(names(mage.cape) === "cape+0" && names(mage.amulet) === "intamulet+4", "every class: cape +0, amulet of its stat +4");
 
 // checkLadders finds broken entries
@@ -69,7 +75,7 @@ bad.ladders.slots.orb[0].ladder.push(["notanitem", 1]);
 bad.ladders.slots.amulet[0].ladder[0][1] = 9; // compound items stop at +7
 bad.ladders.slots.belt[0].ladder.push(["helmet", 8]); // a helmet on the belt ladder
 const found = checkLadders(bad, G, CLASSES);
-check(found.some((p) => p.startsWith("helmet[3]") && p.includes("no class")), "checkLadders: a shadowed entry");
+check(found.some((p) => p.startsWith("helmet[" + (bad.ladders.slots.helmet.length - 1) + "]") && p.includes("no class")), "checkLadders: a shadowed entry");
 check(found.some((p) => p.includes("unknown item notanitem")), "checkLadders: an unknown item");
 check(found.some((p) => p.includes("cannot reach +9")), "checkLadders: a level the item can't reach");
 check(found.some((p) => p.includes("is a helmet, not a belt")), "checkLadders: an item in the wrong slot");

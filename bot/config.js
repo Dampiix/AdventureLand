@@ -21,7 +21,7 @@ function setWishes(name, entry) {
 }
 
 const config = {
-    version: "1.239.4-pilot",
+    version: "1.239.5-pilot",
 
     // One account per player (2026-11-25, docs/architecture/team-config.md). A new character goes into
     // account.characters; who plays together is leader + team. How a character was started decides its mode: the leader
@@ -240,8 +240,8 @@ const config = {
     // Items: "{stat}" = the class's main stat (str/int/dex). `for`: a class or a group.
     // =================================================================
     gearPlan: {
-        version: "3.0",
-        updated: "2026-11-26",
+        version: "3.1",
+        updated: "2026-11-27",
         about: "General gear progression rules the bot follows. Derived from the community chart and our own decisions.",
         principles: [
             "Every slot has a ladder per class: items worst to best, each with its highest level; a stop rung is never undone.",
@@ -274,6 +274,13 @@ const config = {
             "2026-11-23": [
                 "Wanderer's set only for the priest (chest opener, luck catch); spare copies are sold once its goals are done.",
                 "Rugged +0 copies nobody wears and nobody wishes are sold (e.g. Rugged Coats after the warrior's Dracul's Attire).",
+            ],
+            "2026-11-27": [
+                "Armor steps from the armor tier list (every piece against the shop piece +8): reachable steps to the end goals, max levels before the legendary grade, no Darkforge (legendary from +8).",
+                "Warrior: helmet Heavy then Band of Fury, chest Dracul's Attire then Spike's Attire, pants Heavy then Pants of the Fallen Master +7.",
+                "Priest: tanky too (may tank magic mobs later) - Rugged and Heavy after the Wanderer's pieces; helmet Cybernetic Implants last.",
+                "Mage: helmet Heavy then Hat of the Hunter Mage (Monster Tokens; Mage's Hood does not exist in the game), chest Heavy, pants Heavy then Star Killer's Pants, gloves Fiery Gloves.",
+                "Weapons next: a single-target comparison; the AoE sets stay set by hand.",
             ],
             "2026-11-26": [
                 "Gear plan v3: ladders per slot and class with max levels and stop rungs, the game's formulas decide (gear evaluation); the old chains, armor gear goals, box armor and equivalents are gone.",
@@ -371,23 +378,32 @@ const config = {
         ladders: {
             enabled: true, // the kill switch: false = no armor / jewelry progression at all (there is no old way any more)
             slots: {
+                // Armor steps from the armor tier list (player decisions 2026-11-27, docs/gear-guide/gear-tierlist.pdf): reachable
+                // steps up to the end goals; max levels before the legendary grade; no Darkforge (legendary from +8).
                 helmet: [
-                    { for: "tank", ladder: [["helmet", 8], ["helmet1", 8]] },
-                    { for: "priest", ladder: [["helmet", 8], ["wcap", 8, true]] },
-                    { for: ["ranger", "rogue", "mage"], ladder: [["helmet", 8]] },
+                    { for: "warrior", ladder: [["helmet", 8], ["helmet1", 8], ["hhelmet", 8], ["fury", 8]] },
+                    { for: "paladin", ladder: [["helmet", 8], ["helmet1", 8]] },
+                    // Priest: tanky too (it may tank magic mobs later) - Rugged and Heavy after the Wanderer's Cap.
+                    { for: "priest", ladder: [["helmet", 8], ["wcap", 8, true], ["helmet1", 8], ["hhelmet", 8], ["cyber", 8]] },
+                    { for: "mage", ladder: [["helmet", 8], ["hhelmet", 8], ["mmhat", 8]] },
+                    { for: ["ranger", "rogue"], ladder: [["helmet", 8]] },
                 ],
                 chest: [
-                    // Dracul's Attire is the end: no Rugged Coat +8 (decision 2026-11-23).
-                    { for: "warrior", ladder: [["coat", 8], ["coat1", 7], ["mcape", 8, true]] },
+                    // Warrior: no Rugged Coat +8 (2026-11-23), Dracul's Attire then Spike's Attire (Heavy stats + HP + lifesteal).
+                    { for: "warrior", ladder: [["coat", 8], ["coat1", 7], ["mcape", 8, true], ["vattire", 8, true]] },
                     { for: "paladin", ladder: [["coat", 8], ["coat1", 8]] },
-                    { for: "priest", ladder: [["coat", 8], ["wattire", 8, true]] },
+                    { for: "priest", ladder: [["coat", 8], ["wattire", 8, true], ["coat1", 8], ["harmor", 8]] },
                     { for: "ranger", ladder: [["coat", 9]] }, // the ranger's coat to +9 (was gearGoals.capBy, 2026-11-22)
-                    { for: ["rogue", "mage"], ladder: [["coat", 8]] },
+                    { for: "mage", ladder: [["coat", 8], ["harmor", 8]] },
+                    { for: "rogue", ladder: [["coat", 8]] },
                 ],
                 pants: [
-                    { for: "tank", ladder: [["pants", 8], ["pants1", 8]] },
-                    { for: "priest", ladder: [["pants", 8], ["wbreeches", 8, true]] },
-                    { for: ["ranger", "rogue", "mage"], ladder: [["pants", 8]] },
+                    // Pants of the Fallen Master to +7 (+8 is legendary).
+                    { for: "warrior", ladder: [["pants", 8], ["pants1", 8], ["hpants", 8], ["fallen", 7]] },
+                    { for: "paladin", ladder: [["pants", 8], ["pants1", 8]] },
+                    { for: "priest", ladder: [["pants", 8], ["wbreeches", 8, true], ["pants1", 8], ["hpants", 8]] },
+                    { for: "mage", ladder: [["pants", 8], ["hpants", 8], ["starkillers", 8]] },
+                    { for: ["ranger", "rogue"], ladder: [["pants", 8]] },
                 ],
                 gloves: [
                     { for: "warrior", ladder: [["gloves", 8], ["gloves1", 8], ["fierygloves", 8, true]] },
@@ -395,7 +411,8 @@ const config = {
                     // Priest: Wanderer's pieces are stop rungs; one replaced by a later rung stays as its luck swap piece.
                     { for: "priest", ladder: [["gloves", 8], ["wgloves", 8, true], ["fierygloves", 8, true]] },
                     { for: "ranger", ladder: [["gloves", 8], ["thundergrips", 8, true]] },
-                    { for: ["rogue", "mage"], ladder: [["gloves", 8]] },
+                    { for: "mage", ladder: [["gloves", 8], ["fierygloves", 8, true]] }, // +2.9 % from +4 (2026-11-27)
+                    { for: "rogue", ladder: [["gloves", 8]] },
                 ],
                 shoes: [
                     // Winged Boots +7 (+8 is grade 2, decision 2026-11-26); for tanks the evaluation decides vs Rugged +8.
