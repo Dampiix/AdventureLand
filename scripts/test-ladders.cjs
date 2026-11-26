@@ -32,7 +32,7 @@ for (const cls of CLASSES) {
     const l = of(cls);
     const missing = ALL_SLOTS.filter((s) => !l[s]);
     check(!missing.length, cls + ": a ladder for every slot" + (missing.length ? " (missing " + missing.join(", ") + ")" : ""));
-    check(!!l.offhand === (cls === "ranger"), cls + ": offhand ladder only for the ranger");
+    check(!!l.offhand === ["ranger", "priest", "mage"].includes(cls), cls + ": offhand ladder for ranger (quivers), priest and mage (book)");
     const unresolved = Object.values(l).flatMap((x) => x.rungs).filter((r) => r.name.includes("{"));
     check(!unresolved.length, cls + ": every {stat} resolved");
     check(l.ring.pair && l.earring.pair && !l.helmet.pair && !l.orb.pair, cls + ": rings and earrings are pairs, the rest single");
@@ -57,6 +57,8 @@ check(names(mage.shoes) === "shoes+8 wingedboots+7", "Winged Boots to +7");
 check(names(ranger.ring) === "dexring+4 suckerpunch+2!", "ranger ring: Sucker Punch +2 stop rung");
 check(names(rogue.belt) === "dexbelt+4 knifebelt+0!", "rogue belt: Knife Belt stop rung");
 check(names(ranger.belt) === "dexbelt+4 windbelt+2!", "ranger belt: Wind Belt +2");
+check(names(ranger.offhand) === "quiver+8 t2quiver+7" && names(priest.offhand) === "wbook0+4" && names(mage.offhand) === "wbook0+4",
+    "offhand: Quiver +8 -> Agile Quiver +7 (ranger), Book of Knowledge +4 (priest, mage)");
 check(names(warrior.chest) === "coat+8 coat1+7 mcape+8!", "warrior chest: Dracul's Attire is the end, no Rugged Coat +8");
 check(names(mage.cape) === "cape+0" && names(mage.amulet) === "intamulet+4", "every class: cape +0, amulet of its stat +4");
 

@@ -405,7 +405,12 @@ const config = {
                 ],
                 // Capes: the Horse Leather Cape and other found capes win by the evaluation; a cape ladder comes later.
                 cape: [{ ladder: [["cape", 0]] }],
-                offhand: [{ for: "ranger", ladder: [["quiver", 8]] }],
+                offhand: [
+                    // Ranger: the Agile Quiver after the Quiver (+2 already beats a Quiver +8 in DEX; max +7 for now, 2026-11-26).
+                    { for: "ranger", ladder: [["quiver", 8], ["t2quiver", 7]] },
+                    // Priest and mage: the Book of Knowledge to +4 (2026-11-26).
+                    { for: ["priest", "mage"], ladder: [["wbook0", 4]] },
+                ],
                 // Orb of stat to +3 (+4 is grade 2); the Loaded Die is the damage classes' end goal.
                 orb: [
                     { for: "damage", ladder: [["orbg", 1], ["orbof{stat}", 3], ["cave_loaded_die", 3, true]] },
@@ -444,13 +449,13 @@ const config = {
             },
             ranger: {
                 modes: {
-                    single: { mainhand: [["bow", 8], ["hbow", null, "craft"], ["firebow", 7], ["crossbow", null, "found"]], offhand: [["quiver", 8], ["t2quiver", null, "found"]] },
+                    single: { mainhand: [["bow", 8], ["hbow", null, "craft"], ["firebow", 7], ["crossbow", null, "found"]], offhand: [["quiver", 8], ["t2quiver", 7]] },
                     aoe: { mainhand: [["pouchbow", 7, "craft"]], offhand: [["alloyquiver", null, "found"]], note: "Held in the bag for a later AoE mode." },
                 },
             },
             priest: {
                 modes: {
-                    single: { mainhand: [["staff", 8], ["firestaff", 7], ["staffofthedead", 7], ["lmace", null, "found"]], offhand: [["wbook0", 2]],
+                    single: { mainhand: [["staff", 8], ["firestaff", 7], ["staffofthedead", 7], ["lmace", null, "found"]], offhand: [["wbook0", 4]],
                         note: "Shield M, Rabbit's Foot, the Wanderer's set and a Clover Stud are the luck swap set (classes.priest.luckSwap)." },
                 },
             },

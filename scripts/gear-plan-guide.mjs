@@ -156,7 +156,8 @@ function classPage(cls) {
         row(name + (same ? " (both hands)" : ""), hand(m.mainhand, same ? ["mainhand", "offhand"] : ["mainhand"]),
             mode === Object.keys(c.modes)[0] ? carriedBoxes(cls, "mainhand", ["mainhand"]).concat(offLadder(cls, ["mainhand"], [].concat(...Object.values(c.modes).map((x) => (x.mainhand || []).map((t) => t[0]))))) : [],
             mode === "aoe" ? "aoerow" : "");
-        if (!same && (m.offhand || []).length && !ladders.offhand) row(name === "Weapons" ? "Offhand" : "· offhand", hand(m.offhand, ["offhand"]),
+        // the first mode's offhand is the offhand ladder when the class has one; other modes (AoE) keep their own row
+        if (!same && (m.offhand || []).length && !(ladders.offhand && mode === Object.keys(c.modes)[0])) row(name === "Weapons" ? "Offhand" : "· offhand", hand(m.offhand, ["offhand"]),
             mode === Object.keys(c.modes)[0] ? carriedBoxes(cls, "offhand", ["offhand"]) : []);
         if (m.note) rows.push(`<tr class="noterow"><td></td><td colspan="2"><div class="snote">${esc(m.note)}</div></td></tr>`);
     }
