@@ -28,6 +28,7 @@ const PARTS = [
     require("./ponty-round.js"),
     require("./sell-to.js"),
     require("./mluck.js"),
+    require("./pickup-port.js"),
 ];
 
 module.exports = function createMerchant(ctx) {
@@ -276,6 +277,7 @@ module.exports = function createMerchant(ctx) {
     return {
         start: function () { loop(); },
         stop: function () { running = false; },
+        acceptMagiport: function (name) { mer.acceptMagiport(name); }, // on_magiport (main.js): the pickup port
     };
 
 };

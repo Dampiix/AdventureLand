@@ -21,7 +21,7 @@ function setWishes(name, entry) {
 }
 
 const config = {
-    version: "1.238.10-pilot",
+    version: "1.238.19-pilot",
 
     // One account per player (2026-11-25, docs/architecture/team-config.md). A new character goes into
     // account.characters; who plays together is leader + team. How a character was started decides its mode: the leader
@@ -63,8 +63,10 @@ const config = {
             buyFromPlayers: true,
             items: [
                 // Vitality earrings: +0 sold while a buyer pays minPrice, else compounded after demandHours (+1 never sold).
-                { item: "vitearring", level: 0, minPrice: 500000, keep: 0, demandHours: 3 },
-                { item: "vitearring", level: 2, minPrice: 8000000, keep: 2 }, // keep: the priest's two Clover Studs
+                // holdMax (2026-11-26): only 6 held for the buyer, the rest is compounded (24 had piled up in the bank).
+                { item: "vitearring", level: 0, minPrice: 500000, keep: 0, demandHours: 3, holdMax: 6 },
+                // keep 3 (2026-11-26): the priest's two Clover Studs and still one compound of three; the rest goes on to +5.
+                { item: "vitearring", level: 2, minPrice: 8000000, keep: 3 },
             ],
         },
         // Buy orders for wished items / gear goals: priceShare of our own expected cost, at most maxShareOfPot of the gear
@@ -159,7 +161,9 @@ const config = {
         },
         // Held for the team; otherwise the finder opens when the solo boss check passes, else waits by the spawn box.
         holdFor: [],
-        farmBosses: [], // hunted nonstop
+        // Phoenix nonstop (player decision 2026-11-26): the mage's solo Phoenix test with its luck swap - shared by the whole
+        // team, empty it again for normal team play.
+        farmBosses: ["phoenix"], // hunted nonstop
     },
 
     // Monster Hunts (farming/hunts.js): always hunt these (even if the guide calls them unsafe) / never these.
@@ -284,6 +288,7 @@ const config = {
             tank: ["warrior", "paladin"],
             nontank: ["ranger", "priest", "rogue", "mage"],
             opener: ["priest"], // the chest opener and luck catcher: the only class on the Wanderer's set
+            damage: ["warrior", "ranger", "rogue", "mage", "paladin"], // everyone but the healer (gear plan v3 ladders)
         },
         // Class wish chains for one class ({ name, level } or { steps: [...], replace, anytime, ... }); used by gear/ classChains.
         chainsFor: function (ctype, mainStat) {
@@ -343,7 +348,11 @@ const config = {
             // Tanks take the Winged Boots after their Rugged Shoes +8 (tank shoes chain below).
             { slot: "shoes", item: "wingedboots", to: 7, replace: true, for: "nontank", how: "craft: Shoes + 20 Magical Feathers" },
             { slot: "offhand", steps: [["quiver", 0], ["quiver", 7], ["quiver", 8]], for: "ranger", how: "craft: Armadillo Scale + 200 Bee Wings" },
-            { slot: "orb", steps: [["orbg", 0], ["orbg", 1], ["orbof{stat}", 0]], alts: [{ item: "cave_loaded_die", how: "craft: 10 Cave Amber + 8 Seashells + 2 Reef Glass" }], how: "craft (Cole)" },
+            // Orb (player decision 2026-11-26): the Loaded Die (crit 8, crit damage 10) is the end goal of every damage class -
+            // warrior, ranger, rogue, mage and (as the community chart says) paladin; for the priest it stays an alternative.
+            { slot: "orb", steps: [["orbg", 0], ["orbg", 1], ["orbof{stat}", 0], ["cave_loaded_die", 0]], for: ["warrior", "ranger", "rogue", "mage", "paladin"],
+                how: "craft (Cole) / Loaded Die: craft 10 Cave Amber + 8 Seashells + 2 Reef Glass, or the cave shop" },
+            { slot: "orb", steps: [["orbg", 0], ["orbg", 1], ["orbof{stat}", 0]], alts: [{ item: "cave_loaded_die", how: "craft: 10 Cave Amber + 8 Seashells + 2 Reef Glass" }], for: "priest", how: "craft (Cole)" },
             // Rings: main-stat rings +2 -> +4, then the crafted seals +2 (12 main stat vs 10). Sucker Punch: ranger only.
             { slot: "ring", item: "{stat}ring", from: 2, to: 4, replace: true, anytime: true, for: ["ranger", "rogue", "mage", "paladin"],
                 alts: [{ item: "suckerpunch", for: "ranger", how: "drop: crabs" }] },
@@ -405,6 +414,73 @@ const config = {
             // Mage luck swap set (2026-11-26): a +0 Wanderer's set, carried - classes.mage.luckSwap puts it on for a kill.
             ...setWishes("wanderers", { to: 0, carry: true, for: "mage", how: "Ponty / craft" }),
         ],
+        // Gear plan v3 (docs/architecture/gear-plan-v3.md, player decisions 2026-11-26): per slot one ladder per class,
+        // worst -> best, each rung [item, max level, stop]. The merchant builds, from the back, the first rung whose item
+        // at some level <= max beats what the fighter wears now (gear/gear-evaluation.js: the game's own formulas, no
+        // target); stop: once worn (or a later rung), earlier rungs never come back. "{stat}" = the class's main stat;
+        // for: a class or a group; the first entry whose for matches is the class's ladder (gear/ladders.js). Rings and
+        // earrings are pairs. enabled: false = today's wishes / gear goals rule (nothing reads the ladders yet).
+        ladders: {
+            enabled: false,
+            slots: {
+                helmet: [
+                    { for: "tank", ladder: [["helmet", 8], ["helmet1", 8]] },
+                    { for: "priest", ladder: [["helmet", 8], ["wcap", 8, true]] },
+                    { for: ["ranger", "rogue", "mage"], ladder: [["helmet", 8]] },
+                ],
+                chest: [
+                    // Dracul's Attire is the end: no Rugged Coat +8 (decision 2026-11-23).
+                    { for: "warrior", ladder: [["coat", 8], ["coat1", 7], ["mcape", 8, true]] },
+                    { for: "paladin", ladder: [["coat", 8], ["coat1", 8]] },
+                    { for: "priest", ladder: [["coat", 8], ["wattire", 8, true]] },
+                    { for: ["ranger", "rogue", "mage"], ladder: [["coat", 8]] },
+                ],
+                pants: [
+                    { for: "tank", ladder: [["pants", 8], ["pants1", 8]] },
+                    { for: "priest", ladder: [["pants", 8], ["wbreeches", 8, true]] },
+                    { for: ["ranger", "rogue", "mage"], ladder: [["pants", 8]] },
+                ],
+                gloves: [
+                    { for: "warrior", ladder: [["gloves", 8], ["gloves1", 8], ["fierygloves", 8, true]] },
+                    { for: "paladin", ladder: [["gloves", 8], ["gloves1", 8]] },
+                    // Priest: Wanderer's pieces are stop rungs; one replaced by a later rung stays as its luck swap piece.
+                    { for: "priest", ladder: [["gloves", 8], ["wgloves", 8, true], ["fierygloves", 8, true]] },
+                    { for: "ranger", ladder: [["gloves", 8], ["thundergrips", 8, true]] },
+                    { for: ["rogue", "mage"], ladder: [["gloves", 8]] },
+                ],
+                shoes: [
+                    // Winged Boots +7 (+8 is grade 2, decision 2026-11-26); for tanks the evaluation decides vs Rugged +8.
+                    { for: "tank", ladder: [["shoes", 8], ["shoes1", 8], ["wingedboots", 7]] },
+                    { for: "priest", ladder: [["shoes", 8], ["wshoes", 8, true], ["wingedboots", 7, true]] },
+                    { for: ["ranger", "rogue", "mage"], ladder: [["shoes", 8], ["wingedboots", 7]] },
+                ],
+                // Capes: the Horse Leather Cape and other found capes win by the evaluation; a cape ladder comes later.
+                cape: [{ ladder: [["cape", 0]] }],
+                offhand: [{ for: "ranger", ladder: [["quiver", 8]] }],
+                // Orb of stat to +3 (+4 is grade 2); the Loaded Die is the damage classes' end goal.
+                orb: [
+                    { for: "damage", ladder: [["orbg", 1], ["orbof{stat}", 3], ["cave_loaded_die", 3, true]] },
+                    { for: "priest", ladder: [["orbg", 1], ["orbof{stat}", 3]] },
+                ],
+                ring: [
+                    { for: "warrior", ladder: [["strring", 4], ["emberseal", 2, true]] },
+                    { for: "priest", ladder: [["intring", 4], ["glacierseal", 2, true]] },
+                    { for: "ranger", ladder: [["dexring", 4], ["suckerpunch", 2, true]] },
+                    { for: ["rogue", "mage", "paladin"], ladder: [["{stat}ring", 4]] },
+                ],
+                earring: [
+                    { for: "priest", ladder: [["intearring", 4], ["moonshardearring", 2, true]] },
+                    { for: "damage", ladder: [["{stat}earring", 4]] },
+                ],
+                amulet: [{ ladder: [["{stat}amulet", 4]] }],
+                belt: [
+                    { for: "ranger", ladder: [["dexbelt", 4], ["windbelt", 2, true]] },
+                    // Knife Belt: Fan of Knives from rogue level 65 - the evaluation can't value a skill, so a stop rung.
+                    { for: "rogue", ladder: [["dexbelt", 4], ["knifebelt", 0, true]] },
+                    { for: ["warrior", "priest", "mage", "paladin"], ladder: [["{stat}belt", 4]] },
+                ],
+            },
+        },
         // Not wished: worn when we have them and the valuation rates them higher.
         found: {
             helmet: [{ item: "fury", for: "physical" }, { item: "xhelmet" }],
@@ -532,6 +608,9 @@ const config = {
         wishes: {}, // fixed wishes on top of the guide's, e.g. DmpxPala: [{ name: "concordmace", level: 4 }]
         compound: {
             autoUpTo: 3,  // auto compounding up to this level (each step still needs the risk tier's chance)
+            // Jewelry to +5 (player decision 2026-11-26): a sink for the Phoenix's earrings - each step makes one of three,
+            // a failure takes all three; per +0 copy it costs a few k. Wishes are served first (only spare copies compound).
+            autoUpToByType: { earring: 5, ring: 5, amulet: 5, belt: 5 },
             keep: { "dexbelt:2": 2 }, // copies held back from auto compounding ("name:level": count)
         },
         exchange: {

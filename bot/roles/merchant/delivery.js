@@ -121,6 +121,7 @@ module.exports = function install(mer, deps) {
         util.status("delivering to " + name, "orange");
         try {
             if (mer.atHome()) await mer.restock(req.want);
+            if (mer.askPort) mer.askPort(name); // a fighter with Magiport pulls us (pickup-port.js); we walk meanwhile
             const fighter = await catchUp(name);
             if (!fighter) {
                 util.log("merchant", "couldn't catch up with " + name + " - waiting for a new request", "orange");
@@ -140,6 +141,7 @@ module.exports = function install(mer, deps) {
         } catch (e) {
             util.log("merchant", "delivery to " + name + " failed: " + util.errReason(e), "red");
         } finally {
+            if (mer.portDone) mer.portDone();
             mer.requests.delete(name);
         }
     }

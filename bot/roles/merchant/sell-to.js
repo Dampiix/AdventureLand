@@ -52,12 +52,16 @@ module.exports = function install(mer, deps) {
         }
         return null;
     }
+    // A player on an instance map (crypt, tomb, dungeons ...: G.maps[map].instance) can't be walked to - v1.238.18,
+    // 2026-11-26: the buyer Buffett stood in the Crypt (a key door) and the merchant spammed "Lost the path" in front
+    // of it on EU PVP.
+    function unreachable(map) { return !!(map && G.maps[map] && G.maps[map].instance); }
     function bestBuyDeal(chars) {
         if (!stc.buyFromPlayers) return null;
         const offers = workshop.playerOffers(chars);
         for (const o of offers) {
             const server = serverName(o.char.server);
-            if (!server) continue;
+            if (!server || unreachable(o.char.map)) continue;
             if (Date.now() - (mer.failedOffers[offerKey(o.char.name, o.name, o.level)] || 0) < 30 * 60 * 1000) continue;
             return { kind: "buy", server: server, seller: o.char.name, map: o.char.map, x: o.char.x, y: o.char.y,
                 item: o.name, level: o.level, price: o.price, slot: o.slot, q: 1,
@@ -73,7 +77,7 @@ module.exports = function install(mer, deps) {
         chars.forEach(function (c) {
             if (!c || c.name === character.name || !c.slots || !c.stand) return; // stand closed: away
             const server = serverName(c.server);
-            if (!server) return;
+            if (!server || unreachable(c.map)) return;
             Object.keys(c.slots).forEach(function (s) {
                 const it = c.slots[s];
                 if (!it || !it.b) return;

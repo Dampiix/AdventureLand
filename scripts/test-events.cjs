@@ -86,6 +86,9 @@ function world(sc, calls) {
     config.characters = { VizPri: {}, VizWar: {}, VizMage: {}, VizMerch: {} };
     config.merchant = "VizMerch";
     config.team = Object.assign({}, config.team, { fighters: ["VizPri", "VizWar", "VizMage"] });
+    // Old vs new compares the refactor: the old code read farmBossEveryMs || 60 s, so 0 (v1.238.14) differs on purpose -
+    // pinned here; scripts/test-farm-bosses.cjs checks the new behaviour.
+    config.events.farmBossEveryMs = 10 * 1000;
     Object.assign(config.events, sc.events || {});
     const isMember = character.name !== config.leader;
     const party = {

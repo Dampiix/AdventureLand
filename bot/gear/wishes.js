@@ -170,6 +170,21 @@ module.exports = function install(gr, deps) {
         const preferred = chainOf(steps.insteadOf);
         return Math.max(0, steps.count - (preferred && preferred.carry ? carriedDone(preferred) : 0));
     }
+    // Is this bag copy one of the carried chain's kept copies (v1.238.13, player report 2026-11-26)? Only carryNeed
+    // copies stay with us - worn ones count first, then the bag copies furthest along the chain (higher level, with a
+    // stat first); the rest goes to the merchant. Before, every copy that reached a step was kept: the mage kept every
+    // +0 Wanderer's piece it found once the set was its carried luck swap set.
+    function carryKept(steps, item) {
+        const reached = function (it) { return !!it && reachedStep(steps, it); };
+        const slots = character.slots || {};
+        const left = carryNeed(steps) - Object.keys(slots).filter(function (s) { return reached(slots[s]); }).length;
+        if (left <= 0) return false;
+        const bag = character.items.filter(reached).sort(function (a, b) {
+            return chainProgress(steps, b) - chainProgress(steps, a) || (b.level || 0) - (a.level || 0) ||
+                (b.stat_type ? 1 : 0) - (a.stat_type ? 1 : 0);
+        });
+        return bag.slice(0, left).includes(item);
+    }
     // Wish for a carried chain: the first step no copy in the bag reaches yet.
     function carryWish(steps) {
         if (steps.whenWorn && !wornReaches(steps.whenWorn)) return null;
@@ -335,6 +350,7 @@ module.exports = function install(gr, deps) {
         carriedItems: carriedItems,
         carriedDone: carriedDone,
         carryNeed: carryNeed,
+        carryKept: carryKept,
         carryWish: carryWish,
         classWishes: classWishes,
         chainUpgrade: chainUpgrade,

@@ -515,6 +515,7 @@ function on_party_invite(name) {
 // boss fight (v1.228.1).
 function on_magiport(name) {
     if (botEvents && botEvents.acceptMagiport) botEvents.acceptMagiport(name);
+    else if (botRunner && botRunner.acceptMagiport) botRunner.acceptMagiport(name); // the merchant: pickup port (v1.238.16)
 }
 
 // Chat commands typed in this character's client, e.g. "/pickup".

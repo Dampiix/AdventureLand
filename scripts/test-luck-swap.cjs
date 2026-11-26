@@ -111,6 +111,15 @@ const swaps = calls => calls.filter(c => c[0] === "equip_batch");
     wl = (w.calls.find(c => c[0] === "wishes") || [])[1];
     check(typeof wl === "string" && wl.split(",").includes("wattire+0") && !["wcap+0", "wbreeches+0", "wgloves+0", "wshoes+0"].some(n => wl.split(",").includes(n)), "mage with four pieces: the attire +0 is wished (" + wl + ")");
 
+    // ---- spare copies go to the merchant (v1.238.13): only one finished copy per carried piece is kept ----
+    const st = (n, l, stat) => Object.assign(item(n, l), stat ? { stat_type: stat } : {});
+    const spares = [st("wcap", 1, "int"), st("wbreeches", 2, "int"), st("wgloves", 0), st("wshoes", 0, "int"), st("wattire", 0), st("wgloves", 0, "int"), st("wcap", 0), st("wshoes", 0), st("wattire", 0), st("wattire", 0), st("gstaff", 3)];
+    w = world("mage", "VizMage", JSON.parse(JSON.stringify(spares)), JSON.parse(JSON.stringify(MAGE_ARMOR)));
+    NOW += 1000; w.gear.tick(); await settle(); NOW += 30000; w.gear.tick(); await settle(); // seen for a while (new pieces are held 20 s)
+    const kept = character.items.filter(Boolean).map(it => it.name + "+" + it.level + (it.stat_type ? " " + it.stat_type : "") + ":" + (w.gear.isReserved(it) ? "keep" : "give"));
+    check(JSON.stringify(kept) === JSON.stringify(["wcap+1 int:keep", "wbreeches+2 int:keep", "wgloves+0:give", "wshoes+0 int:keep", "wattire+0:keep", "wgloves+0 int:keep", "wcap+0:give", "wshoes+0:give", "wattire+0:give", "wattire+0:give", "gstaff+3:keep"]),
+        "mage: one copy of each Wanderer piece (the best) and the Blaster stay, the spares go: " + kept.join(", "));
+
     // ---- the mage's trigger (classes/mage/mage.js) ----
     const trig = [];
     function mageWith(opts) {

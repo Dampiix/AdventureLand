@@ -173,7 +173,8 @@ module.exports = function createGear(ctx) {
         if (gr.wishes.some(function (w) { return w.name === item.name && (item.level || 0) >= w.level; })) return true;
         const carried = gr.chainOf(item.name);
         // A finished carried piece – a stand-in only while the preferred copies are missing.
-        if (carried && carried.carry && gr.reachedStep(carried, item) && gr.carryNeed(carried) > 0) return true;
+        // Only the copies the chain needs (v1.238.13: carryKept - every copy used to stay).
+        if (carried && carried.carry && gr.reachedStep(carried, item) && gr.carryNeed(carried) > 0 && gr.carryKept(carried, item)) return true;
         // A stronger copy of something we wear (e.g. a finished gear goal) stays
         // with us until the equip pass puts it on.
         const slots = character.slots || {};

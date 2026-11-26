@@ -19,9 +19,12 @@ module.exports = function install(gr, deps) {
     }
     function bestBagIndex(name, skip) {
         let best = -1;
+        // Equal levels: the copy with a stat first (v1.238.15) - the same order as wishes.carryKept, else the two keep
+        // rules held different copies and the mage kept a second pair of Wanderer's Gloves (2026-11-26).
         character.items.forEach(function (it, i) {
             if (!it || it.name !== name || (skip && skip.includes(i))) return;
-            if (best === -1 || (it.level || 0) > (character.items[best].level || 0)) best = i;
+            const b = best === -1 ? null : character.items[best];
+            if (!b || (it.level || 0) > (b.level || 0) || ((it.level || 0) === (b.level || 0) && !!it.stat_type && !b.stat_type)) best = i;
         });
         return best;
     }

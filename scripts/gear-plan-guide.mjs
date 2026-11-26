@@ -147,6 +147,26 @@ function classPage(cls) {
     <div class="right"><h3>Jewelry end goals</h3><div class="gen">${generic}</div>
       ${sw ? `<h3>Swapouts in the community chart</h3><div class="swl">${sw}</div>` : ""}</div></div></section>`;
 }
+// Gear plan v3 (docs/architecture/gear-plan-v3.md): the ladders per slot - one row per entry, its classes, the rungs
+// (item, max level; "stop": once worn, earlier rungs never come back).
+function laddersPage(slots, part) {
+    const lad = plan.ladders;
+    if (!lad || !lad.slots) return "";
+    let rows = "";
+    for (const slot of slots) {
+        const entries = lad.slots[slot] || [];
+        entries.forEach((e, i) => {
+            const cls = forClasses(e.for);
+            const one = cls.length === 1 ? cls[0] : null;
+            const rungs = e.ladder.map((r) => step({ item: r[0], to: r[1], note: r[2] ? "stop" : undefined }, { cls: one, noChips: true })).join(arrow);
+            const pair = (e.pair != null ? e.pair : ["ring", "earring"].includes(slot)) ? `<span class="x2">×2</span>` : "";
+            rows += `<tr><td class="sl">${i === 0 ? (SLOT_LABEL[slot] || slot) + pair : ""}</td><td><div class="col">${e.for ? chips(e.for) : '<span class="dash">all</span>'}</div></td><td><div class="ladder">${rungs}</div></td></tr>`;
+        });
+    }
+    return `<section class="page common"><h2>Ladders – ${part}${lad.enabled ? "" : " (switched off)"}</h2>
+    <p class="sub">Per slot one ladder per class, worst to best; the level is the rung's maximum. The merchant builds, from the back, the first rung that beats what the fighter wears now (the game's own formulas, no target). Stop: once worn, the earlier rungs never come back. ${lad.enabled ? "" : "Not used yet - today's wishes and gear goals still rule."}</p>
+    <table class="rules"><tr><th></th><th>Classes</th><th>Ladder</th></tr>${rows}</table></section>`;
+}
 const decisions = Object.entries(plan.decisions || {}).map(([d, list]) => `<li><b>${esc(d)}:</b> ${list.map(esc).join(" · ")}</li>`).join("");
 const cover = `<section class="page cover"><h1>Gear Plan <span class="dr">v${esc(plan.version)}</span></h1>
 <p class="lead">${esc(plan.about)} The bot builds its class wishes from exactly this plan (bot/config.js, gearPlan).</p>
@@ -162,6 +182,9 @@ ${decisions ? `<h3>Decisions</h3><ul class="pr dec">${decisions}</ul>` : ""}
 const body = [cover,
     commonPage(["helmet", "chest", "pants", "shoes", "gloves", "cape"], "Every class – armor"),
     commonPage(["earring", "ring", "amulet", "belt", "orb", "elixir"], "Every class – jewelry, orb and elixir"),
+    laddersPage(["helmet", "chest", "pants"], "helmet, chest, pants"),
+    laddersPage(["gloves", "shoes", "cape", "offhand"], "gloves, shoes, cape, offhand"),
+    laddersPage(["orb", "ring", "earring", "amulet", "belt"], "orb and jewelry"),
     ...CLASSES.map(classPage)].join("\n");
 for (const s of usedSets) await sheet(s);
 const css = await readFile(path.join(dir, "gear-plan.css"), "utf8");

@@ -15,6 +15,8 @@ module.exports = {
         stockPerPotion: 1000,
         stockFromGold: 100000,
         handoverWaitMs: 10000,               // wait next to the fighter for its loot
+        // Pickup port (pickup-port.js): a fighter with Magiport is asked to pull us; we accept its port for waitMs.
+        pickupPort: { enabled: true, waitMs: 60 * 1000 },
         // A pickup follows the fighter and re-routes once it moved more than retargetPx; gives up after followMs.
         followMs: 4 * 60 * 1000,
         retargetPx: 150,

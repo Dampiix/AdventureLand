@@ -3,7 +3,7 @@
 One bot for a whole Adventure Land team: up to three fighters and one merchant, all running the same code.
 The fighters farm, hunt bosses and level up; the merchant supplies them, sells, banks, trades with other players and upgrades their gear.
 
-> **Version:** `1.238.10-pilot` (`bot/config.js` → `version`) · **Teams:** `Dmpx…` (main account) and `Viz…` (second account) · **Code:** `bot/` → in-game CODE slots 20–44
+> **Version:** `1.238.19-pilot` (`bot/config.js` → `version`) · **Teams:** `Dmpx…` (main account) and `Viz…` (second account) · **Code:** `bot/` → in-game CODE slots 20–44
 
 ## Repository
 
@@ -914,6 +914,7 @@ The merchant ticks every second.
 3. **Bag nearly full:** go home and sell first.
 4. **Pickup requests:**
    - It answers `coming`, follows the fighter to its newest position (re-routing beyond 150 px, giving up after 4 min), and hands over the requested items: potions, class items, a Tracktrix for a fighter without one, and finished gear.
+   - **Pickup port** (v1.238.16, player decision 2026-11-26; `roles/merchant/pickup-port.js` + `classes/mage/pickup-port.js`): when the trip to a fighter whose class has Magiport starts, the merchant sends `portme`; the mage pulls it with Magiport (not in a boss fight - after the kill -, keeping `pickupPort.keepMp` 30 % MP, never under the manual rules, once per request, dropped after 60 s). The merchant accepts a magiport only from that fighter while this trip runs (`on_magiport`), drops its old walk and hands over next to it; without a port it walks on as before. A blinking mage (solo Phoenix) was a moving target for the walk.
    - It casts Merchant's Luck on the fighter, then waits 10 s for loot and gold.
 5. **Home:** the stand spot on main (`merchantRole.stand.home`). Every NPC within 390 px is used from there without walking.
 6. **Chores** (at most every 30 s), in this order:
@@ -958,6 +959,7 @@ The merchant ticks every second.
 **Trade trips** (`market.sellTo`, every 20 min). The merchant scans every stand on every server:
 - **Sell:** into the best buy order at `minPrice` or more for anything above `keep`:
   - Vitality Earrings +0 500k+ / +2 8M+.
+  - Players on instance maps (crypt, tomb, dungeons ...: `G.maps[map].instance`) are skipped, buyers and sellers alike (v1.238.18): the buyer Buffett stood in the Crypt behind a key door and the merchant repeated "Lost the path" in front of it on EU PVP. Every merchant walk (`util.walk`) has a watchdog since then: no progress (40 px) in 20 s on the same map stops the walk and rejects with `stuck`; the trip treats it like a trader who was not there.
 - **Buy** (`buyFromPlayers`): what Ponty would buy, under the same price rules.
 - **Trip:** take the items out of the bank → hop to that server → walk to the stand and trade → hop home.
   - The game limits trades to the buyer's gold; the merchant halves the quantity until it fits.
@@ -1092,9 +1094,9 @@ A delivered wish is not fulfilled again for 6 h (rings and earrings excepted).
 
 - **Compounding** (`workshop.compound`):
   - Wished rings, earrings, amulets, belts and books are built from three copies per level.
-  - Without wishes, spare copies are combined up to +3 (`autoUpTo`), keeping `keep` copies (2 DEX belts +2).
+  - Without wishes, spare copies are combined up to +3 (`autoUpTo`), jewelry - earrings, rings, amulets, belts - up to +5 (`autoUpToByType`, v1.238.17: a sink for the Phoenix's earrings, a few k per +0 copy), keeping `keep` copies (2 DEX belts +2) and the copies a fighter wishes at exactly that level.
   - Tidy-up (v1.224.2): an auto-compound step costing at most `tidyMaxCost` (50k) never waits for a pot (jewellery up to +2 with the 6.4k scroll). The +2 → +3 step (240k scroll) still pays from the gear pot.
-  - Vitality Earrings are held at +0 while buyers pay 500k+, and compounded no higher than +2.
+  - Vitality Earrings: at most 6 held at +0 while buyers pay 500k+ (`holdMax`, v1.238.17 - 24 had piled up), 3 kept at +2 (the Clover Studs, and still one compound of three); everything above goes on towards +5.
 - **Exchanges** (`workshop.exchange`):
   - Leather is exchanged, 10 at a time, while 8+ bag slots are free. Seashells (off in v1.227.4, back in v1.229.0) only while a stat elixir of the team is short - see Elixirs in §21; 40 always stay for Loaded Dice.
   - Gems, Market Parcels and (since v1.224.5) Armor Boxes are held (`hold`): stockpiled for Band of Fury and Heavy armor later.
@@ -1174,4 +1176,4 @@ The leader uses it to weigh drop spots ([§19](#19-drop-farming)).
 | `party.leash` | No follow or kite leash any more. Read only by the warrior's Agitate (gap steps, stream walks, catching up) and by the rage-zone check: a member with the leader within 300 px judges a zone with the team model ([§11](#11-safety-checks)). |
 | Fixed thresholds | Priest Curse (5 hits), paladin Smash (2 hits) and Guardian's Oath (own HP > 50 %) are in the code, not the config. |
 | Market buy orders | A `market.buy` order needs gold ≥ one unit's price, not the whole quantity. |
-| Auto compounding | Does not check wishes: any compound item below +3 with 3 spare copies (beyond `compound.keep`, not Vitality Earrings held for buyers) is combined. |
+| Auto compounding | Any compound item below +3 (jewelry below +5) with 3 spare copies beyond `compound.keep`, the Vitality Earrings held for buyers and the copies wished at exactly that level is combined. |

@@ -7,6 +7,7 @@
 //   blaster.js    Blaster mode, aim and splash safety  (always, fight)
 //   blink.js      Blink on routes                       (always)
 //   team-port.js  Team Magiport at the team goal        (always)
+//   pickup-port.js Magiport for the merchant's pickup   (always)
 // The luck swap (gear/luck-swap.js) for our own kills is triggered here (fight).
 // Mana Burst (off in config) stays here. The interface for the fighter is the same as before the split:
 // name, survive(), always(), support(), fight(target).
@@ -20,6 +21,7 @@ const createReflect = require("./reflect.js");
 const createBlaster = require("./blaster.js");
 const createBlink = require("./blink.js");
 const createTeamPort = require("./team-port.js");
+const createPickupPort = require("./pickup-port.js");
 const createTeamView = require("../../team/team-view.js");
 
 module.exports = function createMage(ctx) {
@@ -87,6 +89,12 @@ module.exports = function createMage(ctx) {
             } catch (x) { return null; }
         },
     }, c.magiport);
+    // Pickup port (v1.238.16): the merchant's "portme" at the start of its pickup trip to us.
+    const pickupPort = createPickupPort({
+        game: game, log: util.log, errReason: util.errReason, manual: manual,
+        bossFight: function () { return !!(ctx.events && ctx.events.current && ctx.events.current()); },
+    }, c.pickupPort);
+    if (ctx.comms && ctx.comms.on) ctx.comms.on("portme", function (data, from) { if (from === ctx.config.merchant) pickupPort.ask(from); });
 
     // Luck swap (v1.238.8, player decision 2026-11-26; gear/luck-swap.js does the swap): the luck pieces go on when our
     // target dies with the next hit - a boss (bosses), or any target while we fight alone (solo), or every kill
@@ -105,7 +113,7 @@ module.exports = function createMage(ctx) {
 
         survive: function () { return false; },
 
-        always: function () { teamPort.tick(); blaster.tick(); blink.tick(); },
+        always: function () { teamPort.tick(); pickupPort.tick(); blaster.tick(); blink.tick(); },
 
         support: function () {
             reflect.tick();

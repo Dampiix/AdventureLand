@@ -44,6 +44,9 @@ module.exports = function install(evs, deps) {
     }
     // The merchant takes this boss now (not the runner, not the team).
     function scoutTakes(name) {
+        // A boss on farmBosses is ours, never the merchant's (v1.238.12, player report 2026-11-26): it is due every
+        // farmBossEveryMs, and the merchant took every one of those searches - the solo mage never went for the Phoenix.
+        if ((cfg.farmBosses || []).includes(name)) return false;
         if (!(scfg.bosses || []).includes(name) || !scoutAvailable()) return false;
         // On its round with this boss: still its job (a round can take longer than the fallback time).
         const st = evs.scoutAvail.st || {};
@@ -66,7 +69,7 @@ module.exports = function install(evs, deps) {
     // farmBossEveryMs instead of searchEveryMs (the Phoenix respawns ~32 s after its death).
     function searchLater(name) {
         const nonstop = (cfg.farmBosses || []).includes(name);
-        evs.nextSearchAt[name] = Date.now() + (nonstop ? (cfg.farmBossEveryMs || 60 * 1000) : everyMs(name));
+        evs.nextSearchAt[name] = Date.now() + (nonstop ? (typeof cfg.farmBossEveryMs === "number" ? cfg.farmBossEveryMs : 60 * 1000) : everyMs(name));
         try { set(SEARCH_KEY, evs.nextSearchAt); } catch (e) { /* storage unavailable */ }
     }
     function respawnLater(name, killAt) {

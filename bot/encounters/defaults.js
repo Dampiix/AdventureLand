@@ -44,7 +44,9 @@ module.exports = {
         },
         // A seen kill of a slow boss (respawn > 200 s): searched again at kill + respawn x respawnFactor.
         respawnFactor: 0.72,
-        farmBossEveryMs: 10 * 1000,     // farmBosses: searched again after this
+        // farmBosses: searched again after this. 0 (v1.238.14, player decision 2026-11-26): at once - the 10 s pause sent
+        // the solo mage back toward its farm spot after each Phoenix, a walk that never paid off.
+        farmBossEveryMs: 0,
         searchSpotMs: 4000,             // look around this long at each spawn area
         // Boss check (bosses only; the guide never calls them safe): from everyone's stats
         // and the game's damage formula. Other players are not counted on.

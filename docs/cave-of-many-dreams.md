@@ -181,6 +181,40 @@ The player ended the run with ~11 min left because the members did not follow to
   members' 150 were full after ~10 min (first floor gone) - since v1.238.6 members record no states (the leader's
   are the same), only entities, requests and rewards.
 
+## Third run 2026-11-26 (manual, one client, 11:50-12:16 UTC, the full 24 min)
+
+Result: floors 1 and 2 done, floor 3 reached; **36 Amber - the run's limit** ("All 36 Cave Amber for this visit has
+appeared. You can still find items and earn XP."; `limits.amber` 36, one visit a day), 29,500 cave gold from chests,
+2 Mothstep Boots, a Counterweight, a Tunnel Axe, 2 High scrolls. The timer ran out at 12:16:15. No problems.
+
+- **Stairs fixed (v1.238.6, verified):** every floor change of the priest was followed within 1-12 s - down at
+  12:00:37 (warrior and mage on floor 2 at 12:00:43/44), down at 12:10:20 (12:10:28/32), back up at 12:10:38
+  (12:10:43/49), down again at 12:15:00 (12:15:06/10).
+- **Following in manual mode (v1.238.7):** no running ahead reported by the player.
+- **Amber limit:** 36 per visit, so per day. Once it is reached, only items and XP are left - for the automation:
+  after 36 Amber the run is only worth it for the floor rewards / items.
+- **Recorder:** the priest's 353 entries cover the whole run. The members' 150 (no states any more, mostly
+  entities every 10 s) still started only at 11:54 - the first ~4 minutes are gone. A larger member cap would fix it.
+
+## Run strategy (player, 2026-11-26) - the plan for the automation
+
+1. **Rush the stairs first:** on each floor only the three required objectives (guard camp, marked encounter,
+   keeper) that open the stairs, then down. Right after the stairs of every floor stands a shop - **three shops per
+   run**. Cave gold comes in far faster than we can spend it, and the shops are the only real way to spend it: look
+   into all three (a Loaded Die - 10,000 cave gold - is the main find so far).
+2. **Then the events, by value:** after the third shop, work the events worth it - on the floor we are on first,
+   then floor by floor back up (the stairs work both ways; members follow since v1.238.6). A distance check (a worse
+   event here vs. a better one a floor up) would be a refinement, not a must.
+3. **Amber is the other goal:** 36 per visit (= per day). Once all 36 have appeared, only items and XP are left.
+4. **Known vs. found events:** only some events of a floor are listed from the start; others are found on the way,
+   and some events reveal more of the list ("map"). The bot knows every listed one and its place (Directions /
+   `objectives[]`), so smart_move can reach them.
+
+For the order of the events after the rush the player leans to **nearest first** (as many events as possible)
+instead of a ranking of the events themselves; the options within each event stay ranked (encounter list below).
+**Combat interrupts the path walk** (smart_move) - in manual play every pack meant choosing the target again; the
+automation simply walks on to the nearest event after each fight.
+
 **`character.cave` state** (from the recorder): `run`, `expires`, `server_time`, `remaining_ms`, `paused`,
 `paused_at`, `rewards[]` (`{where: "purse"|"inventory", gold, amber, map, x, y, id}` or `{item: {name, level,
 p: "cavefound"}, recipient, where, slot}`), `level`, `floor` (0-2), `gold`, `amber`, `limits` (`gold`, `amber`,

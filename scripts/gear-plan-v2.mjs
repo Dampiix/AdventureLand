@@ -244,8 +244,8 @@ const CLASSES = {
                 ["wbook0", 4, P, "compound"]],
               alts: [["wbook1", null, F, "Book of Secrets · INT 16, VIT 6"]] },
             { slot: "Orb", steps: [
-                ["orbg", 0, B, "craft"], ["orbg", 1, B, ""], ["orbofint", 0, B, "craft (Cole)"]],
-              alts: [["cave_loaded_die", null, P, "craft: 10 Cave Amber + 8 seashells + 2 reef glass"]] },
+                ["orbg", 0, B, "craft"], ["orbg", 1, B, ""], ["orbofint", 0, B, "craft (Cole)"],
+                ["cave_loaded_die", null, P, "end goal (2026-11-26) · craft: 10 Cave Amber + 8 seashells + 2 reef glass"]] },
             { slot: "Helmet", steps: [
                 shopArmor("helmet"),
                 ["mmhat", 7, P, "Hat of the Hunter Mage · 7 Monster Tokens (5 left) · resistance piercing 40 · the only Hunter piece"]] },
@@ -309,8 +309,8 @@ const CLASSES = {
                 ["gloampendant", 0, P, "craft: DEX amulet +2 + 30 void thread + 80 bat wings + 6 essence of ether + 6.4M · 250 MP, skill MP −6 %"]] },
             { slot: "Earrings ×2", steps: [["cloverstud", 0, P, "×2 · solo luck · craft like the priest's (a verdant core each)"]],
               alts: [["dexearring", 4, P, "group play · mode swap (not built)"]] },
-            { slot: "Orb", steps: [["rabbitsfoot", 0, P, "solo luck · a second one, 120 Fun Tokens"]],
-              alts: [["cave_loaded_die", null, P, "group play · crit"]] },
+            { slot: "Orb", steps: [["cave_loaded_die", null, P, "end goal (2026-11-26) · crit"]],
+              alts: [["rabbitsfoot", 0, P, "solo luck · a second one, 120 Fun Tokens"]] },
         ],
     },
 };

@@ -27,7 +27,32 @@ async function walk(dest) {
         } catch (e) { /* checked below */ }
         for (let i = 0; i < 40 && character.stand; i++) await sleep(50);
     }
-    return smart_move(dest);
+    return guardedMove(dest);
+}
+// Walk watchdog (v1.238.18, 2026-11-26): smart_move that makes no progress (less than STUCK_PX in STUCK_MS on the same
+// map) is stopped and rejects with reason "stuck" - the merchant repeated "Lost the path" in front of a key door it
+// could not open, forever. The callers treat it like any failed walk.
+const STUCK_MS = 20000, STUCK_PX = 40;
+function guardedMove(dest) {
+    const walking = smart_move(dest);
+    let timer = null;
+    let last = { map: character.map, x: character.x, y: character.y, at: Date.now() };
+    const guard = new Promise(function (resolve, reject) {
+        timer = setInterval(function () {
+            if (character.map !== last.map || Math.hypot(character.x - last.x, character.y - last.y) > STUCK_PX) {
+                last = { map: character.map, x: character.x, y: character.y, at: Date.now() };
+                return;
+            }
+            if (Date.now() - last.at < STUCK_MS) return;
+            clearInterval(timer);
+            try { stop("smart"); } catch (e) { /* not walking */ }
+            try { game_log("[walk] no progress for " + Math.round(STUCK_MS / 1000) + " s at " + character.map + " " + Math.round(character.x) + "," + Math.round(character.y) + " - walk stopped", "orange"); } catch (e) { /* log only */ }
+            reject({ reason: "stuck", place: "walk" });
+        }, 1000);
+    });
+    return Promise.race([walking, guard]).then(
+        function (r) { clearInterval(timer); return r; },
+        function (e) { clearInterval(timer); throw e; });
 }
 
 // The Town teleport is channeling (3 s). The server drops every channel on an equip - and a

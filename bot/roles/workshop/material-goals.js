@@ -362,34 +362,42 @@ module.exports = function install(wks, deps) {
         comms.send(config.leader, "drops", { list: list });
     }
 
-    // Items sold into players' buy orders by level (market.sellTo, player decision 2026-11-20 -
-    // Vitality earrings: +0 sold while someone pays, else compounded to +2 for stock): a level
-    // with its own rule is held while a buyer at minPrice was seen in the last demandHours
-    // (merchant: bot_sell_demand), and nothing goes past the highest level we sell. Levels in
-    // between (+1) are compounded on.
+    // Items sold into players' buy orders by level (market.sellTo, player decision 2026-11-20 - Vitality earrings).
+    // How many copies of name +level are held back from auto compounding (v1.238.17, player decision 2026-11-26: the
+    // bank filled with 24 Vitality earrings +0 - the buyer is seen all the time but buys few):
+    //   - a rule's keep copies (e.g. +2: three for the Clover Studs - three, so they still make one compound);
+    //   - while a buyer at minPrice was seen in the last demandHours (merchant: bot_sell_demand, no scan yet counts
+    //     as seen): holdMax copies (all without holdMax).
+    // Everything above is compounded on - also past the highest level we sell (before: nothing went past it).
     function heldForBuyers(name, level) {
         const rules = ((((config.market || {}).sellTo || {}).items) || []).filter(function (r) { return r.item === name; });
-        if (!rules.length) return false;
-        const top = Math.max.apply(null, rules.map(function (r) { return r.level || 0; }));
-        if (level >= top) return true;
         const rule = rules.find(function (r) { return (r.level || 0) === level; });
-        if (!rule) return false;
-        let seen = {};
-        try { seen = get("bot_sell_demand") || {}; } catch (e) { /* storage unavailable */ }
-        const last = seen[name + ":" + level] || seen._since;
-        if (!last) return true; // no scan yet: hold
-        return Date.now() - last < (rule.demandHours || 3) * 60 * 60 * 1000;
+        if (!rule) return 0;
+        let held = rule.keep || 0;
+        if (rule.demandHours) {
+            let seen = {};
+            try { seen = get("bot_sell_demand") || {}; } catch (e) { /* storage unavailable */ }
+            const last = seen[name + ":" + level] || seen._since;
+            if (!last || Date.now() - last < rule.demandHours * 60 * 60 * 1000) held = Math.max(held, typeof rule.holdMax === "number" ? rule.holdMax : Infinity);
+        }
+        return held;
     }
 
     // Combine spare accessories/books up to autoUpTo - without open wishes, and also while
     // wishes are open (with a tight bank, and with the gear-goal steps every gearGoals.everyMs).
     // Keeps the bank tidy (3 -> 1) and prepares stronger copies for later.
+    // Auto compounding's top level per item type (compound.autoUpToByType, v1.238.17: jewelry to +5 - a sink for the
+    // Phoenix's earrings, cheap per copy), else compound.autoUpTo.
+    function autoUpToFor(def) {
+        const by = cfg.compound.autoUpToByType || {};
+        return typeof by[def.type] === "number" ? by[def.type] : cfg.compound.autoUpTo;
+    }
     async function autoCompound() {
         if (!cfg.compound.auto) return false;
         const counts = {};
         const add = function (name, level) {
             const def = G.items[name];
-            if (!def || !def.compound || level >= cfg.compound.autoUpTo) return;
+            if (!def || !def.compound || level >= autoUpToFor(def)) return;
             const id = name + ":" + level;
             counts[id] = (counts[id] || 0) + 1;
         };
@@ -401,9 +409,18 @@ module.exports = function install(wks, deps) {
         // compounding, e.g. DEX belts +2 (ranger, Knife Belt for the rogue) - with keep 2 the
         // first try at +3 needs five spare copies.
         const keep = cfg.compound.keep || {};
+        // Copies a fighter wishes at exactly this level stay too (v1.238.17: with jewelry up to +5 three INT earrings +4
+        // must not become one +5 while the priest still wishes a +4); a wish further up gains from compounding.
+        const wished = {};
+        (wks.allFighters ? wks.allFighters() : []).forEach(function (f) {
+            (wks.wishList ? wks.wishList(f) : []).forEach(function (w) {
+                const x = w.name + ":" + (w.level || 0);
+                wished[x] = (wished[x] || 0) + (w.count || 1);
+            });
+        });
         const id = Object.keys(counts).find(function (x) {
             const p = x.split(":");
-            return counts[x] - (keep[x] || 0) >= 3 && !(wks.blockedUntil["auto:" + x] > now) && !heldForBuyers(p[0], Number(p[1]));
+            return counts[x] - (keep[x] || 0) - (wished[x] || 0) - heldForBuyers(p[0], Number(p[1])) >= 3 && !(wks.blockedUntil["auto:" + x] > now);
         });
         if (!id) return false;
         const parts = id.split(":");

@@ -1,0 +1,24 @@
+{
+  "account": "viz",
+  "taken": "2026-11-26T16:00:29Z",
+  "purpose": "Three hours of solo Phoenix with the mage (13:00-16:00Z; Lone Wolf x3 + Welcome Back x3, farmBosses phoenix, luck swap, pickup port since 14:47)",
+  "compareWith": "2026-11-26-1400-viz-mage-solo-phoenix.json (14:00:12Z) and the 13:00:09Z start",
+  "bot": "1.238.12 -> 1.238.18-pilot during the run",
+  "VizMage": { "level": "72 -> 73", "xp": "13:00 336587490/420M (L72), 14:00 366245648, 16:00 2620249/510M (L73)", "gold": 10000, "luckm": 1.17,
+    "conditions": "mluck, halloween2, Lone Wolf, Welcome Back (coop expired)", "deaths": 0 },
+  "VizMerch": { "gold": "13:00 81585973, 14:00 88583442, 16:00 101814117", "gear_spends_since_1300": 3708800, "bag_free": 20 },
+  "bank": {
+    "source": "merchant's bank snapshot 15:59:10Z: 193 entries, 17 free (14:49: 0 free)",
+    "essenceoffire": "13:00 47, 14:00 74, 16:00 123 (+2 in the merchant's bag)",
+    "offeringp": "12 -> 12",
+    "vitearring+0": "24 -> 4 (compounded / sold since v1.238.17)", "vitearring+2": 3, "ololipop": 50,
+    "note": "the bank got free again through the jewelry compounding (v1.238.17)"
+  },
+  "phoenix": { "tracker": "13:00 216, 14:00 236, 16:00 274", "shared_kills_in_the_visible_journal": "5 of 24 (other players)" },
+  "summary": {
+    "hour_1": { "kills": 20, "fire_weapons": 30, "per_kill": 1.5, "xp": 29658158, "gold": 6997469 },
+    "hours_2_3": { "kills": 38, "kills_per_hour": 19, "fire_weapons": 51, "per_kill": 1.34, "xp": 56374601, "xp_per_hour": 28200000, "gold": 13230675, "gold_per_hour": 6600000 },
+    "total_3h": { "kills": 58, "kills_per_hour": 19.3, "fire_weapons": 81, "fire_weapons_per_hour": 27, "per_kill": 1.4, "xp": 86032760, "xp_per_hour": 28700000,
+      "gold": 20228144, "gold_per_hour": 6700000, "primlings": 0, "deaths": 0, "level_up": "VizMage 72 -> 73" }
+  }
+}

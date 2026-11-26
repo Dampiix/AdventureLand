@@ -59,7 +59,7 @@ module.exports = function createEvents(ctx) {
         // A boss just put on farmBosses still carried the old searchEveryMs time from storage,
         // so the nonstop hunt started up to 30 min late (2026-11-18): cut it to farmBossEveryMs.
         (cfg.farmBosses || []).forEach(function (name) {
-            const soon = Date.now() + (cfg.farmBossEveryMs || 60 * 1000);
+            const soon = Date.now() + (typeof cfg.farmBossEveryMs === "number" ? cfg.farmBossEveryMs : 60 * 1000);
             if ((stored[name] || 0) > soon) stored[name] = soon;
         });
         return stored;

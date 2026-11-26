@@ -1,0 +1,37 @@
+{
+  "account": "viz",
+  "taken": "2026-11-26T11:44:17Z",
+  "purpose": "Midday (player back home): the morning after v1.238.8-10 (luck swap after the kill, mage luck swap, gear plan bonus and sets); every fighter has Winged Boots - back to the XP spot",
+  "compareWith": "2026-11-26-0353-viz-morning.json (03:53:09Z)",
+  "bot": "1.238.10-pilot on all four (commit 37721f0)",
+  "farm": "gscorpion (XP spot) since ~10:03 - the value pick: XP 0.21-0.28 %/h vs bigbird 0.16-0.18 (feathers now only for the Fiery Gloves); bigbird before",
+  "VizPri": { "level": 71, "xp": 317725010, "max_xp": 350000000, "gold": 127359, "gear": "unchanged", "bag_notable": ["wshoes+8 (luck swap)", "wcap+0", "quiver+0", "ololipop+0 x3"] },
+  "VizWar": { "level": 74, "xp": 439088699, "max_xp": 620000000, "gold": 178950, "gear": "shoes shoes1+8 -> wingedboots+7 (str); rest unchanged (pants1 still +7, mcape +7)", "bag_notable": ["ololipop+7 x2", "ololipop+0 x2", "candy1"] },
+  "VizMage": { "level": 72, "xp": 297291351, "max_xp": 420000000, "gold": 22297, "gear": "ring2 ringsj+2 -> intring+2; rest unchanged",
+    "bag_notable": ["luck swap set complete: wcap+1, wattire+0, wbreeches+2, wgloves+0, wshoes+0 (4 delivered 05:30Z, the attire dropped)", "spare wattire+0 x2, wgloves+0, wcap+0, wshoes+0", "gstaff+3"] },
+  "VizMerch": { "level": 56, "gold": 81923739, "status": "> town",
+    "bag_notable": ["mcape+6 (Dracul's Attire on its way to +8)", "scroll1 x2", "elixirluck x21"],
+    "ponty_bought_since_0353": { "count": 6, "gold": 1044000, "by_item": { "pants1 +0": "5 for 0.47M", "mcape +0": "1 for 0.58M" } },
+    "workshop_spends_since_0353": { "gear pot": 6151700 } },
+  "bank": {
+    "source": "merchant's bank snapshot 11:35:52Z: 183 entries, 27 free (03:51: 186, 24 free)",
+    "changes": { "essenceoffire": "17 -> 32 (hoarded)", "offeringp": "11 -> 12", "monstertoken": "165 -> 169", "gem1": "1674 -> 1733", "gem0": "126 -> 132",
+      "armorbox": "24 -> 27 (held)", "marketparcel": "80 -> 87 (held)", "mcape": "0 -> 4", "shoes1+8": "0 -> 1", "feather0": "20 -> 0", "stormfeather": "5263 -> 5601",
+      "frostcore": "17 -> 34", "bfur": "21 -> 49", "voidthread": "122 -> 134", "gslime": "18 -> 20", "snakefang": "1 -> 5", "cave_amber": "55 -> 55" }
+  },
+  "boss_kills_VizPri": { "phoenix": "416 -> 442", "mvampire": "200 -> 218", "fvampire": "102 -> 117", "skeletor": "162 -> 181", "jr": "8 -> 9", "greenjr": "6 -> 6", "snowman": "7 -> 7" },
+  "farm_kills_VizPri": { "gscorpion": "15972 -> 17199", "bigbird": "3712 -> 4442", "mummy": "560 -> 560", "pppompom": "56 -> 59", "snake": "18660 (lifetime)", "arcticbee": "13337 (lifetime)" },
+  "luck_catch": "kills by target at death 10:55-11:35: priest 75-83 % (luck x1.45-1.52), warrior 16-25 %",
+  "deaths": "none in the journals; the leader's journal only reaches back to 09:51Z (400 entries, still flooded by [party] lines)",
+  "value_picks": ["10:03 XP 0.21 vs bigbird 0.16 %/h -> XP", "10:33 XP 0.25 vs 0.17", "11:03 XP 0.27 vs 0.18", "11:33 XP 0.28 vs 0.18"],
+  "summary_since_0353Z": {
+    "hours": 7.85,
+    "xp": { "VizPri": 150267583, "VizWar": 143589178, "VizMage": 228632035 },
+    "team_xp": 522488796, "team_xp_per_hour": 66500000,
+    "levels": "no level-up; VizPri 71 at 91 %, VizWar 74 at 71 %, VizMage 72 at 71 %",
+    "gold_delta": { "VizPri": 86060, "VizWar": 123855, "VizMage": -64339, "VizMerch": 27322632 },
+    "gold_total_delta": 27468208, "gold_per_hour": 3500000,
+    "gold_note": "after 6.15M of gear-pot spending (1.04M at Ponty)",
+    "boss_kills_VizPri": 79, "boss_kills_per_hour": 10.1, "phoenix_per_hour": 3.3
+  }
+}

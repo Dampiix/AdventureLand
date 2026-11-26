@@ -1,0 +1,25 @@
+{
+  "account": "viz",
+  "taken": "2026-11-26T14:00:12Z",
+  "purpose": "One hour of solo Phoenix with the mage (Lone Wolf x3 and Welcome Back x3, events.farmBosses [\"phoenix\"], luck swap with a +0 Wanderer's set)",
+  "compareWith": "start 2026-11-26T13:00:09Z (taken in the session, not saved as a file)",
+  "bot": "1.238.12-15-pilot during the hour (farm bosses never the merchant's, no pause after a kill, spare carried copies go, stat copy kept); mage reloaded ~13:05 and ~13:09",
+  "VizMage": { "level": 72, "xp": "336587490 -> 366245648 (420M max)", "gold": 10000, "luckm": "1.17 normally, 1.33 at the Phoenix's death (luck swap on)",
+    "bag_notable": ["firestaff+0", "fireblade+0 x2 (not yet dismantled)", "earrings +0 x7, ringsj+0 x2, hpamulet, hpbelt (Phoenix drops)", "luck swap set"] },
+  "VizMerch": { "gold": "81585973 -> 88583442", "status": "scout mvampire" },
+  "bank": { "source": "merchant's bank snapshot 13:59:41Z: 11 free (12:58: 24 free)", "essenceoffire": "47 -> 74", "offeringp": "12 -> 12", "monstertoken": "169 -> 169" },
+  "luck_check": [
+    { "at": "13:55:11", "phoenix_hp": "0.1 %", "luckm": 1.33, "set": "wcap, wattire, wbreeches, wgloves, wshoes", "phoenix_target": "VizMage" },
+    { "at": "13:59:19", "phoenix_hp": "0.5 %", "luckm": 1.33, "set": "wcap, wattire, wbreeches, wgloves, wshoes", "phoenix_target": "VizMage" }
+  ],
+  "summary_1h": {
+    "phoenix_kills": 20, "phoenix_per_hour": 20,
+    "fire_weapons": 30, "fire_weapons_per_kill": 1.5,
+    "fire_weapons_note": "27 essences more in the bank (the merchant dismantles them) + 3 fire weapons still in the mage's bag",
+    "primlings": 0,
+    "xp_mage": 29658158, "xp_per_hour": 29700000,
+    "gold_merchant": 6997469, "gold_per_hour": 7000000,
+    "deaths": 0,
+    "bank_space": "13 bank places used in the hour (24 -> 11 free) - mostly jewelry drops"
+  }
+}
