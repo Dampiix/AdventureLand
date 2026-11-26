@@ -6,6 +6,9 @@
 //     both; no `for` = every class). "{stat}" becomes the main stat. Rings and earrings are pairs (entry.pair overrides).
 //   checkLadders(plan, G, classes) -> [problem, ...]: unknown items, levels above what an item can reach, an entry no
 //     class reaches (shadowed by an earlier one), a malformed rung - empty when the config is sound.
+//   nextRung(args) -> { index, name, level, stat, gain } | null: the merchant's round for one fighter and slot (plan 5.1).
+//   canReach(def, levels, target, buyable): whether our copies (levels) can become one copy at target.
+//   slotsOf(slot) -> the character slots of a ladder slot (ring: ring1, ring2); ladderSlotOf(characterSlot).
 // =====================================================================
 
 const PAIRS = { ring: true, earring: true };
@@ -82,4 +85,50 @@ function checkLadders(plan, G, classes) {
     return problems;
 }
 
-module.exports = { laddersFor: laddersFor, checkLadders: checkLadders };
+function slotsOf(slot) { return PAIRS[slot] ? [slot + "1", slot + "2"] : [slot]; }
+function ladderSlotOf(charSlot) { return String(charSlot).replace(/[12]$/, ""); }
+
+// Can our copies (unlocked, not worn, not earmarked for someone else) become one copy at target? An upgrade item needs
+// one copy (or a base to buy); a compound item needs three of a level for the next: in +0 units 3^target, a copy at
+// level l counts 3^l (bases bought add +0 copies). Failures on the way are the scroll choice's risk, not counted here.
+function canReach(def, levels, target, buyable) {
+    if (!def) return false;
+    if ((levels || []).some(function (l) { return l >= target; })) return true;
+    if (!def.compound) return buyable || (levels || []).length > 0;
+    if (buyable) return true;
+    const units = (levels || []).reduce(function (sum, l) { return sum + Math.pow(3, l); }, 0);
+    return units >= Math.pow(3, target);
+}
+
+// The merchant's round for one fighter and slot (gear plan v3, 5.1): from the back of the ladder to the last stop rung
+// at or before the worn piece, the first rung whose item at some level <= its max beats what is worn - and that our
+// copies (or a bought / crafted base) can reach. Same item as worn: a higher copy of it.
+//   args: { ev, profile, slot: the character slot ("helmet", "ring2"), rungs (laddersFor), worn: item or null,
+//           mainStat, copies(name) -> levels, buyable(name) -> bool, G }
+function nextRung(a) {
+    const rungs = a.rungs || [];
+    const worn = a.worn || null;
+    let wornAt = -1;
+    if (worn) rungs.forEach(function (r, i) { if (r.name === worn.name) wornAt = i; });
+    let stopAt = -1;
+    for (let i = 0; i <= wornAt; i++) if (rungs[i].stop) stopAt = i;
+    for (let i = rungs.length - 1; i >= Math.max(stopAt, 0); i--) {
+        const r = rungs[i];
+        const def = a.G.items[r.name];
+        if (!def) continue;
+        const stat = def.stat && a.mainStat ? a.mainStat : undefined;
+        const item = { name: r.name, level: 0, stat_type: stat };
+        const level = a.ev.firstBetterLevel(a.profile, a.slot, item, r.level);
+        if (level === null) continue;
+        if (!canReach(def, a.copies(r.name), level, !!a.buyable(r.name))) continue;
+        const slots = Object.assign({}, a.profile.slots);
+        const before = a.ev.value(a.profile, slots).dps;
+        slots[a.slot] = Object.assign({}, item, { level: level });
+        const after = a.ev.value(a.profile, slots).dps;
+        return { index: i, name: r.name, level: level, stat: stat || null, gain: before > 0 ? (after / before - 1) * 100 : 0 };
+    }
+    return null;
+}
+
+module.exports = { laddersFor: laddersFor, checkLadders: checkLadders, nextRung: nextRung, canReach: canReach,
+    slotsOf: slotsOf, ladderSlotOf: ladderSlotOf };

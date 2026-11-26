@@ -46,6 +46,7 @@ const PARTS = [
     require("./better-weapons.js"),
     require("./scrolls.js"),
     require("./ponty.js"),
+    require("./ladders.js"),
 ];
 
 module.exports = function createWorkshop(ctx) {
@@ -117,6 +118,13 @@ module.exports = function createWorkshop(ctx) {
     const WORN_KEY = "workshop_worn:" + character.name;
     wks.worn = (function () {
         try { return get(WORN_KEY) || {}; } catch (e) { return {}; }
+    })();
+
+    // Each fighter's stats as the client has them (gear plan v3: the ladder round's evaluation), sent with its wishes;
+    // kept across restarts like the worn report.
+    const STATS_KEY = "workshop_stats:" + character.name;
+    wks.fighterStats = (function () {
+        try { return get(STATS_KEY) || {}; } catch (e) { return {}; }
     })();
 
     wks.classes = {}; // fighter -> ctype (sent with its wishes)
@@ -202,6 +210,10 @@ module.exports = function createWorkshop(ctx) {
         if (data.worn) {
             wks.worn[from] = data.worn;
             try { set(WORN_KEY, wks.worn); } catch (e) { /* storage unavailable */ }
+        }
+        if (data.stats && data.stats.stats) {
+            wks.fighterStats[from] = Object.assign({ at: Date.now() }, data.stats);
+            try { set(STATS_KEY, wks.fighterStats); } catch (e) { /* storage unavailable */ }
         }
     });
 
@@ -782,6 +794,7 @@ module.exports = function createWorkshop(ctx) {
         work: work, handOver: wks.handOver, isReserved: wks.isReserved,
         isGoalStock: wks.isGoalStock, isGoalFinished: wks.isGoalFinished, isOutgrownGoalCopy: wks.isOutgrownGoalCopy,
         isDoneBoxArmor: isDoneBoxArmor, isOrphanStatCopy: isOrphanStatCopy, isSpareJoyRing: isSpareJoyRing,
+        isLadderStock: wks.isLadderStock,
         fillsEmptySlot: wks.fillsEmptySlot,
         classOf: function (fighter) { return wks.classes[fighter] || null; },
         oneEachFor: oneEachFor,

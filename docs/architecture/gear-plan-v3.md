@@ -1,8 +1,9 @@
 # Gear plan v3 – ladders per slot and the gear evaluation
 
-Status: **step 2 of 6 done** (2026-11-26): the evaluation (`gear/gear-evaluation.js`, checked live on the mage:
-attack / frequency / armor / resistance exact; burn measured) and the ladder config (`gearPlan.ladders`, switched off,
-`gear/ladders.js`, `scripts/test-ladders.cjs`, guide pages). Nothing reads the ladders yet. Its own branch (`gear-plan-v3`, a big rebuild – see the
+Status: **step 3 of 6 built** (2026-11-26, branch `gear-plan-v3`, switched off): the evaluation (`gear/gear-evaluation.js`,
+checked live on the mage: attack / frequency / armor / resistance exact; burn measured), the ladder config
+(`gearPlan.ladders`, `gear/ladders.js`, guide pages) and the merchant's ladder round (`roles/workshop/ladders.js`,
+`scripts/test-ladder-round.cjs`). Not live yet: `ladders.enabled` is false; the fighter's equip pass (step 4) is next. Its own branch (`gear-plan-v3`, a big rebuild – see the
 branch rule); pushed without asking while on the branch, merged into main after the live comparison.
 Weapons stay on today's system for now (weapon lists, fire-weapon caps, the essence ladder); a ladder for weapons is a
 separate plan afterwards (section 12).
@@ -275,6 +276,21 @@ settles it.
    existing develop / developCompound / handOver; switch per slot (`ladders.slots.<slot>.enabled`, start with orb and
    one armor slot). Tests: the helmet example (5.3) step by step, the Loaded Die +0 → +1 with three copies, stop rung,
    pairs, a base from the shop, nothing to do.
+   *Built 2026-11-26.* How it plugs in:
+   - The round's job per fighter and slot becomes one **wish** `{ name, level, stat, ladder: slot, gain, full }` in
+     `wishList` - develop / compound, budget, value order (`gain` = % dps), earmarks, Ponty and delivery are today's.
+     The fighter's own wishes for that slot are dropped (`replacedByLadder`); carried / bonus items stay.
+   - The switch per slot is `gearPlan.ladders.onSlots` (`["orb", "helmet"]`; missing = all) next to `enabled`.
+   - A job needs a copy that can reach the level (`canReach`: one copy or a shop / craft base for upgrade items; for
+     compound items 3^level in +0 units) - else the round steps to an earlier rung. Ponty and buy orders therefore only
+     see rungs we can already build (a missing Rugged helmet is not hunted yet - later, 5.4).
+   - For running slots the gear goals, off-plan armor, empty-slot fill and better-copy delivery stay out.
+   - Kept as bases (`isLadderStock`, checked by selling): copies on a team fighter's ladder up to the rung's max, not
+     behind a stop rung the fighter wears; upgrade items only the best (fighters + 1).
+   - The fighters send their stats with the wishes (not while the luck gear or a mode's weapons are on); the profile
+     leaves short combat buffs out (G.conditions duration < 10 min, e.g. energized).
+   - Seen in the helmet test: the evaluation values DPS only, so for the warrior a helmet step is +0.3 - 0.7 %; the
+     Rugged piece wins by STR, armor only breaks ties.
 4. **Fighter**: no class wishes for ladder slots, equip pass with `ev.compare` there. Tests: equip pass picks the
    evaluation's better piece, never undoes a stop rung.
 5. **Live on the branch** (Viz team): slot by slot on; snapshots before / after (gear, gold spent, deliveries per

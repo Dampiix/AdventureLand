@@ -419,9 +419,12 @@ const config = {
         // at some level <= max beats what the fighter wears now (gear/gear-evaluation.js: the game's own formulas, no
         // target); stop: once worn (or a later rung), earlier rungs never come back. "{stat}" = the class's main stat;
         // for: a class or a group; the first entry whose for matches is the class's ladder (gear/ladders.js). Rings and
-        // earrings are pairs. enabled: false = today's wishes / gear goals rule (nothing reads the ladders yet).
+        // earrings are pairs. enabled: false = today's wishes / gear goals rule (roles/workshop/ladders.js; the fighters
+        // send their stats with the wishes for the evaluation).
         ladders: {
             enabled: false,
+            // The slots the ladder round runs for (missing = all): orb and one armor slot first (plan step 3/5).
+            onSlots: ["orb", "helmet"],
             slots: {
                 helmet: [
                     { for: "tank", ladder: [["helmet", 8], ["helmet1", 8]] },

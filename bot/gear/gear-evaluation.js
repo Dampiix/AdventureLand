@@ -41,6 +41,8 @@ module.exports = function createGearEvaluation(deps) {
     // Burn damage of one proc in units of the hit that set it, see BURN_FACTOR.
     const burnFactor = typeof deps.burnFactor === "number" ? deps.burnFactor : BURN_FACTOR;
     const BURN_MS = 5000;
+    // Conditions shorter than this are combat buffs (energized, warcry, power ...), left out of the profile.
+    const shortBuffMs = typeof deps.shortBuffMs === "number" ? deps.shortBuffMs : 10 * 60 * 1000;
 
     function cls(ctype) { return G.classes[ctype] || G.classes.merchant; }
     function round(x) { return Math.round(x); }
@@ -151,29 +153,47 @@ module.exports = function createGearEvaluation(deps) {
         // Derived stats: the residual after the primaries' residuals are in.
         const fixed = Object.assign({}, raw);
         Object.keys(res).forEach(function (k) { fixed[k] = (fixed[k] || 0) + res[k]; });
-        // Conditions (buffs like Halloween Spirit) scale the attack through output %; they stay for every candidate.
-        res.outputAdd = conditionOutput(live.s);
-        fixed.outputAdd = res.outputAdd;
+        // Conditions scale the attack through output % (Halloween Spirit +3). The residuals are measured with every
+        // condition the character has now; short combat buffs (energized: +0.8 frequency for 0.8 s, seen live
+        // 2026-11-26) are then taken out again - a profile taken mid-fight must not count them as the fighter's own.
+        const cond = conditionStats(live.s);
+        fixed.outputAdd = cond.all.output || 0;
         let d = derive(ctype, level, fixed);
         // Flat attack the gear doesn't explain (monster achievements): measured before the output scaling.
-        const outF = Math.max(5, (fixed.output || 0) + res.outputAdd) / 100;
+        const outF = Math.max(5, (fixed.output || 0) + fixed.outputAdd) / 100;
         res.attackAdd = ((live.stats.attack || 0) / outF - d.attack / outF) / (ctype === "priest" ? 1.6 : 1);
         fixed.attackAdd = res.attackAdd;
         d = derive(ctype, level, fixed);
         res.frequencyAdd = (live.stats.frequency || 0) - d.frequency;
+        const short = cond.short;
+        PRIMARY.concat(["crit", "critdamage", "apiercing", "rpiercing"]).forEach(function (k) { res[k] -= short[k] || 0; });
+        res.frequencyAdd -= (short.frequency || 0) / 100;
+        res.attackAdd -= short.attack || 0;
+        res.outputAdd = (cond.all.output || 0) - (short.output || 0);
+        res.shortBuffs = cond.shortNames;
         res.armorAdd = (live.stats.armor || 0) - d.armor;
         res.resistanceAdd = (live.stats.resistance || 0) - d.resistance;
         res.hpAdd = (live.stats.max_hp || 0) - d.max_hp;
         return { ctype: ctype, level: level, map: live.map || null, slots: Object.assign({}, live.slots || {}), res: res, model: d, live: live.stats };
     }
-    function conditionOutput(conds) {
-        let out = 0;
+    // The stats the conditions give (server: apply_stats with the condition's own fields and G.conditions'), all of
+    // them and the short ones (a G.conditions duration below shortBuffMs: combat buffs, not the day's buffs).
+    const COND_KEYS = PRIMARY.concat(["crit", "critdamage", "apiercing", "rpiercing", "frequency", "attack", "output"]);
+    function conditionStats(conds) {
+        const all = {}, short = {}, shortNames = [];
         Object.keys(conds || {}).forEach(function (k) {
-            const def = (G.conditions || {})[k];
-            if (def && typeof def.output === "number") out += def.output;
-            if (conds[k] && typeof conds[k].output === "number") out += conds[k].output;
+            const def = (G.conditions || {})[k] || {};
+            const isShort = typeof def.duration === "number" && def.duration < shortBuffMs;
+            [def, conds[k] || {}].forEach(function (src) {
+                COND_KEYS.forEach(function (key) {
+                    if (typeof src[key] !== "number") return;
+                    all[key] = (all[key] || 0) + src[key];
+                    if (isShort) short[key] = (short[key] || 0) + src[key];
+                });
+            });
+            if (isShort && COND_KEYS.some(function (key) { return typeof def[key] === "number"; })) shortNames.push(k);
         });
-        return out;
+        return { all: all, short: short, shortNames: shortNames };
     }
     // Stats the fighter would have with these worn pieces.
     function stats(p, slots) {

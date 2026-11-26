@@ -91,6 +91,7 @@ module.exports = function install(wks, deps) {
             const shopWeapon = wks.shopWeaponGoal(f);
             if (shopWeapon) list.push({ fighter: f, slot: "mainhand", name: shopWeapon, stat: null, weapon: null, level: g.upTo });
             g.slots.forEach(function (slot) {
+                if (wks.ladderRuns(f, slot)) return; // gear plan v3: the ladder round builds this slot
                 const w = eq[slot];
                 const def = w && G.items[w.name];
                 // Offhand: only a second shop weapon (dual wield) – shields, books and

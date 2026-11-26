@@ -34,12 +34,14 @@ module.exports = function install(wks, deps) {
         const used = wks.usedWeaponTypes(fighter, wks.fighterClass(fighter));
         const list = (wks.wishes[fighter] || []).filter(function (w) {
             const def = G.items[w.name];
+            if (wks.replacedByLadder(fighter, w)) return false; // gear plan v3: the ladder round decides this slot
             return !used || !def || def.type !== "weapon" || !!used[def.wtype];
         });
+        wks.ladderWishes(fighter).forEach(function (w) { list.push(w); });
         ((cfg.wishes || {})[fighter] || []).forEach(function (w) {
             if (G.items[w.name] && !list.some(function (x) { return x.name === w.name && x.level >= w.level; })) list.push(w);
         });
-        return list.map(function (w) { return wks.withMainStat(fighter, fromTheBack(fighter, w)); })
+        return list.map(function (w) { return w.ladder ? w : wks.withMainStat(fighter, fromTheBack(fighter, w)); })
             // Rings and earrings come in pairs: the second copy is not held back by the
             // 6 h redelivery pause (player decision 2026-11-17).
             .filter(function (w) {

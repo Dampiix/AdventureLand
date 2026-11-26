@@ -285,7 +285,29 @@ module.exports = function install(gr, deps) {
         // Value report (stage 1, 2026-11-19): each wish carries its gain (% more power), and our
         // XP rate tells the merchant what an hour of farming is worth in levels.
         const list = gr.wishes.map(function (w) { const g = gr.gainOf(w); return g === null ? w : Object.assign({}, w, { gain: g }); });
-        comms.send(merchant, "wishes", { list: list, worn: worn(), ctype: character.ctype, has: has, value: gr.xpValue() });
+        const msg = { list: list, worn: worn(), ctype: character.ctype, has: has, value: gr.xpValue() };
+        const st = stats();
+        if (st) msg.stats = st;
+        comms.send(merchant, "wishes", msg);
+    }
+
+    // Our stats as the client has them, for the merchant's gear evaluation (gear plan v3, ladder round). Not while the
+    // luck gear or a mode's weapons (warrior Agitate Lolipops: the worn report shows the usual ones) are on: those are not
+    // the stats of the gear we report (the merchant keeps the last report).
+    const STAT_KEYS = ["str", "int", "dex", "vit", "for", "attack", "frequency", "crit", "critdamage", "apiercing", "rpiercing",
+        "armor", "resistance", "max_hp", "max_mp"];
+    const COND_KEYS = ["str", "int", "dex", "vit", "for", "attack", "frequency", "crit", "critdamage", "apiercing", "rpiercing", "output"];
+    function stats() {
+        if (gr.luck || (gr.usualWeapons && Object.keys(gr.usualWeapons).length)) return null;
+        const out = { level: character.level, stats: {}, s: {} };
+        STAT_KEYS.forEach(function (k) { if (typeof character[k] === "number") out.stats[k] = character[k]; });
+        // Conditions by name with their own stat fields (the merchant adds G.conditions' and leaves short buffs out).
+        Object.keys(character.s || {}).forEach(function (k) {
+            const c = character.s[k] || {}, e = {};
+            COND_KEYS.forEach(function (x) { if (typeof c[x] === "number") e[x] = c[x]; });
+            out.s[k] = e;
+        });
+        return out;
     }
 
     // What we wear, for the merchant's gear goals (config.workshop.gearGoals).

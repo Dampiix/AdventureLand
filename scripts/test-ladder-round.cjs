@@ -1,0 +1,183 @@
+// Tests for gear plan v3 step 3 (2026-11-26): the merchant's ladder round (gear/ladders.js nextRung) with the real
+// gear evaluation and the game's own calculate_item_properties. The plan's cases (docs/architecture/gear-plan-v3.md 11.3):
+// the helmet example step by step, the Loaded Die +0 -> +1 with three copies, a stop rung, pairs, a base from the shop,
+// nothing to do; plus short combat buffs left out of a profile.
+// Run: node scripts/test-ladder-round.cjs <G.js with "var G = {...}"> <the game's common_functions.js>
+const fs = require("fs");
+const path = require("path");
+const root = path.resolve(__dirname, "..");
+let failed = 0;
+const check = (ok, what) => { console.log((ok ? "ok    " : "FAIL  ") + what); if (!ok) failed++; };
+
+if (!process.argv[3]) { console.error("usage: node scripts/test-ladder-round.cjs <G.js> <common_functions.js>"); process.exit(2); }
+new Function(fs.readFileSync(process.argv[2], "utf8") + "\nglobalThis.G = G;")();
+const cip = new Function("G", fs.readFileSync(process.argv[3], "utf8") + "\nreturn calculate_item_properties;")(G);
+const config = require(path.join(root, "bot", "config.js"));
+const lad = require(path.join(root, "bot", "gear", "ladders.js"));
+const { damageMultiplier } = require(path.join(root, "bot", "lib", "combat-math.js"));
+const ev = require(path.join(root, "bot", "gear", "gear-evaluation.js"))({
+    G, damageMultiplier, itemProps: (it, ctype) => cip(it, { class: ctype }),
+});
+
+// A fighter whose live stats are exactly what its gear gives (no residuals).
+function fighter(ctype, level, slots, extra) {
+    const raw = ev.rawStats(ctype, level, slots);
+    const d = ev.derive(ctype, level, raw);
+    const stats = { str: d.str, int: d.int, dex: d.dex, vit: d.vit, for: raw.for, attack: d.attack, frequency: d.frequency,
+        crit: d.crit, critdamage: d.critdamage, apiercing: d.apiercing, rpiercing: d.rpiercing, armor: d.armor,
+        resistance: d.resistance, max_hp: d.max_hp, max_mp: d.max_mp };
+    if (extra) extra(stats);
+    return { ctype, level, slots, stats, s: {} };
+}
+const I = (name, level, stat) => ({ name, level, stat_type: stat });
+const BASE = {
+    warrior: { mainhand: I("fireblade", 7), helmet: null, chest: I("coat", 8, "str"), pants: I("pants", 8, "str"), gloves: I("gloves", 8, "str"),
+        shoes: I("shoes", 8, "str"), ring1: I("strring", 3), ring2: I("strring", 3), earring1: I("strearring", 3), earring2: I("strearring", 3),
+        amulet: I("stramulet", 3), belt: I("strbelt", 3) },
+    mage: { mainhand: I("firestaff", 7), offhand: I("wbook0", 2), helmet: I("helmet", 8, "int"), chest: I("coat", 8, "int"), pants: I("pants", 8, "int"),
+        gloves: I("gloves", 8, "int"), shoes: I("wingedboots", 7, "int"), amulet: I("intamulet", 3), belt: I("intbelt", 2) },
+    priest: { mainhand: I("firestaff", 7), helmet: I("helmet", 8, "int"), chest: I("coat", 8, "int"), pants: I("pants", 8, "int"),
+        shoes: I("shoes", 8, "int"), amulet: I("intamulet", 3) },
+    ranger: { mainhand: I("firebow", 7), chest: I("coat", 8, "dex"), pants: I("pants", 8, "dex"), gloves: I("gloves", 8, "dex"), shoes: I("shoes", 8, "dex") },
+};
+function slotsWith(cls, extra) {
+    const s = {};
+    Object.keys(BASE[cls]).forEach((k) => { if (BASE[cls][k]) s[k] = BASE[cls][k]; });
+    Object.keys(extra || {}).forEach((k) => { if (extra[k]) s[k] = extra[k]; else delete s[k]; });
+    return s;
+}
+// One round for a fighter: stock = { name: [levels] } (our copies), shop = names we can buy.
+function round(cls, level, slots, slot, stock, shop) {
+    const p = ev.profile(fighter(cls, level, slots));
+    const rungs = lad.laddersFor(config.gearPlan, cls, G.classes[cls].main_stat)[lad.ladderSlotOf(slot)].rungs;
+    return lad.nextRung({ ev, profile: p, slot, rungs, worn: slots[slot] || null, mainStat: G.classes[cls].main_stat, G,
+        copies: (n) => (stock[n] || []).slice(), buyable: (n) => (shop || []).includes(n) });
+}
+const show = (it) => it ? it.name + " +" + it.level : "nothing";
+
+// ---- 1. the player's helmet example (warrior: shop helmet +8 -> Rugged +8), step by step --------------------------
+{
+    let worn = I("helmet1", 5, "str");
+    const stock = {};
+    const steps = [];
+    let ok = true;
+    for (let n = 0; n < 12; n++) {
+        const slots = slotsWith("warrior", { helmet: worn });
+        const job = round("warrior", 70, slots, "helmet", stock, ["helmet"]);
+        if (!job) break;
+        const cand = I(job.name, job.level, job.stat || undefined);
+        const p = ev.profile(fighter("warrior", 70, slots));
+        if (ev.compare(p, "helmet", cand, worn) <= 0) ok = false;
+        const maxOf = { helmet: 8, helmet1: 8 }[job.name];
+        if (job.level > maxOf) ok = false;
+        steps.push(show(worn) + " -> " + show(cand) + " (+" + job.gain.toFixed(2) + " %)");
+        // built from a copy (the one we hold, else a bought base), delivered; the old piece comes back as a base
+        const own = stock[job.name] || [];
+        const used = own.filter((l) => l <= job.level).sort((a, b) => b - a)[0];
+        if (used !== undefined) own.splice(own.indexOf(used), 1);
+        (stock[worn.name] = stock[worn.name] || []).push(worn.level);
+        worn = cand;
+    }
+    console.log("      helmet steps:\n        " + steps.join("\n        "));
+    check(ok && steps.length >= 2, "helmet example: every delivered piece beats the worn one, no rung above its max");
+    check(steps[0].startsWith("helmet1 +5 -> helmet "), "helmet example: Rugged +5 worn, no 2nd Rugged - the shop helmet first");
+    check(steps.slice(1).some((s) => s.includes("-> helmet1 ")), "helmet example: the Rugged +5 comes back as a base and goes up again");
+    const endWorn = worn;
+    // the round ends while no second Rugged helmet is there; one drops -> it goes on to +8
+    const stuck = round("warrior", 70, slotsWith("warrior", { helmet: endWorn }), "helmet", stock, ["helmet"]);
+    check(!stuck || stuck.name === "helmet1", "helmet example: in the end nothing, or the Rugged again (" + show(endWorn) + " worn)");
+    if (endWorn.name === "helmet1" && endWorn.level < 8) {
+        const more = Object.assign({}, stock, { helmet1: (stock.helmet1 || []).concat([0]) });
+        const job = round("warrior", 70, slotsWith("warrior", { helmet: endWorn }), "helmet", more, ["helmet"]);
+        check(job && job.name === "helmet1" && job.level > endWorn.level, "helmet example: a 2nd Rugged drops -> it goes on (" + (job ? show(job) : "none") + ")");
+    }
+}
+
+// ---- 2. the Loaded Die +0 -> +1 needs three copies ------------------------------------------------------------------
+{
+    const slots = slotsWith("mage", { orb: I("cave_loaded_die", 0) });
+    check(round("mage", 73, slots, "orb", { cave_loaded_die: [0, 0] }, []) === null, "Loaded Die +0 worn, two spare +0: nothing (a compound needs three)");
+    const job = round("mage", 73, slots, "orb", { cave_loaded_die: [0, 0, 0], orbofint: [3] }, []);
+    check(job && job.name === "cave_loaded_die" && job.level === 1, "Loaded Die +0 worn, three spare +0: the die +1 (" + (job ? show(job) : "none") + ")");
+    check(round("mage", 73, slotsWith("mage", { orb: I("cave_loaded_die", 3) }), "orb", { cave_loaded_die: [0, 0, 0, 0, 0, 0, 0, 0, 0] }, []) === null,
+        "Loaded Die +3 worn: nothing (max)");
+    const fromOrb = round("mage", 73, slotsWith("mage", { orb: I("orbofint", 1) }), "orb", { cave_loaded_die: [0] }, []);
+    check(fromOrb && fromOrb.name === "cave_loaded_die" && fromOrb.level === 0, "INT orb +1 worn, one Loaded Die: the die +0 (" + (fromOrb ? show(fromOrb) : "none") + ")");
+}
+
+// ---- 3. a stop rung ------------------------------------------------------------------------------------------------
+{
+    const worn = slotsWith("priest", { gloves: I("wgloves", 8, "int") });
+    check(round("priest", 70, worn, "gloves", { gloves: [8] }, ["gloves"]) === null, "priest wears Wanderer's gloves +8 (stop): shop gloves never come back");
+    const fresh = slotsWith("priest", { gloves: I("gloves", 5, "int") });
+    const job = round("priest", 70, fresh, "gloves", { wgloves: [0] }, ["gloves"]);
+    check(job && job.name === "wgloves", "priest wears gloves +5, a Wanderer's copy in stock: the Wanderer's gloves (" + (job ? show(job) : "none") + ")");
+}
+
+// ---- 4. pairs: the weaker ring first ---------------------------------------------------------------------------------
+{
+    const slots = slotsWith("warrior", { helmet: I("helmet", 8, "str"), ring1: I("strring", 4), ring2: I("strring", 2) });
+    const stock = { strring: [3, 3, 3, 2] };
+    const r1 = round("warrior", 70, slots, "ring1", stock, []), r2 = round("warrior", 70, slots, "ring2", stock, []);
+    check(r1 === null, "rings: the +4 ring is at max - nothing for ring1");
+    check(r2 && r2.name === "strring" && r2.level === 3, "rings: the +2 ring gets a +3 (" + (r2 ? show(r2) : "none") + ")");
+}
+
+// ---- 5. a base from the shop, 6. nothing to do ----------------------------------------------------------------------
+{
+    const job = round("ranger", 60, slotsWith("ranger", { helmet: null }), "helmet", {}, ["helmet"]);
+    check(job && job.name === "helmet" && job.level === 0 && job.stat === "dex", "ranger without a helmet: a shop helmet +0 with DEX (" + (job ? show(job) + " " + job.stat : "none") + ")");
+    check(round("ranger", 60, slotsWith("ranger", { helmet: null }), "helmet", {}, []) === null, "nothing to buy, nothing held: no job");
+    check(round("mage", 73, slotsWith("mage", {}), "helmet", { helmet: [5, 6] }, ["helmet"]) === null, "mage wears helmet +8: nothing to do");
+}
+
+// ---- 7. short combat buffs stay out of the profile --------------------------------------------------------------------
+{
+    const slots = slotsWith("mage", { orb: I("cave_loaded_die", 0) });
+    const plain = ev.profile(fighter("mage", 73, slots));
+    const buffed = fighter("mage", 73, slots, (st) => { st.frequency += 0.8; });
+    buffed.s = { energized: {} };
+    const p = ev.profile(buffed);
+    check(Math.abs(p.res.frequencyAdd) < 1e-9 && p.res.shortBuffs.includes("energized"), "energized (+0.8 frequency, 0.8 s) is left out of the profile");
+    check(Math.abs(ev.value(p, p.slots).dps - ev.value(plain, plain.slots).dps) < 1e-6, "the buffed profile values gear like the plain one");
+    const day = fighter("mage", 73, slots, (st) => { st.attack *= 1.03; });
+    day.s = { halloween2: {} };
+    check(Math.abs(ev.profile(day).res.outputAdd - 3) < 1e-9, "Halloween Spirit (+3 output, 8 h) stays in the profile");
+}
+
+// ---- 8. the workshop part (roles/workshop/ladders.js) with a stub workshop ------------------------------------------
+{
+    const g = globalThis;
+    g.calculate_item_properties = (it, o) => cip(it, o);
+    g.character = { items: [{ name: "cave_loaded_die", level: 0 }, { name: "cave_loaded_die", level: 0 }, { name: "cave_loaded_die", level: 0 },
+        { name: "helmet", level: 3, stat_type: "str" }, null], name: "Merch" };
+    const cfg = JSON.parse(JSON.stringify({ team: config.team }));
+    const gp = Object.assign({}, config.gearPlan, { ladders: Object.assign({}, config.gearPlan.ladders, { enabled: true, onSlots: ["orb", "helmet"] }) });
+    const conf = { gearPlan: gp, team: { fighters: ["Mage", "Priest"] } };
+    const slots = slotsWith("mage", { orb: I("cave_loaded_die", 0) });
+    const live = fighter("mage", 73, slots);
+    const worn = {}; Object.keys(slots).forEach((k) => { worn[k] = { name: slots[k].name, level: slots[k].level, stat: slots[k].stat_type || null }; });
+    const wks = { classes: { Mage: "mage", Priest: "priest" }, worn: { Mage: worn, Priest: { gloves: { name: "wgloves", level: 8, stat: "int" } } },
+        fighterStats: { Mage: { at: 1, level: 73, stats: live.stats, s: {} } }, bankSnapshot: { items: [] }, earmarks: {},
+        activeEarmarks: () => [], sellerOf: (n) => n === "helmet" ? "basics" : null, craftableFromStock: () => false,
+        unlockedCopies: (n) => g.character.items.filter((i) => i && i.name === n).map((i) => i.level || 0) };
+    const logs = [];
+    require(path.join(root, "bot", "roles", "workshop", "ladders.js"))(wks, { config: conf, util: { damageMultiplier, log: (t, m) => logs.push(m), shortName: (n) => n, errReason: (e) => String(e) } });
+    const wl = wks.ladderWishes("Mage");
+    check(wl.length === 1 && wl[0].name === "cave_loaded_die" && wl[0].level === 1 && wl[0].ladder === "orb" && wl[0].full,
+        "workshop: the mage's ladder wish is the Loaded Die +1 (" + JSON.stringify(wl) + ")");
+    check(logs.some((m) => m.includes("ladder Mage orb: cave_loaded_die+1 beats cave_loaded_die+0")), "workshop: the ladder job is logged once");
+    check(wks.replacedByLadder("Mage", { name: "orbofint", level: 2 }) && !wks.replacedByLadder("Mage", { name: "intring", level: 3 }),
+        "workshop: the mage's own orb wish is replaced, its ring wish (slot not on) stays");
+    check(!wks.replacedByLadder("Priest", { name: "rabbitsfoot", level: 0 }), "workshop: the priest's carried Rabbit's Foot (luck swap) stays a wish");
+    check(wks.isLadderStock({ name: "cave_loaded_die", level: 0 }) && !wks.isLadderStock({ name: "cave_loaded_die", level: 4 }),
+        "workshop: Loaded Die copies up to +3 are kept as bases, a +4 is not");
+    check(!wks.isLadderStock({ name: "gloves", level: 5 }), "workshop: a slot that is not on keeps today's rules");
+    check(wks.isLadderStock({ name: "helmet", level: 3 }), "workshop: a shop helmet +3 is kept as a base (helmet slot on)");
+    gp.ladders.enabled = false;
+    check(!wks.ladderRuns("Mage", "orb") && wks.ladderWishes("Mage").length === 0 && !wks.isLadderStock({ name: "cave_loaded_die", level: 0 }),
+        "workshop: ladders switched off - no ladder wishes, no ladder stock");
+}
+
+console.log(failed ? failed + " FAILED" : "all passed");
+process.exit(failed ? 1 : 0);

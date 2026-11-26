@@ -98,7 +98,14 @@ async function run(load, sc) {
 
 (async function () {
     for (const sc of SCENARIOS) {
-        const o = await run(loadOld, sc), n = await run(loadNew, sc);
+        // The wishes message carries the fighter's stats since gear plan v3 (2026-11-26, the merchant's ladder round): a new
+        // field the old gear never sent - left out of the comparison.
+        const noStats = (c) => {
+            if (c[0] !== "send" || c[2] !== "wishes") return c;
+            const at = c[3].indexOf(',"stats":'); // the stats are the message's last field; the record may be cut short
+            return at === -1 ? c : c.slice(0, 3).concat([c[3].slice(0, at) + "}"], c.slice(4));
+        };
+        const o = await run(loadOld, sc), n = (await run(loadNew, sc)).map(noStats);
         const same = JSON.stringify(o) === JSON.stringify(n);
         const errs = o.filter(c => /threw/.test(c[0]));
         check(same && o.length > 3, sc.name + " (" + o.length + " records, " + errs.length + " errors in both)");

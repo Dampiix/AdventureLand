@@ -119,6 +119,7 @@ module.exports = function install(wks, deps) {
         fightersList.forEach(function (f) {
             const eq = wks.worn[f];
             Object.keys(wks.SLOTS_BY_TYPE).forEach(function (type) {
+                if (wks.ladderRuns(f, wks.SLOTS_BY_TYPE[type][0])) return; // gear plan v3: the ladder round fills it
                 // Just delivered something of this type: wait for the fighter's next report.
                 if (Date.now() - (wks.filledAt[f + "|" + type] || 0) < 10 * 60 * 1000) return;
                 const empty = wks.SLOTS_BY_TYPE[type].filter(function (s) { return !eq[s]; }).length;
@@ -218,6 +219,7 @@ module.exports = function install(wks, deps) {
         fightersList.forEach(function (f) {
             const eq = wks.worn[f];
             Object.keys(eq).forEach(function (slot) {
+                if (wks.ladderRuns(f, slot)) return; // gear plan v3: the ladder round delivers better copies
                 const w = eq[slot];
                 const def = w && G.items[w.name];
                 if (!def || wks.earmarks[f + "|" + w.name]) return;
