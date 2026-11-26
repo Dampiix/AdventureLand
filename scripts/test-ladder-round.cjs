@@ -288,5 +288,36 @@ const show = (it) => it ? it.name + " +" + it.level : "nothing";
     check(!c.isLadderStock(g.character.items[7]) && c.isLadderSpare(g.character.items[7]), "warrior wears Rugged +8 (its max): the shop helmet +7 is a spare");
 }
 
+// ---- 11. crafted rungs are crafted (2026-11-27: "everything craftable is crafted") ---------------------------------
+{
+    const g = globalThis;
+    g.character = { items: [null], name: "Merch" };
+    const gp = Object.assign({}, config.gearPlan, { ladders: Object.assign({}, config.gearPlan.ladders, { enabled: true }) });
+    const slots = slotsWith("mage", { gloves: I("gloves", 8, "int") });
+    const live = fighter("mage", 73, slots);
+    const worn = {}; Object.keys(slots).forEach((k) => { worn[k] = { name: slots[k].name, level: slots[k].level, stat: slots[k].stat_type || null }; });
+    const mk = (have) => {
+        const notes = [];
+        const w = { classes: { Mage: "mage" }, worn: { Mage: worn }, fighterStats: { Mage: { at: 1, level: 73, stats: live.stats, s: {} } },
+            bankSnapshot: { items: [] }, activeEarmarks: () => [], fighters: () => ["Mage"], sellerOf: (n) => ["gloves", "shoes"].includes(n) ? "basics" : null,
+            craftableFromStock: () => false, crafterOf: (n) => G.craft[n] ? "craftsman" : null, ingredientCount: (n) => have(n),
+            ingredientBuildable: () => false, materialHold: () => null, tokenOffer: () => null, noteShortage: () => {},
+            noteIngredientShortage: (n, l, need, forItem) => notes.push(n + " for " + forItem), unlockedCopies: () => [] };
+        require(path.join(root, "bot", "roles", "workshop", "ladders.js"))(w, { config: { gearPlan: gp, team: { fighters: ["Mage"] } },
+            util: { damageMultiplier, log: () => {}, shortName: (n) => n, errReason: String } });
+        return { w, notes };
+    };
+    const a = mk(() => 999);
+    const wa = a.w.ladderWishes("Mage");
+    check(wa.some((x) => x.name === "fierygloves"), "every Fiery Gloves ingredient held: the round crafts them (" + JSON.stringify(wa.map((x) => x.name + "+" + x.level)) + ")");
+    const b = mk(() => 0);
+    const wb = b.w.ladderWishes("Mage"), hb = b.w.ladderHunts("Mage");
+    check(!wb.some((x) => x.name === "fierygloves") && hb.some((x) => x.name === "fierygloves"), "ingredients missing: the Fiery Gloves are hunted, no job");
+    check(b.notes.some((n) => n.endsWith("for fierygloves")), "ingredients missing: they go on the farm list (" + b.notes.filter((n) => n.endsWith("fierygloves")).join(", ") + ")");
+    const c = mk(() => 999);
+    c.w.materialHold = () => "essenceoffire goes to the weapon goals first";
+    check(!c.w.ladderCraftReady("fierygloves").ready, "a material kept for a higher priority (materialHold): not ready");
+}
+
 console.log(failed ? failed + " FAILED" : "all passed");
 process.exit(failed ? 1 : 0);

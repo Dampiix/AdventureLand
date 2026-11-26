@@ -22,7 +22,13 @@ module.exports = function install(wks, deps) {
     function evaluation() {
         if (!ev) ev = createGearEvaluation({
             G: G,
-            itemProps: function (it, ctype) { return calculate_item_properties(it, { "class": ctype }); },
+            // The game window's own function (2026-11-27): an item with class extras (the Laughing Grimoire) is cloned by
+            // calculate_item_properties, and the CODE frame's copy of clone() rejects the game window's G objects ("type
+            // not supported") - the merchant's work rounds all failed.
+            itemProps: function (it, ctype) {
+                const f = typeof parent !== "undefined" && parent.calculate_item_properties ? parent.calculate_item_properties : calculate_item_properties;
+                return f(it, { "class": ctype });
+            },
             damageMultiplier: util.damageMultiplier,
         });
         return ev;
@@ -102,10 +108,31 @@ module.exports = function install(wks, deps) {
         });
         return levels;
     }
-    // A base we can get without a drop: the NPC shop or a craft from stock. Not a box (player decision 2026-11-26: an
-    // armor box is no base - what comes out is chance); a Rugged piece we hold no copy of is hunted.
+    // A base we can get without a drop: the NPC shop, or a craft whose ingredients we can get (player decision
+    // 2026-11-27: everything craftable is crafted - the wish's develop crafts it, as before the ladders). Not a box
+    // (2026-11-26: an armor box is no base - what comes out is chance); a Rugged piece we hold no copy of is hunted.
     function buyable(name) {
-        return !!(wks.sellerOf(name) || wks.craftableFromStock(name));
+        return !!(wks.sellerOf(name) || craftReady(name).ready);
+    }
+    // A recipe we can craft now (crafting.js craftItem's own rules): every ingredient held (stack quantity, or a copy at
+    // its level), an NPC-sold +0 ingredient (bought on the way), or a leveled one we can build from a lower copy (the
+    // Scribe Orb's Book of Knowledge +3). missing: what we can only farm or find - for the farm list. A material kept for
+    // a higher priority (materialHold: fire weapons first, workshop.materialOrder) is not ready either.
+    function craftReady(name) {
+        const recipe = G.craft && G.craft[name];
+        if (!recipe || !wks.crafterOf || !wks.crafterOf(name)) return { ready: false, missing: [], recipe: false };
+        const missing = [];
+        (recipe.items || []).forEach(function (it) {
+            const q = it[0], ing = it[1], level = it[2] || 0;
+            if (wks.ingredientCount(ing, level) >= q) return;
+            if (level === 0 && wks.sellerOf(ing)) return;
+            if (wks.ingredientBuildable && wks.ingredientBuildable(ing, level)) return;
+            missing.push({ name: ing, level: level, need: q, have: wks.ingredientCount(ing, level) });
+        });
+        if (missing.length) return { ready: false, missing: missing, recipe: true };
+        let hold = null;
+        try { hold = wks.materialHold ? wks.materialHold(name, recipe) : null; } catch (e) { hold = null; }
+        return { ready: !hold, missing: [], recipe: true, hold: hold };
     }
 
     // The ladder wishes of a fighter (cached for a few seconds: wishList runs many times per round), and its hunts:
@@ -120,12 +147,22 @@ module.exports = function install(wks, deps) {
         if (!laddersEnabled()) return { list: [], hunts: [] };
         const m = memo[f];
         if (m && Date.now() - m.at < 3000) return m;
+        // While this round runs, a nested wishList (materialHold asks every fighter's wishes) gets the last result or
+        // nothing - never this round again (it would loop).
+        memo[f] = m ? Object.assign({}, m, { at: Date.now() }) : { at: Date.now(), list: [], hunts: [] };
         const list = [], hunts = [];
         const p = profileOf(f);
         if (p) {
             const ladders = laddersOf(f);
             Object.keys(ladders).forEach(function (s) {
                 if (!ladderOn(s)) return;
+                try { slotRound(s); } catch (e) {
+                    // One slot's trouble (an item the evaluation can't read) never stops the merchant's work round.
+                    const k = f + "|" + s + "|err";
+                    if (logged[k] !== util.errReason(e)) { logged[k] = util.errReason(e); util.log("workshop", "ladder " + util.shortName(f) + " " + s + " skipped: " + util.errReason(e), "red"); }
+                }
+            });
+            function slotRound(s) {
                 let best = null;
                 const slotHunts = {};
                 lad.slotsOf(s).forEach(function (cs) {
@@ -152,15 +189,21 @@ module.exports = function install(wks, deps) {
                     util.log("workshop", "ladder " + util.shortName(f) + " " + s + ": " + what + " beats " +
                         (worn ? worn.name + "+" + (worn.level || 0) : "nothing") + " (+" + w.gain + " % dps)", "white");
                 }
-            });
+            }
         }
         const hk = hunts.map(function (x) { return x.name + "+" + x.level; }).join(", ");
         if (huntLogged[f] !== hk) {
             huntLogged[f] = hk;
             if (hk) util.log("workshop", "ladder " + util.shortName(f) + " looking for: " + hk, "white");
-            // Drops we can only farm go on the farm list (as a failed wish did before the ladders) - for fighters playing now.
+            // Drops we can only farm go on the farm list (as a failed wish did before the ladders) - for fighters playing now;
+            // a craft's missing ingredients too (2026-11-27: magical feathers for Winged Boots, bat wings for the Scribe Orb ...).
             if (wks.fighters && wks.fighters().indexOf(f) !== -1) hunts.forEach(function (x) {
-                if (!wks.sellerOf(x.name) && !G.craft[x.name] && !(wks.tokenOffer && wks.tokenOffer(x.name)) && !(wks.heldBoxFor && wks.heldBoxFor(x.name))) wks.noteShortage(x.name, 0);
+                const cr = craftReady(x.name);
+                if (cr.recipe) {
+                    cr.missing.forEach(function (mi) { wks.noteIngredientShortage(mi.name, mi.level, mi.need, x.name); });
+                    return;
+                }
+                if (!wks.sellerOf(x.name) && !(wks.tokenOffer && wks.tokenOffer(x.name)) && !(wks.heldBoxFor && wks.heldBoxFor(x.name))) wks.noteShortage(x.name, 0);
             });
         }
         memo[f] = { at: Date.now(), list: list, hunts: hunts };
@@ -291,6 +334,7 @@ module.exports = function install(wks, deps) {
         ladderSlotOfItem: ladderSlotOfItem,
         ladderWishes: ladderWishes,
         ladderHunts: ladderHunts,
+        ladderCraftReady: craftReady,
         isLadderItem: isLadderItem,
         ladderBaseLimit: ladderBaseLimit,
         replacedByLadder: replacedByLadder,

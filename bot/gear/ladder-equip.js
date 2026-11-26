@@ -24,7 +24,9 @@ module.exports = function install(gr, deps) {
         if (!ev) ev = createGearEvaluation({
             G: G,
             itemProps: function (it, ctype) {
-                const f = typeof calculate_item_properties === "function" ? calculate_item_properties : parent.calculate_item_properties;
+                // The game window's own function first: its clone() takes the game window's G objects (class extras,
+                // the Laughing Grimoire - "type not supported" from the CODE frame's copy, 2026-11-27).
+                const f = typeof parent !== "undefined" && parent.calculate_item_properties ? parent.calculate_item_properties : calculate_item_properties;
                 return f(it, { "class": ctype });
             },
             damageMultiplier: util.damageMultiplier,
