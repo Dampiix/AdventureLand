@@ -1,0 +1,29 @@
+{
+  "title": "current + planned (2026-11-27)",
+  "about": "The ladders the bot runs now (bot/config.js) with the armor steps planned on 2026-11-27 from the armor tier list (docs/gear-guide/gear-tierlist.pdf): reachable steps between Heavy and the end goals. Darkforge is left out - legendary grade from +8, too hard for a step on the way. Not in the bot yet; once agreed it goes into config.gearPlan.ladders and this file is emptied.",
+  "notes": [
+    "Warrior helmet: shop -> Rugged -> Heavy -> Band of Fury (long-term goal: Rare Candy / Xmas, +20 % at +8).",
+    "Warrior chest: shop -> Rugged -> Dracul's Attire -> Spike's Attire (Heavy stats + 4225 HP + 3.75 % lifesteal; the crypt boss Spike 1:10). No Heavy Armor - Dracul's takes over.",
+    "Warrior pants: shop -> Rugged -> Heavy -> Pants of the Fallen Master (+14 % at +8; max +7, +8 is legendary).",
+    "Priest helmet: after the Wanderer's Cap the Cybernetic Implants (Orlok / Marceline 1:200, +3.8 % at +8); a replaced Wanderer's piece stays for the luck swap.",
+    "Mage helmet: shop -> Heavy (comes passively from the armor boxes) -> Hat of the Hunter Mage (Monster Tokens, +4.4 % at +8) -> Mage's Hood (+8.8 % at +8).",
+    "Mage chest: shop -> Heavy. Mage pants: shop -> Heavy -> Star Killer's Pants (Xmas Box, +14 % at +8).",
+    "Max levels before the legendary grade: Heavy, Spike's, Cybernetic, Star Killer's, Band of Fury, Hunter Mage Hat, Mage's Hood +8; Fallen Master +7.",
+    "Shoes and gloves stay: Winged Boots, Fiery Gloves / Thundergrips. Next: weapons, then jewelry."
+  ],
+  "ladders": {
+    "warrior": {
+      "helmet": [["helmet", 8], ["helmet1", 8], ["hhelmet", 8], ["fury", 8]],
+      "chest": [["coat", 8], ["coat1", 7], ["mcape", 8, true], ["vattire", 8, true]],
+      "pants": [["pants", 8], ["pants1", 8], ["hpants", 8], ["fallen", 7]]
+    },
+    "priest": {
+      "helmet": [["helmet", 8], ["wcap", 8, true], ["cyber", 8]]
+    },
+    "mage": {
+      "helmet": [["helmet", 8], ["hhelmet", 8], ["mmhat", 8], ["mageshood", 8]],
+      "chest": [["coat", 8], ["harmor", 8]],
+      "pants": [["pants", 8], ["hpants", 8], ["starkillers", 8]]
+    }
+  }
+}

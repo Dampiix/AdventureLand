@@ -8,6 +8,9 @@
 //
 //   node scripts/gear-plan-guide.mjs --account viz   # HTML + PDF, worn gear read live
 //   node scripts/gear-plan-guide.mjs --no-pdf        # HTML only, no worn gear
+//   node scripts/gear-plan-guide.mjs --account viz --plan docs/gear-guide/gear-plan-next.json
+//       # the planned ladders over the current ones -> docs/gear-guide/gear-plan-v2.html / .pdf (gear plan v2: current +
+//       # planned; new rungs "planned", rungs it leaves out "dropped")
 // =====================================================================
 
 import { readFile, writeFile, mkdir } from "node:fs/promises";
@@ -29,6 +32,11 @@ const config = cfgModule.exports;
 const plan = config.gearPlan;
 const lad = createRequire(path.join(root, "bot", "gear", "ladders.js"))(path.join(root, "bot", "gear", "ladders.js"));
 const chart = JSON.parse(await readFile(path.join(dir, "gear-guide-data.json"), "utf8")); // matched community chart
+// --plan <json>: planned ladders { title, about, notes, ladders: { class: { slot: [[item, max, stop?], ...] } } } over the
+// config's; the output is gear-plan-v2 (current + planned).
+const planAt = argv.indexOf("--plan");
+const next = planAt >= 0 ? JSON.parse(await readFile(path.resolve(root, argv[planAt + 1]), "utf8")) : null;
+const OUT = next ? "gear-plan-v2" : "gear-plan";
 
 // ---- game data and item sprites --------------------------------------------
 const BASE = "https://adventure.land";
@@ -75,8 +83,14 @@ Object.keys(G.drops || {}).forEach((src) => {
     if (!G.items[src] || !Array.isArray(G.drops[src]) || G.drops[src].length > 60) return;
     G.drops[src].forEach((d) => { if (d && typeof d[1] === "string" && G.items[d[1]] && !boxOf[d[1]]) boxOf[d[1]] = src; });
 });
+// Token exchanges (G.tokens: Monster Tokens at Daisy, Fun Tokens ...): item -> "Monster Token ×7".
+const tokenOf = {};
+Object.keys(G.tokens || {}).forEach((tk) => Object.keys(G.tokens[tk] || {}).forEach((it) => {
+    if (!tokenOf[it] && G.items[tk]) tokenOf[it] = G.items[tk].name + " ×" + G.tokens[tk][it];
+}));
 function source(name) {
     if (npcSold.has(name)) return "NPC shop";
+    if (tokenOf[name]) return tokenOf[name];
     if (G.craft && G.craft[name]) return "craft" + ((plan.craftFromStock || []).includes(name) ? " from stock" : "");
     if (boxOf[name]) return "exchange: " + title(boxOf[name]);
     return "drop";
@@ -161,13 +175,22 @@ function classPage(cls) {
             mode === Object.keys(c.modes)[0] ? carriedBoxes(cls, "offhand", ["offhand"]) : []);
         if (m.note) rows.push(`<tr class="noterow"><td></td><td colspan="2"><div class="snote">${esc(m.note)}</div></td></tr>`);
     }
-    // armor, orb and jewelry: the ladders
+    // armor, orb and jewelry: the ladders (with --plan: the planned ladder, new rungs marked, left-out rungs on the right)
     for (const s of SLOT_ORDER) {
         const l = ladders[s];
         if (!l) continue;
         const charSlots = lad.slotsOf(s);
-        const left = l.rungs.map((r) => box(r.name, r.level, r.stop ? "stop" : "rung", source(r.name) + (r.stop ? " · stop" : ""), wornMark(cls, charSlots, r.name))).join(arrow);
-        row(SLOT_LABEL[s] || s, left, carriedBoxes(cls, s, charSlots).concat(offLadder(cls, charSlots, l.rungs.map((r) => r.name).concat(carriedFor(cls, s).map((w) => w.item)))));
+        const planned = next && next.ladders && next.ladders[cls] && next.ladders[cls][s];
+        const rungs = planned ? planned.map((r) => ({ name: String(r[0]).replace("{stat}", mainStat(cls)), level: r[1], stop: r[2] === true })) : l.rungs;
+        const now = l.rungs.map((r) => r.name);
+        const left = rungs.map((r) => {
+            const isNew = planned && now.indexOf(r.name) === -1;
+            const was = planned && l.rungs.find((x) => x.name === r.name);
+            const changed = was && (was.level !== r.level || was.stop !== r.stop) ? " · was +" + was.level + (was.stop ? " stop" : "") : "";
+            return box(r.name, r.level, isNew ? "plan" : r.stop ? "stop" : "rung", (isNew ? "planned · " : "") + source(r.name) + (r.stop ? " · stop" : "") + changed, wornMark(cls, charSlots, r.name));
+        }).join(arrow);
+        const dropped = planned ? l.rungs.filter((r) => !rungs.some((x) => x.name === r.name)).map((r) => box(r.name, r.level, "dropped", "dropped from the ladder", wornMark(cls, charSlots, r.name))) : [];
+        row(SLOT_LABEL[s] || s, left, dropped.concat(carriedBoxes(cls, s, charSlots), offLadder(cls, charSlots, rungs.map((r) => r.name).concat(carriedFor(cls, s).map((w) => w.item)))), planned ? "planrow" : "");
     }
     // elixir (config.elixirs)
     const el = ((config.elixirs || {}).byClass || {})[cls];
@@ -187,14 +210,15 @@ const legend = `<div class="lg">
   <div><span class="sw2 weapon"></span><b>Weapon</b> the class's weapon list</div>
   <div><span class="sw2 carried"></span><b>Carried</b> luck swap sets, mode weapons</div>
   <div><span class="sw2 found"></span><b>Found</b> worn when we have it, never chased</div>
+  ${next ? '<div><span class="sw2 plan"></span><b>Planned</b> new rung, not in the bot yet</div><div><span class="sw2 dropped"></span><b>Dropped</b> leaves the ladder</div>' : ""}
   <div><span class="now">worn +X</span> what the character wears now${token ? "" : " (not read: no --account)"}</div></div>`;
 const dates = Object.keys(plan.decisions || {}).sort();
 const latest = dates.slice(-1)[0];
-const cover = `<section class="page cover"><h1>Gear Plan <span class="dr">v${esc(plan.version)}</span></h1>
-<p class="lead">${esc(plan.about)} Built from bot/config.js (gearPlan) - the bot works from exactly this: the ladders for armor, cape, orb and jewelry, the weapon lists for weapons.</p>
+const cover = `<section class="page cover"><h1>Gear Plan <span class="dr">${next ? "v2 · " + esc(next.title) : "v" + esc(plan.version)}</span></h1>
+<p class="lead">${next ? esc(next.about) : esc(plan.about) + " Built from bot/config.js (gearPlan) - the bot works from exactly this: the ladders for armor, cape, orb and jewelry, the weapon lists for weapons."}</p>
 ${legend}
 <div class="two"><div><h3>How the bot uses it</h3><ol class="pr sm">${plan.principles.map((p) => `<li>${esc(p)}</li>`).join("")}</ol></div>
-<div><h3>Latest decisions (${esc(latest || "-")})</h3><ol class="pr sm">${((plan.decisions || {})[latest] || []).map((p) => `<li>${esc(p)}</li>`).join("")}</ol>
+<div>${next ? `<h3>Planned</h3><ol class="pr sm">${(next.notes || []).map((p) => `<li>${esc(p)}</li>`).join("")}</ol>` : `<h3>Latest decisions (${esc(latest || "-")})</h3><ol class="pr sm">${((plan.decisions || {})[latest] || []).map((p) => `<li>${esc(p)}</li>`).join("")}</ol>`}
 <p class="sm2">All decisions: last page.</p></div></div>
 <p class="src">Updated ${esc(plan.updated)} · bot v${esc(config.version)}${token ? " · worn gear read live " + new Date().toISOString().slice(0, 16).replace("T", " ") + " UTC" : ""} · icons and names: Adventure Land game data v${G.version}</p></section>`;
 const decisionsPage = dates.length ? `<section class="page cover"><h2>Decisions</h2><ul class="pr dec">${dates.slice().reverse().map((d) => `<li><b>${esc(d)}:</b> ${plan.decisions[d].map(esc).join(" · ")}</li>`).join("")}</ul></section>` : "";
@@ -207,6 +231,10 @@ const CSS_EXTRA = `
 .st2.weapon { border-color: #5b8fd6; }
 .st2.carried { border-color: #8a6bc9; border-style: dashed; }
 .st2.found { border-color: #6b7488; border-style: dashed; }
+.st2.plan { border-color: #ff9a3c; border-width: 2px; border-style: dashed; background: #241c12; }
+.st2.dropped { border-color: #e05f5f; border-style: dashed; opacity: 0.75; }
+.planrow .sl { color: #ff9a3c; }
+.sw2.plan { border-color: #ff9a3c; border-style: dashed; } .sw2.dropped { border-color: #e05f5f; border-style: dashed; }
 .st2 .tx b { font-size: 9.5px; line-height: 1.15; }
 .st2 .tx span { font-size: 8px; line-height: 1.15; }
 .now { display: inline-block !important; margin-left: 4px; vertical-align: 1px; font-size: 8px !important; font-weight: 700; color: #14161c !important; background: #7fd3ff; border-radius: 3px; padding: 0 4px; margin-top: 1px; line-height: 12px !important; }
@@ -239,8 +267,8 @@ const body = [cover, ...CLASSES.map(classPage), decisionsPage].join("\n");
 for (const s of usedSets) await sheet(s);
 const css = await readFile(path.join(dir, "gear-plan.css"), "utf8");
 const vars = `:root{${[...usedSets].map((s) => `--s-${s || "pack_20"}:url(${sheetData[s]})`).join(";")}}`;
-const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Gear Plan</title><style>${css}\n${CSS_EXTRA}\n${vars}</style></head><body>${body}</body></html>`;
-const htmlPath = path.join(dir, "gear-plan.html");
+const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${next ? "Gear Plan v2" : "Gear Plan"}</title><style>${css}\n${CSS_EXTRA}\n${vars}</style></head><body>${body}</body></html>`;
+const htmlPath = path.join(dir, OUT + ".html");
 await writeFile(htmlPath, html);
 console.log("wrote", htmlPath, html.length);
 if (missing.size) console.log("MISSING items:", [...missing].join(", "));
@@ -252,7 +280,7 @@ const browser = browsers.find((b) => existsSync(b));
 if (browser && !argv.includes("--no-pdf")) {
     const profile = path.join(os.tmpdir(), "gear-plan-pdf-profile");
     await mkdir(profile, { recursive: true });
-    const pdfPath = path.join(dir, "gear-plan.pdf");
+    const pdfPath = path.join(dir, OUT + ".pdf");
     execFileSync(browser, ["--headless=new", "--disable-gpu", "--no-first-run", "--user-data-dir=" + profile, "--no-pdf-header-footer", "--print-to-pdf=" + pdfPath, pathToFileURL(htmlPath).href], { stdio: "ignore" });
     console.log("wrote", pdfPath);
 }

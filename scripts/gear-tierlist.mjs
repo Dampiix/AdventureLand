@@ -62,7 +62,9 @@ Object.keys(G.drops || {}).forEach((src) => {
     if (!G.items[src] || !Array.isArray(G.drops[src]) || G.drops[src].length > 60) return;
     G.drops[src].forEach((d) => { if (d && typeof d[1] === "string" && G.items[d[1]] && !boxOf[d[1]]) boxOf[d[1]] = src; });
 });
-const source = (n) => npcSold.has(n) ? "shop" : G.items[n].cash ? "shells (cash shop)" : G.craft && G.craft[n] ? "craft" : boxOf[n] ? G.items[boxOf[n]].name : "drop";
+const tokenOf = {};
+Object.keys(G.tokens || {}).forEach((tk) => Object.keys(G.tokens[tk] || {}).forEach((it) => { if (!tokenOf[it] && G.items[tk]) tokenOf[it] = G.items[tk].name + " ×" + G.tokens[tk][it]; }));
+const source = (n) => npcSold.has(n) ? "shop" : tokenOf[n] ? tokenOf[n] : G.items[n].cash ? "shells (cash shop)" : G.craft && G.craft[n] ? "craft" : boxOf[n] ? G.items[boxOf[n]].name : "drop";
 // The item's grade at a level: 0 normal, 1 high, 2 rare, 3 legendary (scroll / risk class).
 const GRADE = ["", "high", "rare", "legend"];
 function grade(name, level) {
