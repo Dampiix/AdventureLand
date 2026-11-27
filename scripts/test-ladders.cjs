@@ -66,8 +66,8 @@ check(names(warrior.helmet) === "helmet+8 helmet1+8 hhelmet+8 fury+8" && names(w
     "warrior helmet / pants: shop, Rugged, Heavy, then Band of Fury / Fallen Master +7 (2026-11-27)");
 check(names(priest.helmet) === "helmet+8 wcap+8! helmet1+8 hhelmet+8 cyber+8" && names(priest.chest) === "coat+8 wattire+8! coat1+8 harmor+8",
     "priest: Rugged and Heavy after the Wanderer's pieces, Cybernetic Implants last on the helmet");
-check(names(mage.helmet) === "helmet+8 hhelmet+8 mmhat+8" && names(mage.pants) === "pants+8 hpants+8 starkillers+8" &&
-    names(mage.chest) === "coat+8 harmor+8" && names(mage.gloves) === "gloves+8 fierygloves+8", "mage: Heavy, Hunter Mage Hat, Star Killer's, Fiery Gloves");
+check(names(mage.helmet) === "helmet+8 mmhat+8" && names(mage.pants) === "pants+8 starkillers+8" &&
+    names(mage.chest) === "coat+8" && names(mage.gloves) === "gloves+8 fierygloves+8", "mage: Heavy, Hunter Mage Hat, Star Killer's, Fiery Gloves");
 check(names(mage.cape) === "cape+0" && names(mage.amulet) === "intamulet+4", "every class: cape +0, amulet of its stat +4");
 
 // checkLadders finds broken entries

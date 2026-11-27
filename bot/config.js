@@ -284,6 +284,7 @@ const config = {
                 "No stop rungs any more on Fiery Gloves, Winged Boots, Ember Seal, Glacier Seal, Moonshard Earring: worn only when really better (unlike the Loaded Die).",
                 "Weapons: no axes (no cleave - MP cost); the warrior keeps its weapons (Fiery Blades, AoE Lolipops); priest stops at the Lunar Mace (Worldroot Crook: 250M craft); mage stays on the Fiery Staff, AoE Blaster (Spark Staff later).",
                 "Offhand: priest and mage Book of Knowledge +4, the Scribe Orb to +3, then the Laughing Grimoire (stop).",
+                "Mage: no Heavy pieces - rare grade from +0, every step a Rare scroll (helmet: shop -> Hat of the Hunter Mage, chest: shop, pants: shop -> Star Killer's).",
                 "Everything craftable on a ladder is crafted (ingredients in stock, missing ones on the farm list); token pieces (Hat of the Hunter Mage) are only hunted, never exchanged automatically.",
             ],
             "2026-11-26": [
@@ -389,7 +390,7 @@ const config = {
                     { for: "paladin", ladder: [["helmet", 8], ["helmet1", 8]] },
                     // Priest: tanky too (it may tank magic mobs later) - Rugged and Heavy after the Wanderer's Cap.
                     { for: "priest", ladder: [["helmet", 8], ["wcap", 8, true], ["helmet1", 8], ["hhelmet", 8], ["cyber", 8]] },
-                    { for: "mage", ladder: [["helmet", 8], ["hhelmet", 8], ["mmhat", 8]] },
+                    { for: "mage", ladder: [["helmet", 8], ["mmhat", 8]] }, // no Heavy for the mage (rare grade from +0, 2026-11-27)
                     { for: ["ranger", "rogue"], ladder: [["helmet", 8]] },
                 ],
                 chest: [
@@ -398,7 +399,7 @@ const config = {
                     { for: "paladin", ladder: [["coat", 8], ["coat1", 8]] },
                     { for: "priest", ladder: [["coat", 8], ["wattire", 8, true], ["coat1", 8], ["harmor", 8]] },
                     { for: "ranger", ladder: [["coat", 9]] }, // the ranger's coat to +9 (was gearGoals.capBy, 2026-11-22)
-                    { for: "mage", ladder: [["coat", 8], ["harmor", 8]] },
+                    { for: "mage", ladder: [["coat", 8]] },
                     { for: "rogue", ladder: [["coat", 8]] },
                 ],
                 pants: [
@@ -406,7 +407,7 @@ const config = {
                     { for: "warrior", ladder: [["pants", 8], ["pants1", 8], ["hpants", 8], ["fallen", 7]] },
                     { for: "paladin", ladder: [["pants", 8], ["pants1", 8]] },
                     { for: "priest", ladder: [["pants", 8], ["wbreeches", 8, true], ["pants1", 8], ["hpants", 8]] },
-                    { for: "mage", ladder: [["pants", 8], ["hpants", 8], ["starkillers", 8]] },
+                    { for: "mage", ladder: [["pants", 8], ["starkillers", 8]] },
                     { for: ["ranger", "rogue"], ladder: [["pants", 8]] },
                 ],
                 gloves: [

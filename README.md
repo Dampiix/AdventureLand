@@ -728,8 +728,8 @@ Items that can't be bought come before XP when they are worth more (`drops`).
 | shoes | shoes +8 → Rugged +8 → Winged Boots +7 | tanks |
 | helmet / chest / pants | shop +8 → Wanderer's +8! → Rugged +8 → Heavy +8 (helmet → Cybernetic Implants +8) | priest |
 | gloves / shoes | shop +8 → Wanderer's +8! → Fiery Gloves +8 / Winged Boots +7 | priest |
-| helmet | shop +8 → Heavy +8 → Hat of the Hunter Mage +8 | mage |
-| chest / pants | shop +8 → Heavy +8 (pants → Star Killer's Pants +8) | mage |
+| helmet | shop +8 → Hat of the Hunter Mage +8 | mage |
+| chest / pants | shop +8 (pants → Star Killer's Pants +8; no Heavy - rare grade from +0) | mage |
 | gloves | gloves +8 → Fiery Gloves +8 | mage |
 | chest | coat +9 | ranger |
 | gloves | gloves +8 → Thundergrips +8! | ranger |
