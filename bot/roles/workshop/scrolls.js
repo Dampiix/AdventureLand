@@ -341,8 +341,17 @@ module.exports = function install(wks, deps) {
         const goldPerHour = farmGoldPerHour(wks.goalBudget());
         const rows = [];
         wks.fighters().forEach(function (f) {
-            wks.wishList(f).forEach(function (w) {
+            const list = wks.wishList(f);
+            list.forEach(function (w) {
                 const v = wishValue(f, w, goldPerHour);
+                if (v) rows.push(v);
+            });
+            // Ladder rungs we look for count with their gain too (v1.240.24, player report 2026-11-28): the leader weighs a
+            // drop by the gain of what needs it - the Fiery Gloves' feathers reached the farm list (v1.240.21) but at gain 0,
+            // so they never beat XP. The Winged Boots' feathers carried their wish's gain.
+            (wks.ladderHunts ? wks.ladderHunts(f) : []).forEach(function (h) {
+                if (list.some(function (w) { return w.name === h.name; })) return;
+                const v = wishValue(f, { name: h.name, level: h.level, gain: h.gain, stat: h.stat }, goldPerHour);
                 if (v) rows.push(v);
             });
         });

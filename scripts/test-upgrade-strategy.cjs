@@ -303,5 +303,22 @@ Date.now = realNow;
     check(second.slice(0, 15).join() === names.slice(45).join(), "the next report asks the 15 not asked yet first: " + second.slice(0, 3).join(", ") + " ...");
 }
 
+// ---- v1.240.24: ladder hunts in the value report - the leader weighs their drops with the hunt's gain ----------------
+{
+    const msgs = [];
+    const v = workshop({ bankSnapshot: { at: 1, items: [] }, nextValueAt: 0, fighterValues: {}, valueCache: {},
+        fighters: () => ["VizWar"], wishList: () => [], ladderHunts: () => [{ name: "fierygloves", level: 4, gain: 2.9 }],
+        goalBudget: () => ({ hours: 24, fighters: 24000000, earned: 0 }), unlockedCopies: () => [], shortages: {},
+        ingredientCount: (n) => (n === "feather0" ? 10 : n === "essenceoffire" ? 683 : 0), dropTimes: { feather0: 328 }, dropCosts: { feather0: 0 },
+        sellerOf: (n) => (["gloves", "helmet", "staff", "blade"].includes(n) ? "basics" : null) });
+    const cfgc = JSON.parse(JSON.stringify(config)); cfgc.leader = "VizPri"; cfgc.gearPlan = config.gearPlan;
+    cfgc.workshop.valueReport = { enabled: true, everyMs: 1 };
+    require(path.join(root, "bot", "roles", "workshop", "scrolls.js"))(v, { config: cfgc, util: { log: function () {} }, comms: { send: (to, type, data) => msgs.push({ type, data }) } });
+    v.valueReport();
+    const val = (msgs.find(m => m.type === "values") || {}).data || {};
+    const fe = (val.items || {}).feather0 || [];
+    check(fe.length === 1 && fe[0].gain === 2.9 && /fierygloves/.test(fe[0].wish), "Fiery Gloves +4 looked for: the feathers reach the leader with the hunt's gain (" + JSON.stringify(fe) + ")");
+}
+
 console.log(failed ? failed + " FAILED" : "all passed");
 process.exit(failed ? 1 : 0);
