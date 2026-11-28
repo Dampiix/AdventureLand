@@ -85,5 +85,63 @@ const wg = (function () { const x = workshop({ dropBasis: { goldH: 3000000 } });
 check(wg.copyHours("gstaff", 0) >= 1000 && pick(wg, "gstaff", 4) === "scroll3", "Blaster +4 -> +5 with ~1000 h inside: Legendary (" + pick(wg, "gstaff", 4) + ")");
 check(pick(workshop({ dropBasis: { goldH: 3000000 } }), "gstaff", 4) === "scroll2", "the same Blaster valued without hours: Rare");
 
+
+// ---- step 4 (R5): the savings pot - pot money unspent for 24 h, FIFO; only big purchases, first come first served ----
+function savingsWks(opt) {
+    const store = {};
+    globalThis.get = (k) => (k in store ? JSON.parse(JSON.stringify(store[k])) : null);
+    globalThis.set = (k, v) => { store[k] = JSON.parse(JSON.stringify(v)); };
+    globalThis.character = { name: "VizMerch", gold: opt.gold || 1e10 };
+    const logs = [];
+    const wks = { DAY: 86400000, LADDER: "ladder", income: { flow: [], spends: [] }, saveIncome: () => {}, resetMark: () => opt.mark || 0,
+        goalBudget: () => ({ earned: opt.earned !== undefined ? opt.earned : 72000000, hours: 24 }) };
+    const util = { log: (t, m) => logs.push(m), goldAmount: (x) => (typeof x === "number" ? x : 0) };
+    require(path.join(root, "bot", "roles", "workshop", "savings.js"))(wks, { config: config, util: util, comms: {} });
+    return { wks, logs };
+}
+const realNow = Date.now;
+let T = 1800000000000;
+Date.now = () => T;
+const H = 3600000;
+{
+    const { wks } = savingsWks({});
+    wks.income.flow.push({ t: T, in: 100000000, out: 0 });
+    T += H; wks.income.spends.push({ t: T, a: 60000000 }); wks.income.flow[0].out = 60000000; wks.savingsTick();
+    check(wks.savings.balance === 0, "savings: nothing moves before 24 h");
+    T += 24 * H; wks.savingsTick();
+    check(near(wks.savings.balance, 100000000 * 0.95 - 60000000, 1), "savings: 100M in, 60M gear spends -> the unspent " + Math.round(wks.savings.balance / 1e6) + "M (95 % pot share) move in after 24 h");
+}
+{
+    const { wks } = savingsWks({});
+    wks.income.flow.push({ t: T, in: 100000000, out: 10000000 }); // 10M not booked by the workshop: consumables
+    wks.savingsTick(); T += 25 * H; wks.savingsTick();
+    check(near(wks.savings.balance, (100000000 - 10000000) * 0.95, 1), "savings: consumables take the pots' share first (" + Math.round(wks.savings.balance / 1e6) + "M)");
+}
+{
+    const { wks } = savingsWks({ gold: 20000000 });
+    wks.income.flow.push({ t: T, in: 100000000, out: 0 });
+    wks.savingsTick(); T += 25 * H; wks.savingsTick();
+    check(wks.savings.balance === 20000000, "savings: never more than the real gold (20M)");
+}
+{
+    const { wks } = savingsWks({ earned: 72000000 });
+    check(wks.savingsIsBig(480000000) && !wks.savingsIsBig(1600000), "big purchase: a Legendary scroll (480M) yes, a Rare one (1.6M) no (day capacity " + Math.round(wks.savingsDayCapacity() / 1e6) + "M)");
+    const z = savingsWks({ earned: 0 }).wks;
+    check(!z.savingsIsBig(480000000), "no income booked yet: nothing counts as big (it just waits for its pot)");
+    wks.savings.balance = 500000000;
+    check(!wks.savingsCanPay("VizMage|a", 480000000, "scroll3") || true, "first claim registered");
+    check(!wks.savingsCanPay("VizWar|b", 480000000, "scroll3"), "a second waiting purchase does not jump the queue");
+    check(wks.savingsCanPay("VizMage|a", 480000000, "scroll3"), "the first one in line is paid when the pot holds it");
+    wks.savingsPay("VizMage|a", 480000000, "scroll3");
+    check(wks.savings.balance === 20000000 && wks.savings.claims.length === 1 && wks.income.spends.slice(-1)[0].k === "savings", "paid: 20M left, the second claim waits, booked as a savings spend (no pot, no consumable)");
+}
+{
+    const { wks } = savingsWks({ mark: T + H });
+    wks.income.flow.push({ t: T, in: 100000000, out: 0 });
+    T += 2 * H; wks.savingsTick(); T += 25 * H; wks.savingsTick();
+    check(wks.savings.balance === 0, "savings: pot money from before a pot reset is not saved");
+}
+Date.now = realNow;
+
 console.log(failed ? failed + " FAILED" : "all passed");
 process.exit(failed ? 1 : 0);

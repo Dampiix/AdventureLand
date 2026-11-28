@@ -35,6 +35,7 @@ const PARTS = [
     require("./wishes.js"),
     require("./bank.js"),
     require("./budget.js"),
+    require("./savings.js"),
     require("./crafting.js"),
     require("./compound.js"),
     require("./dismantle.js"),
@@ -525,6 +526,7 @@ module.exports = function createWorkshop(ctx) {
 
         // Ping fighters that have finished items waiting.
         wks.sampleIncome();
+        wks.savingsTick(); // the savings pot (upgrade strategy R5)
         wks.reportDrops();
         wks.valueReport();
         // Earmark what is ready now (it stays reserved even if the wish changes).
@@ -705,7 +707,7 @@ module.exports = function createWorkshop(ctx) {
             return "budget: goals " + k(wks.goalBudget().allowed) + ", ladder " + k(wks.ladderBudget().allowed) +
                 " (24h: in " + k(wks.goalBudget().gross) + " - fighters " + k(wks.goalBudget().fighters) +
                 ", sales/other " + k(wks.goalBudget().gross - wks.goalBudget().fighters) + "; consumables " + k(wks.goalBudget().consumables) +
-                "; gear spent " + k(wks.goalBudget().spent) + ")" +
+                "; gear spent " + k(wks.goalBudget().spent) + "; " + wks.savingsReport() + ")" +
                 " | working on: " + (list.slice(0, 6).join(", ") || "nothing") + (list.length > 6 ? " ..." : "") +
                 wks.materialReport();
         },

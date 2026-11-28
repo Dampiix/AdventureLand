@@ -167,14 +167,18 @@ module.exports = function install(wks, deps) {
         const price = G.items[scroll].g;
         let amount = price >= 100000000 ? 1 : Math.max(1, stepsLeft); // a Legendary scroll one at a time
         while (amount > 1 && !wks.canSpend(k, price * amount)) amount--;
-        if (!wks.canSpend(k, price * amount)) throw { reason: "budget" };
+        // A scroll a day's gear pot can never pay (a Legendary one): only from the savings pot, first come first served
+        // (upgrade strategy R5); everything else from the pots as before.
+        const big = wks.savingsIsBig(price);
+        if (big) amount = 1;
+        if (big ? !wks.savingsCanPay(k, price * amount, scroll) : !wks.canSpend(k, price * amount)) throw { reason: "budget" };
         // The normal scroll shop on the main map; Legendary scrolls only at Crun (npc "thief", Underground,
         // upgrade strategy 2026-11-27: 480M gold, no surcharge).
         const seller = (G.npcs.scrolls && (G.npcs.scrolls.items || []).includes(scroll)) ? "scrolls"
             : Object.keys(G.npcs).find(function (n) { return Array.isArray(G.npcs[n].items) && G.npcs[n].items.includes(scroll) && wks.npcPos(n); }) || "scrolls";
         await wks.goTo(seller);
         await buy(scroll, amount);
-        wks.pay(k, price * amount);
+        if (big) wks.savingsPay(k, price * amount, scroll); else wks.pay(k, price * amount);
     }
 
     Object.assign(wks, {
