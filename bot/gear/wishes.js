@@ -165,10 +165,24 @@ module.exports = function install(gr, deps) {
     }
     // How many copies of this carried chain are still needed: a stand-in (insteadOf) only
     // covers what the preferred item does not have finished yet.
+    // Weapons (v1.240.15): a preferred copy at least as strong by damage as the stand-in's finished piece counts as done,
+    // finished or not - two orange Lolipop Maces +6 beat the green +7, so no green one is wished. Before, only finished
+    // orange copies (+7) counted: the warrior handed the green +7 back (not among its two best) and wished it again at
+    // once - the merchant delivered it back and bought green +0 copies at Ponty for that wish.
     function carryNeed(steps) {
         if (!steps.insteadOf) return steps.count;
         const preferred = chainOf(steps.insteadOf);
-        return Math.max(0, steps.count - (preferred && preferred.carry ? carriedDone(preferred) : 0));
+        if (!(preferred && preferred.carry)) return steps.count;
+        const last = steps[steps.length - 1];
+        const def = G.items[last.name];
+        if (def && def.type === "weapon") {
+            const bar = gr.damagePower({ name: last.name, level: last.level || 0 });
+            const strong = carriedItems().filter(function (it) {
+                return preferred.some(function (s) { return s.name === it.name; }) && gr.damagePower(it) >= bar;
+            }).length;
+            return Math.max(0, steps.count - strong);
+        }
+        return Math.max(0, steps.count - carriedDone(preferred));
     }
     // Is this bag copy one of the carried chain's kept copies (v1.238.13, player report 2026-11-26)? Only carryNeed
     // copies stay with us - worn ones count first, then the bag copies furthest along the chain (higher level, with a

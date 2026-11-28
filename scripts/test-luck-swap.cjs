@@ -152,6 +152,19 @@ const swaps = calls => calls.filter(c => c[0] === "equip_batch");
     NOW += 1000; w.gear.tick(); await settle(); NOW += 30000; w.gear.tick(); await settle();
     check(keepOf(w) === "glolipop+7:give, ololipop+6:keep, ololipop+6:keep", "two orange +6 beat the green +7 by damage: the green goes (" + keepOf(w) + ")");
 
+    // ---- no ping-pong of the stand-in (v1.240.15, the live bag 2026-11-28 19:13Z): two orange +6 beat the green +7 ----
+    w = world("warrior", "VizWar", [item("ololipop", 6), item("ololipop", 5), item("ololipop", 6), item("glolipop", 7)], JSON.parse(JSON.stringify(WAR)));
+    character.str = 280; character.frequency = 1.1;
+    NOW += 600000; w.gear.tick(); await settle(); NOW += 30000; w.gear.tick(); await settle();
+    check(keepOf(w) === "ololipop+6:keep, ololipop+5:give, ololipop+6:keep, glolipop+7:give", "orange +6, +5, +6 and green +7: the two +6 stay (" + keepOf(w) + ")");
+    let gw = ((w.calls.find(c => c[0] === "wishes") || [])[1] || "").split(",").filter(n => /lolipop/.test(n)).join(",");
+    check(!/glolipop/.test(gw), "and no green Lolipop is wished back (" + gw + ")");
+    w = world("warrior", "VizWar", [item("ololipop", 1), item("glolipop", 7)], JSON.parse(JSON.stringify(WAR)));
+    character.str = 280; character.frequency = 1.1;
+    NOW += 600000; w.gear.tick(); await settle();
+    gw = ((w.calls.find(c => c[0] === "wishes") || [])[1] || "").split(",").filter(n => /glolipop/.test(n)).join(",");
+    check(gw === "glolipop+7", "weak oranges (+1): the green stand-in is still wished (" + gw + ")");
+
     // ---- carried weapons step by step (v1.240.11, player decision 2026-11-28: damage only, betterWeapons.margin) ----
     const lolWish = (bag, slots) => {
         const x = world("warrior", "VizWar", bag, slots); character.str = 280; character.frequency = 1.1; // the live warrior
