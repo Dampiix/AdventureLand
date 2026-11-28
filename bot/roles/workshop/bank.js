@@ -114,7 +114,8 @@ module.exports = function install(wks, deps) {
         // Main stat before a hand-over (v1.226.2): the scrolls are cheap, no pot needed up to statOnDelivery.maxCost.
         if (k.indexOf("_stat:") === 0 && amount <= ((cfg.statOnDelivery || {}).maxCost || 0)) return true;
         if (k === wks.GOALS) return wks.goalBudget().allowed >= amount;
-        if (k === wks.LADDER) return wks.ladderBudget().allowed >= amount;
+        // Short of this purchase, the ladder pot borrows from idle gear goals (v1.240.27, material-goals.js ladderBorrows).
+        if (k === wks.LADDER) return wks.ladderBudget().allowed >= amount || !!(wks.ladderBorrows && wks.ladderBorrows(amount));
         if ((wks.spent[k] || 0) + amount > budgetFor(k)) return false; // safety cap per wish
         // One pot for all gear (player decision 2026-11-19): wishes, weapon plans, stock rules,
         // stat scrolls - everything but the merchant's own tools - pays from the gear pot.
@@ -128,6 +129,8 @@ module.exports = function install(wks, deps) {
     // Ladder spends carry their key; the merchant's own tools are put back into
     // the income but charged to no pot; everything else is gear-pot spending.
     function pay(k, amount) {
+        // A ladder purchase the ladder pot could not pay is booked on the gear pot that lent it (v1.240.27).
+        if (k === wks.LADDER && !(wks.ladderBudget().allowed >= amount) && wks.ladderBorrows && wks.ladderBorrows(amount)) k = wks.GOALS;
         if (k === wks.LADDER) {
             wks.income.spends.push({ t: Date.now(), a: amount, k: k });
             wks.saveIncome();

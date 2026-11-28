@@ -301,6 +301,18 @@ module.exports = function install(wks, deps) {
         const assigned = wks.goalAssignments(needs);
         return needs.every(function (n) { return assigned.some(function (a) { return a.need === n; }); });
     }
+    // A ladder-pot purchase the ladder pot cannot pay right now, paid by the idle gear goals' pot instead (v1.240.27,
+    // player 2026-11-28): ladderOrGoals only borrows below 250k, so 1.3M left blocked a 1.6M Rare scroll for the
+    // Fiery Blade while 26.8M lay in the gear pot. Same rule as ladderOrGoals: borrowFrom "goals", every gear goal idle.
+    function ladderBorrows(amount) {
+        if (wks.MG.borrowFrom !== "goals" || wks.ladderBudget().allowed >= amount) return false;
+        if (!gearGoalsIdle() || wks.goalBudget().allowed < amount) return false;
+        if (Date.now() - wks.lastBorrowLog > 30 * 60 * 1000) {
+            wks.lastBorrowLog = Date.now();
+            util.log("workshop", "material goals pay from the gear goals' pot (ladder pot " + Math.round(wks.ladderBudget().allowed / 1000) + "k short of " + Math.round(amount / 1000) + "k, gear goals idle)", "yellow");
+        }
+        return true;
+    }
     function ladderOrGoals() {
         if (wks.MG.borrowFrom !== "goals" || wks.ladderBudget().allowed >= 250000) return wks.LADDER;
         if (!gearGoalsIdle() || wks.goalBudget().allowed < 250000) return wks.LADDER;
@@ -457,6 +469,7 @@ module.exports = function install(wks, deps) {
         materialReport: materialReport,
         gearGoalsIdle: gearGoalsIdle,
         ladderOrGoals: ladderOrGoals,
+        ladderBorrows: ladderBorrows,
         unlockedCopies: unlockedCopies,
         copiesMissing: copiesMissing,
         reportDrops: reportDrops,

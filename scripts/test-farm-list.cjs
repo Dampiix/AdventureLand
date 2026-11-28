@@ -66,6 +66,27 @@ check(list && !list.some((x) => x.name === "feather0"), "nobody wants the gloves
     check(r.calls.join() === "buy rabbitsfoot", "Rabbit's Foot with 130 Fun Tokens: bought with tokens (" + r.calls.join() + ")");
     r = await foot(61);
     check(r.calls.join() === "buy rabbitsfoot" && r.blocked.length === 1, "with 61: tries, waits for tokens, no farm-list entry (" + r.calls.join() + ")");
+
+    // ---- v1.240.27: the ladder pot borrows from idle gear goals when it cannot pay this purchase ----
+    function pots(ladder, goals, idle) {
+        const spends = [];
+        const wks = { MG: { enabled: false, materials: {}, borrowFrom: "goals" }, classes: {}, materials: {}, lastBorrowLog: 0, LADDER: "_ladder", GOALS: "_goals",
+            ladderBudget: () => ({ allowed: ladder }), goalBudget: () => ({ allowed: goals }), goalsOn: () => !idle, goalNeedsAll: () => [1], goalAssignments: () => [],
+            income: { spends: spends, total: 0 }, saveIncome: () => {}, spent: {} };
+        globalThis.character = { name: "VizMerch", gold: 118000000, items: [] };
+        require(path.join(root, "bot", "roles", "workshop", "material-goals.js"))(wks, { config, util: { log: () => {}, goldAmount: () => 0 }, comms: { send: () => {} } });
+        require(path.join(root, "bot", "roles", "workshop", "bank.js"))(wks, { config, util: { log: () => {}, goldAmount: () => 0 }, comms: { send: () => {} } });
+        return { wks, spends };
+    }
+    let p = pots(1300000, 26800000, true);
+    check(p.wks.canSpend("_ladder", 1600000), "ladder pot 1.3M, a 1.6M Rare scroll, gear goals idle with 26.8M: the gear pot lends");
+    p.wks.pay("_ladder", 1600000);
+    check(p.spends.length === 1 && !p.spends[0].k, "and the purchase is booked on the gear pot (" + JSON.stringify(p.spends) + ")");
+    p = pots(2000000, 26800000, true);
+    p.wks.pay("_ladder", 1600000);
+    check(p.wks.canSpend("_ladder", 1600000) && p.spends[0].k === "_ladder", "the ladder pot can pay: it pays itself");
+    p = pots(1300000, 26800000, false);
+    check(!p.wks.canSpend("_ladder", 1600000), "gear goals busy: no borrowing, the step waits");
     console.log(failed ? failed + " FAILED" : "all passed");
 })();
 
