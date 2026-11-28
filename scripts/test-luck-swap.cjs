@@ -18,7 +18,7 @@ Date.now = () => NOW;
 const realImmediate = setImmediate;
 const item = (name, level) => ({ name, level: level || 0 });
 
-function world(ctype, name, items, slots) {
+function world(ctype, name, items, slots, tweak) {
     const calls = [];
     const store = {};
     g.get = k => (k in store ? JSON.parse(JSON.stringify(store[k])) : null);
@@ -45,6 +45,7 @@ function world(ctype, name, items, slots) {
     const defs = require(path.join(root, "bot", "classes", ctype, "defaults.js")).classes[ctype];
     config.classes[ctype] = Object.assign({}, defs, config.classes[ctype], { luckSwap: Object.assign({}, defs.luckSwap, (config.classes[ctype] || {}).luckSwap) });
     config.gearPlan.chainsFor = CONFIG.gearPlan.chainsFor; // functions do not survive the JSON copy
+    if (tweak) tweak(config);
     config.leader = "VizPri"; config.merchant = "VizMerch";
     config.characters = { VizPri: { role: "fighter" }, VizWar: { role: "fighter" }, VizMage: { role: "fighter" }, VizMerch: { role: "merchant" } };
     const comms = { on: () => {}, send: (to, type, data) => { if (type === "wishes") calls.push(["wishes", data.list.map(x => x.name + "+" + x.level).join(",")]); } };
@@ -119,6 +120,21 @@ const swaps = calls => calls.filter(c => c[0] === "equip_batch");
     const kept = character.items.filter(Boolean).map(it => it.name + "+" + it.level + (it.stat_type ? " " + it.stat_type : "") + ":" + (w.gear.isReserved(it) ? "keep" : "give"));
     check(JSON.stringify(kept) === JSON.stringify(["wcap+1 int:keep", "wbreeches+2 int:keep", "wgloves+0:give", "wshoes+0 int:keep", "wattire+0:keep", "wgloves+0 int:keep", "wcap+0:give", "wshoes+0:give", "wattire+0:give", "wattire+0:give", "gstaff+3:keep"]),
         "mage: one copy of each Wanderer piece (the best) and the Blaster stay, the spares go: " + kept.join(", "));
+
+    // ---- wished items stay until better copies are held (player rule 2026-11-28, v1.240.10) ----
+    // The live case: the warrior's carried Lolipop wish raised to +8 - its two +7 copies were handed over and burnt.
+    const lol8 = c => c.gearPlan.wishes.forEach(x => { if (/lolipop$/.test(x.item)) x.to = 8; });
+    const WAR = { mainhand: item("fireblade", 7), offhand: item("fireblade", 7) };
+    const keepOf = w => character.items.filter(Boolean).map(it => it.name + "+" + it.level + ":" + (w.gear.isReserved(it) ? "keep" : "give")).join(", ");
+    w = world("warrior", "VizWar", [item("ololipop", 7), item("ololipop", 7), item("ololipop", 0)], JSON.parse(JSON.stringify(WAR)), lol8);
+    NOW += 1000; w.gear.tick(); await settle(); NOW += 30000; w.gear.tick(); await settle();
+    check(keepOf(w) === "ololipop+7:keep, ololipop+7:keep, ololipop+0:give", "warrior, Lolipop wish +8: both +7 stay, the +0 goes (" + keepOf(w) + ")");
+    w = world("warrior", "VizWar", [item("ololipop", 8), item("ololipop", 7), item("ololipop", 7)], JSON.parse(JSON.stringify(WAR)), lol8);
+    NOW += 1000; w.gear.tick(); await settle(); NOW += 30000; w.gear.tick(); await settle();
+    check(keepOf(w) === "ololipop+8:keep, ololipop+7:keep, ololipop+7:keep", "one +8 for a wish of two: the +7s still stay (" + keepOf(w) + ")");
+    w = world("warrior", "VizWar", [item("ololipop", 7), item("ololipop", 0)], { mainhand: item("ololipop", 8), offhand: item("ololipop", 8) }, lol8);
+    NOW += 1000; w.gear.tick(); await settle(); NOW += 30000; w.gear.tick(); await settle();
+    check(keepOf(w) === "ololipop+7:give, ololipop+0:give", "two +8 worn: the +7 and the +0 may go (" + keepOf(w) + ")");
 
     // ---- the mage's trigger (classes/mage/mage.js) ----
     const trig = [];

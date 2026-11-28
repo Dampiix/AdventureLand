@@ -144,6 +144,12 @@ module.exports = function createGear(ctx) {
         const better = all.filter(function (i) { return i !== item && (i.level || 0) > (item.level || 0); }).length;
         return better < (sw.count || 2);
     }
+    // Copies of the same item we hold (bag or worn) at a higher level than this one.
+    function betterCopies(item) {
+        const slots = character.slots || {};
+        const worn = Object.keys(slots).map(function (s) { return slots[s]; });
+        return character.items.concat(worn).filter(function (i) { return i && i !== item && i.name === item.name && (i.level || 0) > (item.level || 0); }).length;
+    }
     // Items the supply module must not hand to the merchant.
     function isReserved(item) {
         // Luck swap: the best copies of each luck piece (as many as listed), and what was taken off for them, stay in the bag.
@@ -160,7 +166,10 @@ module.exports = function createGear(ctx) {
         if (gr.pairPart(item)) return true; // half of a weapon pair that beats our two-hander
         if (gr.keptBook(item) || gr.keptStaff(item)) return true;
         if (gr.ladderWants(item)) return true; // gear plan v3: the ladder equip puts it on next
-        if (gr.wishes.some(function (w) { return w.name === item.name && (item.level || 0) >= w.level; })) return true;
+        // A wished item goes to the merchant only once we hold better copies of it - as many as the wish wants (player rule
+        // 2026-11-28, v1.240.10). Before, only copies at the wished level stayed: raising the warrior's carried Lolipop Maces
+        // from +7 to +8 (v1.240.6) made both +7 copies loot, they were handed over and the merchant burnt them on +8 tries.
+        if (gr.wishes.some(function (w) { return w.name === item.name && ((item.level || 0) >= w.level || betterCopies(item) < (w.count || 1)); })) return true;
         const carried = gr.chainOf(item.name);
         // A finished carried piece – a stand-in only while the preferred copies are missing.
         // Only the copies the chain needs (v1.238.13: carryKept - every copy used to stay).
