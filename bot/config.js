@@ -21,7 +21,7 @@ function setWishes(name, entry) {
 }
 
 const config = {
-    version: "1.240.25-pilot",
+    version: "1.240.26-pilot",
 
     // One account per player (2026-11-25, docs/architecture/team-config.md). A new character goes into
     // account.characters; who plays together is leader + team. How a character was started decides its mode: the leader
@@ -174,8 +174,9 @@ const config = {
     },
 
     // Monster Hunts (farming/hunts.js): always hunt these (even if the guide calls them unsafe) / never these.
-    // enabled false (player decision 2026-11-27): no Monster Hunts while the team farms its fixed target - a hunt beats targeting.farm.
-    hunts: { enabled: false, allow: [], deny: [] },
+    // enabled again (player decision 2026-11-28, v1.240.26): no fixed farm target any more (Phoenix off) - a hunt goes before the
+    // drop/XP choice. Was off since 2026-11-27 while the team farmed the Phoenix.
+    hunts: { enabled: true, allow: [], deny: [] },
 
     // Drops: extra stock to collect even without a wish: { name, copies } (bag + bank, any level).
     drops: { want: [{ name: "armorbox", copies: 50 }] },
