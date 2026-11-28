@@ -123,6 +123,14 @@ module.exports = function install(wks, deps) {
             wks.blockedUntil[k] = Date.now() + cfg.giveUpForMs;
             return false;
         }
+        // Token items (v1.240.25, player decision 2026-11-28): a compound item a token shop sells (the Rabbit's Foot, 120 Fun
+        // Tokens) is bought with tokens as soon as we hold enough, in workshop.tokenOrder - before, only upgradeable items
+        // were, and the Foot could never be bought. Short of tokens it waits for them (the events bring them).
+        if (wks.tokenOffer && wks.tokenOffer(w.name)) {
+            if (await wks.buyWithTokens(w.name)) return false; // the next round compounds or delivers it
+            wks.blockedUntil[k] = Date.now() + cfg.giveUpForMs;
+            return false;
+        }
         util.log("workshop", "not enough copies to build " + w.name + " +" + w.level + " yet", "orange");
         wks.noteShortage(w.name, w.level);
         wks.blockedUntil[k] = Date.now() + cfg.giveUpForMs;

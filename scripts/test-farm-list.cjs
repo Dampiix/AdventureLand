@@ -48,4 +48,24 @@ check(list && list.some((x) => x.name === "feather0"), "as a wish (the Winged Bo
 list = merchant({ wishes: {}, hunts: {} });
 check(list && !list.some((x) => x.name === "feather0"), "nobody wants the gloves any more: the feathers drop off");
 
-console.log(failed ? failed + " FAILED" : "all passed");
+// ---- v1.240.25: a token-shop compound item (Rabbit's Foot, 120 Fun Tokens) is bought with tokens, else it waits ----
+(async function () {
+    async function foot(tokens) {
+        const calls = [];
+        const wks = { bankSnapshot: { items: [] }, blockedUntil: {}, key: (f, w) => f + ":" + w.name + ":" + w.level,
+            crafterOf: () => null, copiesMissing: () => 1,
+            tokenOffer: (n) => (n === "rabbitsfoot" ? { token: "funtoken", price: 120 } : null),
+            buyWithTokens: async (n) => { calls.push("buy " + n); return tokens >= 120; },
+            noteShortage: (n) => calls.push("shortage " + n) };
+        globalThis.character = { name: "VizMerch", items: [], esize: 30 };
+        require(path.join(root, "bot", "roles", "workshop", "compound.js"))(wks, { config, util: { log: () => {} } });
+        await wks.developCompound("VizPri", { name: "rabbitsfoot", level: 0 });
+        return { calls, blocked: Object.keys(wks.blockedUntil) };
+    }
+    let r = await foot(130);
+    check(r.calls.join() === "buy rabbitsfoot", "Rabbit's Foot with 130 Fun Tokens: bought with tokens (" + r.calls.join() + ")");
+    r = await foot(61);
+    check(r.calls.join() === "buy rabbitsfoot" && r.blocked.length === 1, "with 61: tries, waits for tokens, no farm-list entry (" + r.calls.join() + ")");
+    console.log(failed ? failed + " FAILED" : "all passed");
+})();
+
