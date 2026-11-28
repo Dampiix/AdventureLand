@@ -288,7 +288,7 @@ function startBot() {
         botEvents = ctx.events;
         installChatCommands(ctx);
         ctx.drops = require_code("bot_drops")({ config: ctx.config, util: ctx.util, comms: ctx.comms, bus: ctx.bus, party: ctx.party,
-            get targeting() { return ctx.targeting; } });
+            get targeting() { return ctx.targeting; }, get events() { return ctx.events; } });
         const classSlot = BOT_CLASS_SLOTS[character.ctype];
         const cls = classSlot ? require_code(classSlot)(moduleView(ctx, ["cave", "comms", "config", "events", "gear", "party", "strike", "targeting", "util"])) : noClassModule();
         ctx.targeting = require_code("bot_targeting")(moduleView(ctx, ["cave", "comms", "config", "drops", "events", "hunts", "party", "teamStats", "util"]));

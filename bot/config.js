@@ -21,7 +21,7 @@ function setWishes(name, entry) {
 }
 
 const config = {
-    version: "1.240.19-pilot",
+    version: "1.240.20-pilot",
 
     // One account per player (2026-11-25, docs/architecture/team-config.md). A new character goes into
     // account.characters; who plays together is leader + team. How a character was started decides its mode: the leader
@@ -165,6 +165,9 @@ const config = {
         // Empty since v1.240.7 (player decision 2026-11-28): no Phoenix farming, normal team play (the guide picks).
         // Was ["phoenix"] (2026-11-27, after a Water Spirit test). Bosses listed here are hunted nonstop by the whole team.
         farmBosses: [],
+        // Boss drops in the merchant's copy values (v1.240.20, player decision 2026-11-28): per boss we fight, kills an hour =
+        // 3600 / (respawn + kill time), the kill time at least this many minutes (search and walk; the Phoenix: ~11 an hour).
+        bossMinCycleMin: 5,
     },
 
     // Monster Hunts (farming/hunts.js): always hunt these (even if the guide calls them unsafe) / never these.
@@ -539,7 +542,8 @@ const config = {
         // guide has no route for (it skips bosses) - the Lolipop Maces drop only from Jr. (respawn 7.2 h) and Green Jr.
         // (14.4 h), one per kill. Everything else comes live from the leader's drop hours.
         // Fire weapons (v1.240.19, player 2026-11-28): Phoenix drops each at 4 %, and while the team farms normally it kills
-        // about 3 Phoenixes an hour - 25 kills = ~8.3 h per copy. The leader's guide counts the Phoenix as a boss and its
+        // about 3 Phoenixes an hour - 25 kills = ~8.3 h per copy. Since v1.240.20 the fallback only: the leader's boss route
+        // (events.bossMinCycleMin) is faster and the cheapest way wins. The leader's guide counts the Phoenix as a boss and its
         // other routes (Weapon Box, glitches) came back as "practically never" on the scorpions - the resale value again.
         replaceHours: { ololipop: 7.2, glolipop: 14.4, firestaff: 8.3, fireblade: 8.3, firebow: 8.3 },
         // Grace farming (off): the fodder - a cheap upgradeable shop item no gear goal uses (Wooden Basher, 4,900 gold).

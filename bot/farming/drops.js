@@ -212,6 +212,32 @@ module.exports = function createDrops(deps) {
         return rates;
     }
 
+    // Boss drops for the merchant's copy values (v1.240.20, player decision 2026-11-28). Bosses are no farm spot (isBoss),
+    // but we kill the ones we fight (policy "always", doable) on the side: per boss 3600 / (respawn + kill time) kills an
+    // hour, the kill time at least events.bossMinCycleMin (search and walk included), times its drop rate (boxes and
+    // tables included) and our luck, summed over every such boss. The Phoenix (32 s respawn, the check says ~1 min) comes
+    // to ~11 kills an hour with the 5 min floor - between passive farming (~3) and hunting it nonstop (~25). Bosses
+    // without a fixed respawn (Giga Crab, Mimic) are left out. Only for value answers ("timesfor"), never a farm target.
+    function bossRoute(name) {
+        const ev = deps.events;
+        if (!ev || typeof ev.bossFightMinutes !== "function") return null;
+        const rates = dropRates(name);
+        const floor = ((config.events || {}).bossMinCycleMin || 5) * 60;
+        const luck = luckFactor();
+        let perHour = 0;
+        const used = [];
+        Object.keys(rates).forEach(function (m) {
+            const def = G.monsters[m];
+            if (!def || !isBoss(m) || !(def.respawn > 0)) return;
+            let min = null;
+            try { min = ev.bossFightMinutes(m); } catch (e) { min = null; }
+            if (typeof min !== "number") return;
+            perHour += 3600 / (def.respawn + Math.max(floor, min * 60)) * rates[m] * luck;
+            used.push(m);
+        });
+        return perHour > 0 ? { monster: used.join("+"), map: null, perCopy: 3600 / perHour, boss: true } : null;
+    }
+
     // Safe guide routes among the monsters that drop `name` (own or map drops), fastest first.
     function tableRoutes(name) {
         const rates = dropRates(name);
@@ -404,9 +430,13 @@ module.exports = function createDrops(deps) {
                 if (c.perCopy && c.costH !== null) costs[name] = c.costH;
                 return;
             }
-            const cands = routeFor({ name: name, copies: 1 }) || [];
+            const cands = (routeFor({ name: name, copies: 1 }) || []).slice();
+            const boss = bossRoute(name);
+            if (boss) cands.push(boss);
+            cands.sort(function (a, b) { return a.perCopy - b.perCopy; });
             const best = cands[0] && isFinite(cands[0].perCopy) ? Math.round(cands[0].perCopy) : null;
-            const costH = best ? costPerHour(basis, cands[0]) : null;
+            // Boss kills come on top of farming: no farm gold given up (cost 0, with a measured basis like every cost).
+            const costH = best ? (cands[0].boss ? (basis ? 0 : null) : costPerHour(basis, cands[0])) : null;
             timeCache[name] = { at: Date.now(), perCopy: best, costH: costH };
             if (best) times[name] = best;
             if (best && costH !== null) costs[name] = costH;

@@ -78,7 +78,7 @@ module.exports = function install(evs, deps) {
         const minutes = m.hp / Math.max(1, dps) / 60;
         const max = bcfg.maxFightMinutes; // null: no time limit
         if (max && minutes > max) return { ok: false, why: "the team needs ~" + Math.round(minutes) + " min to kill it (max " + max + ")" };
-        return { ok: true, why: "~" + Math.round(minutes) + " min, " + (kites ? "kiting it" : Math.round(incoming) + " damage/s vs " + Math.round(healing) + " healing/s") };
+        return { ok: true, minutes: minutes, why: "~" + Math.round(minutes) + " min, " + (kites ? "kiting it" : Math.round(incoming) + " damage/s vs " + Math.round(healing) + " healing/s") };
     }
 
     // Cached for a minute; logs when the verdict changes.
@@ -170,7 +170,16 @@ module.exports = function install(evs, deps) {
         }
     }
 
+    // The team's kill time in minutes for a boss we fight (policy "always", doable), else null - for the boss drop
+    // routes of the merchant's copy values (farming/drops.js bossRoute, v1.240.20).
+    function fightMinutes(name) {
+        if (policy(name) !== "always") return null;
+        const r = assessBoss(name, null, null);
+        return r.ok && typeof r.minutes === "number" ? r.minutes : null;
+    }
+
     Object.assign(evs, {
+        fightMinutes: fightMinutes,
         teamLevel: teamLevel,
         assessBoss: assessBoss,
         canBeat: canBeat,

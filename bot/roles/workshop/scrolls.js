@@ -73,7 +73,9 @@ module.exports = function install(wks, deps) {
     }
     function dropWay(name) {
         const t = wks.dropTimes[name], h = wks.dropCosts[name];
-        if (!t || typeof h !== "number") wks.costAsk[name] = true; // asked with the next value report ("timesfor")
+        // Asked with the next value report ("timesfor"); a "practically never" answer is asked again (v1.240.20): the
+        // leader's routes change with the spot, and boss routes need the boss check (the Fiery Blade got 500 years once).
+        if (!t || typeof h !== "number" || !wks.farmable(name)) wks.costAsk[name] = true;
         if (!t || !wks.farmable(name) || typeof h !== "number") return null;
         return { gold: t / 3600 * h, hours: t / 3600, how: "farm" };
     }

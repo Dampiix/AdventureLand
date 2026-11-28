@@ -264,6 +264,8 @@ module.exports = function createEvents(ctx) {
     const api = {
         tick: evs.tick,
         current: function () { return evs.current; },
+        // Kill time of a boss we fight, in minutes (null: not one of ours / not doable) - farming/drops.js bossRoute.
+        bossFightMinutes: function (name) { return evs.fightMinutes(name); },
         // Leader: a parallel (split) boss search is under way - the members walk their own areas, no team wait.
         splitSearching: function () { return !!(evs.split && evs.searching); },
         // Our own boss search: a member's share of a split search, or the leader's search walk (v1.235.8, travel magiport).
