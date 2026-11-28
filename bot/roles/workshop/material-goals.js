@@ -344,8 +344,14 @@ module.exports = function install(wks, deps) {
             const s = wks.shortages[name];
             const target = s.forItem || name; // ingredients count while the crafted item is wished
             if (wks.heldBoxFor(name)) return; // opened from our own boxes, not farmed
-            const wished = wks.fighters().some(function (f) { return wks.wishList(f).some(function (w) { return w.name === target; }); }) ||
-                wks.weaponPlans().some(function (p) { return p.name === target; }); // e.g. Bones for a Dead weapon
+            // A ladder rung we look for counts too (v1.240.21, player report 2026-11-28): since gear plan v3 a rung we cannot
+            // build yet (the Fiery Gloves without their 20 Magical Feathers) is a ladder hunt, not a wish - its missing
+            // ingredients were noted and then dropped here, so the leader never weighed the feathers against XP. The Winged
+            // Boots were still a class wish when their feathers were farmed.
+            const wished = wks.fighters().some(function (f) {
+                return wks.wishList(f).some(function (w) { return w.name === target; }) ||
+                    (wks.ladderHunts ? wks.ladderHunts(f) : []).some(function (h) { return h.name === target; });
+            }) || wks.weaponPlans().some(function (p) { return p.name === target; }); // e.g. Bones for a Dead weapon
             // Reported as long as it is wished and copies are missing – not only for a while
             // after the last failed attempt (that made the team hop between farm spots).
             const fresh = wished;
