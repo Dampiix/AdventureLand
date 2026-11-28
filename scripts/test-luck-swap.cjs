@@ -138,6 +138,20 @@ const swaps = calls => calls.filter(c => c[0] === "equip_batch");
     NOW += 1000; w.gear.tick(); await settle(); NOW += 30000; w.gear.tick(); await settle();
     check(keepOf(w) === "ololipop+7:give, ololipop+0:give", "two +8 worn: the +7 and the +0 may go (" + keepOf(w) + ")");
 
+    // ---- the strongest copies per hand across orange and green (v1.240.13, the live bag 2026-11-28) ----
+    w = world("warrior", "VizWar", [item("glolipop", 7), item("ololipop", 3), item("ololipop", 1), item("ololipop", 0)], JSON.parse(JSON.stringify(WAR)));
+    character.str = 280; character.frequency = 1.1;
+    NOW += 1000; w.gear.tick(); await settle(); NOW += 30000; w.gear.tick(); await settle();
+    check(keepOf(w) === "glolipop+7:keep, ololipop+3:keep, ololipop+1:give, ololipop+0:give", "green +7, orange +3/+1/+0 for two hands: green +7 and orange +3 stay (" + keepOf(w) + ")");
+    // right after a start, before the first wish report (the list was empty for 20 s)
+    w = world("warrior", "VizWar", [item("ololipop", 7), item("ololipop", 7), item("ololipop", 0)], JSON.parse(JSON.stringify(WAR)), lol8);
+    check(keepOf(w) === "ololipop+7:keep, ololipop+7:keep, ololipop+0:give", "at once after a start (no wish report yet): both +7 stay (" + keepOf(w) + ")");
+    // two orange copies stronger than the green +7: the green one goes
+    w = world("warrior", "VizWar", [item("glolipop", 7), item("ololipop", 6), item("ololipop", 6)], JSON.parse(JSON.stringify(WAR)));
+    character.str = 280; character.frequency = 1.1;
+    NOW += 1000; w.gear.tick(); await settle(); NOW += 30000; w.gear.tick(); await settle();
+    check(keepOf(w) === "glolipop+7:give, ololipop+6:keep, ololipop+6:keep", "two orange +6 beat the green +7 by damage: the green goes (" + keepOf(w) + ")");
+
     // ---- carried weapons step by step (v1.240.11, player decision 2026-11-28: damage only, betterWeapons.margin) ----
     const lolWish = (bag, slots) => {
         const x = world("warrior", "VizWar", bag, slots); character.str = 280; character.frequency = 1.1; // the live warrior

@@ -191,21 +191,23 @@ module.exports = function install(gr, deps) {
     // workshop.betterWeapons.margin - damage only (main stat + attack + frequency, gr.powerParts; splash is not
     // counted, player choice). Delivered there, the next wish aims higher; the copy it replaces goes back once we hold
     // better ones (isReserved). The stand-in chain (insteadOf) and non-weapons keep the finished-piece wish.
+    // The hands a carried chain fills: its own names plus its stand-ins' (for a stand-in: the preferred chain's group),
+    // with the preferred chain's count - e.g. orange + green Lolipop Maces, two hands.
+    function carryGroup(steps) {
+        const pref = steps.insteadOf ? chainOf(steps.insteadOf) : null;
+        const base = pref && pref.carry ? pref : steps;
+        const names = base.map(function (s) { return s.name; });
+        classChains().forEach(function (c) {
+            if (c.carry && c.insteadOf && names.includes(c.insteadOf)) c.forEach(function (s) { if (!names.includes(s.name)) names.push(s.name); });
+        });
+        return { names: names, count: base.count || 1 };
+    }
     function carryStepLevel(steps, w) {
         const top = w.level || 0;
         const def = G.items[w.name];
         if (!def || def.type !== "weapon" || steps.insteadOf || top <= 0) return top;
-        const main = gr.mainStat();
-        const mainVal = Math.max(1, character[main] || 1), atk = gr.weaponAttack(), freq = Math.max(0.1, character.frequency || 1);
-        const power = function (it) {
-            const p = gr.powerParts(gr.propsOf({ name: it.name, level: it.level || 0, stat_type: it.stat_type }), main);
-            return p.stat / mainVal + p.atk / atk + p.freq / freq;
-        };
-        // Names of this chain and of every stand-in for it.
-        const names = steps.map(function (s) { return s.name; });
-        classChains().forEach(function (c) {
-            if (c.insteadOf && names.includes(c.insteadOf)) c.forEach(function (s) { if (!names.includes(s.name)) names.push(s.name); });
-        });
+        const power = gr.damagePower;
+        const names = carryGroup(steps).names;
         const held = carriedItems().filter(function (it) { return names.includes(it.name); }).map(power).sort(function (a, b) { return b - a; });
         const n = steps.count || 1;
         const weakest = held.length >= n ? held[n - 1] : 0;
@@ -267,13 +269,20 @@ module.exports = function install(gr, deps) {
         });
         return list;
     }
+    // Our wish list (guide rows, class chains, carried pieces), kept in gr.wishes. Also read by isReserved before the first
+    // report (v1.240.13): right after a (re)start the list was empty for 20 s while a handover could already run.
+    function computeWishes() {
+        let list = readWishes(guide());
+        list = list.concat(classWishes(list));
+        // Gear plan v3: no wishes of ours for a running ladder slot - the merchant's ladder round decides there.
+        gr.wishes = list.filter(function (w) { return !gr.ladderReplacesWish(w); });
+        gr.wishesAt = Date.now();
+        return gr.wishes;
+    }
     function sendWishes() {
         if (!merchant || !cfg.enabled || Date.now() < gr.nextWishAt) return;
         gr.nextWishAt = Date.now() + cfg.wishEveryMs;
-        gr.wishes = readWishes(guide());
-        gr.wishes = gr.wishes.concat(classWishes(gr.wishes));
-        // Gear plan v3: no wishes of ours for a running ladder slot - the merchant's ladder round decides there.
-        gr.wishes = gr.wishes.filter(function (w) { return !gr.ladderReplacesWish(w); });
+        computeWishes();
         const key = JSON.stringify(gr.wishes);
         if (key !== gr.lastWishSent) {
             gr.lastWishSent = key;
@@ -376,9 +385,11 @@ module.exports = function install(gr, deps) {
         carriedDone: carriedDone,
         carryNeed: carryNeed,
         carryKept: carryKept,
+        carryGroup: carryGroup,
         carryWish: carryWish,
         classWishes: classWishes,
         sendWishes: sendWishes,
+        computeWishes: computeWishes,
         worn: worn,
     });
 };

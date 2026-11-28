@@ -154,6 +154,15 @@ module.exports = function createGear(ctx) {
             .sort(function (a, b) { return (b.i.level || 0) - (a.i.level || 0) || a.k - b.k; }).map(function (x) { return x.i; });
         return ranked.slice(0, n).includes(item);
     }
+    // Is this carried weapon among the group's `count` best copies by damage (worn first among equals)?
+    function carriedWeaponKept(item, group) {
+        const slots = character.slots || {};
+        const worn = Object.keys(slots).map(function (s) { return slots[s]; });
+        const all = worn.concat(character.items).filter(function (i) { return i && group.names.includes(i.name); });
+        const ranked = all.map(function (i, k) { return { i: i, k: k, p: gr.damagePower(i) }; })
+            .sort(function (a, b) { return b.p - a.p || a.k - b.k; }).map(function (x) { return x.i; });
+        return ranked.slice(0, group.count).includes(item);
+    }
     // Items the supply module must not hand to the merchant.
     function isReserved(item) {
         // Luck swap: the best copies of each luck piece (as many as listed), and what was taken off for them, stay in the bag.
@@ -174,8 +183,20 @@ module.exports = function createGear(ctx) {
         // per hand since v1.240.12): the wish's `count` best copies stay. Before, only copies at the wished level stayed:
         // raising the warrior's carried Lolipop Maces from +7 to +8 (v1.240.6) made both +7 copies loot, they were handed
         // over and the merchant burnt them on +8 tries.
-        if (gr.wishes.some(function (w) { return w.name === item.name && ((item.level || 0) >= w.level || amongBest(item, w.count || 1)); })) return true;
+        // The list as computed, or now: before the first report (20 s after a start) it was still empty (v1.240.13).
+        const wishes = gr.wishesAt ? gr.wishes : gr.computeWishes();
         const carried = gr.chainOf(item.name);
+        const def0 = G.items[item.name];
+        // Carried weapons (v1.240.13, player rule 2026-11-28): the strongest copies for the chain's hands stay - its
+        // `count` best by damage across the item and its stand-ins (orange and green Lolipop Maces share two hands), worn
+        // or in the bag, whether or not a wish names it right now - everything weaker goes to the merchant, finished
+        // or not. Green +7, orange +3, +1, +0 for two hands: the green +7 and the orange +3 stay.
+        if (carried && carried.carry && def0 && def0.type === "weapon") return carriedWeaponKept(item, gr.carryGroup(carried));
+        if (wishes.some(function (w) { return w.name === item.name && ((item.level || 0) >= w.level || amongBest(item, w.count || 1)); })) return true;
+        // A carried piece not finished yet (v1.240.13): its chain's needed copies stay - the best ones, finished copies
+        // counted - whether or not a wish names it right now (a guide wish of the same name hides the carry wish and its
+        // count). Finished copies: carryKept below.
+        if (carried && carried.carry && !gr.reachedStep(carried, item) && amongBest(item, gr.carryNeed(carried))) return true;
         // A finished carried piece – a stand-in only while the preferred copies are missing.
         // Only the copies the chain needs (v1.238.13: carryKept - every copy used to stay).
         if (carried && carried.carry && gr.reachedStep(carried, item) && gr.carryNeed(carried) > 0 && gr.carryKept(carried, item)) return true;

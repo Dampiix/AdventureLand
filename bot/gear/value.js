@@ -53,6 +53,13 @@ module.exports = function install(gr, deps) {
     function powerParts(p, main) {
         return { stat: p[main] || 0, atk: p.attack || 0, freq: (p.frequency || 0) / 100 + (p.dex || 0) / 640 + (p.int || 0) / 1575 };
     }
+    // A weapon copy's damage power (main stat + attack + frequency, each against what we have now) - splash not counted
+    // (player choice 2026-11-28). Compares copies of different items for the same hand (orange vs green Lolipop Mace).
+    function damagePower(it) {
+        const main = mainStat();
+        const p = powerParts(propsOf({ name: it.name, level: it.level || 0, stat_type: it.stat_type }), main);
+        return p.stat / Math.max(1, character[main] || 1) + p.atk / weaponAttack() + p.freq / Math.max(0.1, character.frequency || 1);
+    }
     // % more power from the wished piece, or null (carried mode weapons, unknown slots).
     function gainOf(w) {
         const def = G.items[w.name];
@@ -84,6 +91,7 @@ module.exports = function install(gr, deps) {
         propsOf: propsOf,
         weaponAttack: weaponAttack,
         powerParts: powerParts,
+        damagePower: damagePower,
         gainOf: gainOf,
     });
 };
