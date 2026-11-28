@@ -21,7 +21,7 @@ function setWishes(name, entry) {
 }
 
 const config = {
-    version: "1.240.7-pilot",
+    version: "1.240.8-pilot",
 
     // One account per player (2026-11-25, docs/architecture/team-config.md). A new character goes into
     // account.characters; who plays together is leader + team. How a character was started decides its mode: the leader
@@ -101,9 +101,10 @@ const config = {
         skip: ["firestars"],
         materials: {
             // Fire weapons go to +8 before the Fiery Gloves and Ember Seals get any essence (workshop.materialHold).
-            // upTo 8 (player decision 2026-11-28, v1.240.6): the upgrade strategy (copy values, Rare/Legendary scrolls,
-            // Primlings by shadow price) now guards the copies. Was upTo 7 (2026-11-25): +8 burnt every copy with High scrolls.
-            essenceoffire: { upTo: 8, budget: "ladder", deliver: "better", buyCopies: false, extra: [] },
+            // upTo 7 again (paused, player decision 2026-11-28, v1.240.8): at +8 (v1.240.6) the copy values had no live
+            // drop costs (no measured normal spot while the team farmed the Phoenix), fell back to resale and burnt ~9 Fiery
+            // Staffs with plain scrolls. Back to +8 once a missing basis makes rare steps wait. Every fighter has its +7.
+            essenceoffire: { upTo: 7, budget: "ladder", deliver: "better", buyCopies: false, extra: [] },
             mbones: {
                 upTo: 7, budget: "goals", deliver: "better", buyCopies: true,
                 sources: ["maceofthedead", "staffofthedead", "bowofthedead", "daggerofthedead"], // not the Sword of the Dead: kept, never Bones
@@ -346,7 +347,7 @@ const config = {
             mage: ["staff", "staffofthedead", "firestaff"],
         },
         // Highest level the list items are upgraded to (per item, else default).
-        weaponCaps: { default: 7, fireblade: 8, firestaff: 8, firebow: 8 }, // fire weapons to +8 (2026-11-28, see materialGoals)
+        weaponCaps: { default: 7, fireblade: 7, firestaff: 7, firebow: 7 }, // fire weapons +7, paused at +8 (2026-11-28, see materialGoals)
         // Crafted only when every ingredient is in stock (never a reason to farm; market.buy keeps materials coming) - the
         // ladder round counts these as bases it can get.
         craftFromStock: ["wcap", "wattire", "wbreeches", "wgloves", "wshoes"],
