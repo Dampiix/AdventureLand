@@ -137,8 +137,35 @@ module.exports = function install(tgt, deps) {
     }
 
     // A target stays valid while it is visible, alive and not fighting someone else.
+    // Targets the server refuses (v1.239.8, player report 2026-11-27: a cave NPC nobody can attack kept mage and
+    // warrior "fighting" forever): refusals counted per monster from the strike loop (not cooldown or distance); 5 in a row
+    // without a hit landing (its HP unchanged) block it for 5 min - no target, no assist, a journal line with the reason.
+    tgt.refused = {};
+    function noteRefused(t, e) {
+        if (!t) return;
+        const reason = util.errReason(e);
+        if (/cooldown|far|range|disabled/i.test(reason)) return; // our own timing or distance, not the target
+        const r = tgt.refused[t.id] && tgt.refused[t.id].hp === t.hp ? tgt.refused[t.id] : { n: 0, hp: t.hp, until: 0 };
+        r.n++;
+        r.reason = reason;
+        tgt.refused[t.id] = r;
+        if (r.n >= 5 && !r.until) {
+            r.until = Date.now() + 5 * 60 * 1000;
+            util.log("target", "attacks on " + (t.name || t.mtype) + " (" + t.mtype + ") refused " + r.n + "x (" + reason + ") - leaving it for 5 min", "orange");
+            try { if (character.target === t.id) change_target(null); } catch (x) { /* no target to drop */ }
+        }
+    }
+    function noteLanded(t) { if (t && tgt.refused[t.id] && !tgt.refused[t.id].until) delete tgt.refused[t.id]; }
+    function refusedNow(t) {
+        const r = t && tgt.refused[t.id];
+        if (!r || !r.until) return false;
+        if (Date.now() < r.until) return true;
+        delete tgt.refused[t.id];
+        return false;
+    }
     function isValid(t) {
         if (!t || !t.visible || t.dead || t.type !== "monster") return false;
+        if (refusedNow(t)) return false;
         if (util.tooSpiky(config, t)) return false; // melee vs. damage return: our own hit kills us
         if (t.target && !isOurs(t.target) && !tgt.isCoop(t)) return false;
         // Giga Crab (events.foreignOnly): only while a foreign player holds it and it takes damage (2026-11-23).
@@ -301,6 +328,9 @@ module.exports = function install(tgt, deps) {
         isOurs: isOurs,
         isEasy: isEasy,
         isValid: isValid,
+        noteRefused: noteRefused,
+        noteLanded: noteLanded,
+        refusedNow: refusedNow,
         nearestPartyAttacker: nearestPartyAttacker,
         rareTarget: rareTarget,
         pick: pick,

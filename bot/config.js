@@ -21,7 +21,7 @@ function setWishes(name, entry) {
 }
 
 const config = {
-    version: "1.239.5-pilot",
+    version: "1.239.14-pilot",
 
     // One account per player (2026-11-25, docs/architecture/team-config.md). A new character goes into
     // account.characters; who plays together is leader + team. How a character was started decides its mode: the leader
@@ -161,19 +161,20 @@ const config = {
         },
         // Held for the team; otherwise the finder opens when the solo boss check passes, else waits by the spawn box.
         holdFor: [],
-        // Phoenix nonstop (player decision 2026-11-26): the mage's solo Phoenix test with its luck swap - shared by the whole
-        // team, empty it again for normal team play.
+        // Phoenix nonstop again (player decision 2026-11-27, after a Water Spirit test): shared by the whole team;
+        // empty it for normal team play.
         farmBosses: ["phoenix"], // hunted nonstop
     },
 
     // Monster Hunts (farming/hunts.js): always hunt these (even if the guide calls them unsafe) / never these.
-    hunts: { allow: [], deny: [] },
+    // enabled false (player decision 2026-11-27): no Monster Hunts while the team farms its fixed target - a hunt beats targeting.farm.
+    hunts: { enabled: false, allow: [], deny: [] },
 
     // Drops: extra stock to collect even without a wish: { name, copies } (bag + bank, any level).
     drops: { want: [{ name: "armorbox", copies: 50 }] },
 
     targeting: {
-        farm: null, // null = the guide picks; a monster or a list (the first one not too strong/crowded) to test or for a drop
+        farm: null, // (2026-11-27: Water Spirits / Arctic Bees tested, back to the Phoenix via events.farmBosses); null = the guide picks; a monster or a list (the first one not too strong/crowded) to test or for a drop
         fallback: "goo",          // used when the progression guide has no answer
         // Rare monsters attacked first when in sight (range: farming/defaults.js).
         rare: { types: ["goldenbat", "cutebee", "tinyp", "wabbit", "pinkgoo", "snowman"] },
@@ -285,6 +286,8 @@ const config = {
                 "Weapons: no axes (no cleave - MP cost); the warrior keeps its weapons (Fiery Blades, AoE Lolipops); priest stops at the Lunar Mace (Worldroot Crook: 250M craft); mage stays on the Fiery Staff, AoE Blaster (Spark Staff later).",
                 "Offhand: priest and mage Book of Knowledge +4, the Scribe Orb to +3, then the Laughing Grimoire (stop).",
                 "Mage: no Heavy pieces - rare grade from +0, every step a Rare scroll (helmet: shop -> Hat of the Hunter Mage, chest: shop, pants: shop -> Star Killer's).",
+                "Mage ring: Ring of Intelligence +4, then the Glacier Seal +2 like the priest (essence of frost is the bottleneck - 6 per seal).",
+                "No Heavy pieces for anyone (warrior, priest too): ~1,725 Rare scrolls (~2.76B, ~37x daily income) to +8 for +0.3-0.4 % dps over Rugged +8; Rugged is the armor limit for now, upgrades come from special pieces (Fiery Gloves ...). Where Heavy was planned is noted at the ladders; armor value to be weighed later.",
                 "Everything craftable on a ladder is crafted (ingredients in stock, missing ones on the farm list); token pieces (Hat of the Hunter Mage) are only hunted, never exchanged automatically.",
             ],
             "2026-11-26": [
@@ -386,28 +389,28 @@ const config = {
                 // Armor steps from the armor tier list (player decisions 2026-11-27, docs/gear-guide/gear-tierlist.pdf): reachable
                 // steps up to the end goals; max levels before the legendary grade; no Darkforge (legendary from +8).
                 helmet: [
-                    { for: "warrior", ladder: [["helmet", 8], ["helmet1", 8], ["hhelmet", 8], ["fury", 8]] },
+                    { for: "warrior", ladder: [["helmet", 8], ["helmet1", 8], ["fury", 8]] }, // planned: Heavy Helmet +8 between Rugged and Band of Fury - Heavy removed 2026-11-27 (rare grade from +0: ~1,725 Rare scrolls, ~2.76B to +8; Rugged is the armor limit for now)
                     { for: "paladin", ladder: [["helmet", 8], ["helmet1", 8]] },
-                    // Priest: tanky too (it may tank magic mobs later) - Rugged and Heavy after the Wanderer's Cap.
-                    { for: "priest", ladder: [["helmet", 8], ["wcap", 8, true], ["helmet1", 8], ["hhelmet", 8], ["cyber", 8]] },
-                    { for: "mage", ladder: [["helmet", 8], ["mmhat", 8]] }, // no Heavy for the mage (rare grade from +0, 2026-11-27)
+                    // Priest: tanky too (it may tank magic mobs later) - Rugged after the Wanderer's Cap.
+                    { for: "priest", ladder: [["helmet", 8], ["wcap", 8, true], ["helmet1", 8], ["cyber", 8]] }, // planned: Heavy Helmet +8 between Rugged and Cybernetic Implants - Heavy removed 2026-11-27 (rare grade from +0: ~1,725 Rare scrolls, ~2.76B to +8; Rugged is the armor limit for now)
+                    { for: "mage", ladder: [["helmet", 8], ["mmhat", 8]] }, // planned: Heavy Helmet +8 between shop and Hat of the Hunter Mage - Heavy removed 2026-11-27 (rare grade from +0: ~1,725 Rare scrolls, ~2.76B to +8; Rugged is the armor limit for now)
                     { for: ["ranger", "rogue"], ladder: [["helmet", 8]] },
                 ],
                 chest: [
                     // Warrior: no Rugged Coat +8 (2026-11-23), Dracul's Attire then Spike's Attire (Heavy stats + HP + lifesteal).
                     { for: "warrior", ladder: [["coat", 8], ["coat1", 7], ["mcape", 8, true], ["vattire", 8, true]] },
                     { for: "paladin", ladder: [["coat", 8], ["coat1", 8]] },
-                    { for: "priest", ladder: [["coat", 8], ["wattire", 8, true], ["coat1", 8], ["harmor", 8]] },
+                    { for: "priest", ladder: [["coat", 8], ["wattire", 8, true], ["coat1", 8]] }, // planned: Heavy Armor +8 after Rugged - Heavy removed 2026-11-27 (rare grade from +0: ~1,725 Rare scrolls, ~2.76B to +8; Rugged is the armor limit for now)
                     { for: "ranger", ladder: [["coat", 9]] }, // the ranger's coat to +9 (was gearGoals.capBy, 2026-11-22)
-                    { for: "mage", ladder: [["coat", 8]] },
+                    { for: "mage", ladder: [["coat", 8]] }, // planned: Heavy Armor +8 after shop - Heavy removed 2026-11-27 (rare grade from +0: ~1,725 Rare scrolls, ~2.76B to +8; Rugged is the armor limit for now)
                     { for: "rogue", ladder: [["coat", 8]] },
                 ],
                 pants: [
                     // Pants of the Fallen Master to +7 (+8 is legendary).
-                    { for: "warrior", ladder: [["pants", 8], ["pants1", 8], ["hpants", 8], ["fallen", 7]] },
+                    { for: "warrior", ladder: [["pants", 8], ["pants1", 8], ["fallen", 7]] }, // planned: Heavy Underarmor +8 between Rugged and Fallen Master - Heavy removed 2026-11-27 (rare grade from +0: ~1,725 Rare scrolls, ~2.76B to +8; Rugged is the armor limit for now)
                     { for: "paladin", ladder: [["pants", 8], ["pants1", 8]] },
-                    { for: "priest", ladder: [["pants", 8], ["wbreeches", 8, true], ["pants1", 8], ["hpants", 8]] },
-                    { for: "mage", ladder: [["pants", 8], ["starkillers", 8]] },
+                    { for: "priest", ladder: [["pants", 8], ["wbreeches", 8, true], ["pants1", 8]] }, // planned: Heavy Underarmor +8 after Rugged - Heavy removed 2026-11-27 (rare grade from +0: ~1,725 Rare scrolls, ~2.76B to +8; Rugged is the armor limit for now)
+                    { for: "mage", ladder: [["pants", 8], ["starkillers", 8]] }, // planned: Heavy Underarmor +8 between shop and Star Killer's - Heavy removed 2026-11-27 (rare grade from +0: ~1,725 Rare scrolls, ~2.76B to +8; Rugged is the armor limit for now)
                     { for: ["ranger", "rogue"], ladder: [["pants", 8]] },
                 ],
                 gloves: [
@@ -444,8 +447,9 @@ const config = {
                 ring: [
                     { for: "warrior", ladder: [["strring", 4], ["emberseal", 2]] },
                     { for: "priest", ladder: [["intring", 4], ["glacierseal", 2]] },
+                    { for: "mage", ladder: [["intring", 4], ["glacierseal", 2]] }, // the Glacier Seal for the mage too (2026-11-27)
                     { for: "ranger", ladder: [["dexring", 4], ["suckerpunch", 2, true]] },
-                    { for: ["rogue", "mage", "paladin"], ladder: [["{stat}ring", 4]] },
+                    { for: ["rogue", "paladin"], ladder: [["{stat}ring", 4]] },
                 ],
                 earring: [
                     { for: "priest", ladder: [["intearring", 4], ["moonshardearring", 2]] },

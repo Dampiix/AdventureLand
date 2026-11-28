@@ -36,5 +36,32 @@ evs.searchLater("phoenix"); evs.searchLater("mvampire");
 check(evs.nextSearchAt.phoenix - t0 < 50, "phoenix (farm boss): next search at once (" + (evs.nextSearchAt.phoenix - t0) + " ms)");
 check(evs.nextSearchAt.mvampire - t0 > 60000, "Dracul: its usual interval (" + Math.round((evs.nextSearchAt.mvampire - t0) / 60000) + " min)");
 
-console.log(failed ? failed + " FAILED" : "all passed");
-process.exit(failed ? 1 : 0);
+// v1.239.7 (player report 2026-11-27): /manual during the leader's own boss search ends the search - the priest
+// searched the Phoenix on through every area after /manual at login.
+(async function () {
+    let manual = false;
+    const walks = [], logs = [];
+    let stops = 0;
+    g.G = { maps: { main: { monsters: [{ type: "phoenix", boundaries: [["main", 0, 0, 10, 10], ["main", 100, 100, 110, 110]] }] },
+        halloween: { monsters: [{ type: "phoenix", boundaries: [["halloween", 0, 0, 10, 10]] }] } } };
+    g.sleep = (ms) => new Promise((r) => setTimeout(r, Math.min(ms || 0, 5)));
+    g.stop = () => { stops++; };
+    g.get_nearest_monster = () => null;
+    g.smart_move = async (spot) => { walks.push(spot.map + " " + spot.x); if (walks.length === 1) manual = true; };
+    const config = JSON.parse(JSON.stringify(CONFIG));
+    config.events.searchSpotMs = 1;
+    const e = { scoutAvail: { at: 0 }, nextSearchAt: {}, planSent: {}, policy: () => "always", cipherActive: () => false, teamWaiting: () => false };
+    require(path.join(root, "bot", "encounters", "boss-search.js"))(e, {
+        config, party: { isMember: false, enabled: false }, cave: { active: () => manual },
+        util: { log: (k, m) => logs.push(m), status: () => {}, viaFirst: async () => {}, errReason: (x) => String(x) } });
+    await e.searchBoss("phoenix");
+    check(walks.length === 1, "/manual after the first area: no further search walks (" + walks.join(", ") + ")");
+    check(logs.some((m) => /stopped - manual mode/.test(m)) && stops === 1, "the search says so and stops the walk once (stops " + stops + ")");
+    check(!e.searching && !e.nextSearchAt.phoenix, "the search is over and not counted (the next one may start after /manual off)");
+    manual = true; walks.length = 0;
+    await e.searchBoss("phoenix");
+    check(walks.length === 0, "/manual already on: a started search walks nowhere");
+
+    console.log(failed ? failed + " FAILED" : "all passed");
+    process.exit(failed ? 1 : 0);
+})();

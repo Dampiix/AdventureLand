@@ -1,0 +1,37 @@
+{
+  "account": "viz",
+  "taken": "2026-11-27T00:25:00Z",
+  "purpose": "End of day / start of the night: the mage farms Phoenix solo overnight and through the day (~20 h); warrior, priest, ranger offline. Compare tomorrow morning against this.",
+  "bot": "1.239.6-pilot (branch gear-plan-v3, not merged): gear plan v3 ladders live; Heavy pieces removed for every class (2026-11-27 00:15Z)",
+  "VizMage": {
+    "level": 73, "xp": "228172658 / 510000000 (44.7 %)", "gold": 10000, "luckm": 1.17, "goldm": 1.05,
+    "where": "EU IV, cave (Phoenix)",
+    "conditions": "mluck, halloween2, Lone Wolf, Welcome Back (x3, expires 2026-11-27 ~22:29Z), coop, reflection",
+    "gear": "Fiery Staff +7, Book of Knowledge +2, Loaded Die +0, shop helmet/coat/pants/gloves +8, Winged Boots +7, int rings +2/+2, int earrings +4/+3, int amulet +3, int belt +2, horse cape",
+    "bag_free": 32
+  },
+  "offline": {
+    "VizWar": { "level": 74, "xp": 488387983, "gear": "Ololipop +7 x2, Rugged helmet/gloves +8, Dracul's Attire +7, shop pants +8, Winged Boots +7, str rings +3/+2, earrings +3/+3, amulet +4, belt +3, orbg +1", "bag": "Fiery Blade +7 x2, Rugged pants +7" },
+    "VizPri": { "level": 71, "xp": 349104977, "gear": "Staff of the Dead +7, Book of Knowledge +2, Wanderer's set +8 (5 pieces), int rings +3/+2, earrings +3/+3, amulet +3, belt +3, orbg +1", "bag": "Winged Boots +7" },
+    "source": "mainframe profile snapshot 2026-11-26 21:59Z"
+  },
+  "VizMerch": {
+    "gold": 63258604, "bag_free": 18,
+    "budget": "gear pot 40418k free, ladder (weapon) pot 333k; 24 h: in 1501k, fighters 1032k, sales/other 469k, consumables 168k, gear spent 10515k (pots reset 2026-11-26 23:50Z, gear pot +50M extra until 2026-11-27 23:50Z)",
+    "bag": "Loaded Die +0 x3, Fiery Staff +0, essence of fire 1, vit earrings +0/+2",
+    "waiting": "Loaded Die +1 for the mage blocked by the 4M per-wish cap (Rare compound scroll 9.2M) - left as is (player, decide tomorrow)"
+  },
+  "bank": {
+    "source": "account bank snapshot (MCP get_bank, observed time unknown)",
+    "essenceoffire": 300, "cave_amber": 61, "offeringp": 17, "monstertoken": 169, "funtoken": 49,
+    "armorbox": 28, "weaponbox": 18, "marketparcel": 98, "gem1": 1747, "bwing": 37, "feather0": 1, "essenceofether": 21,
+    "heavy_pieces_kept": "hpants +6, hhelmet +2, harmor +2 (no ladder any more, not on the sell list)",
+    "free_slots": 15
+  },
+  "open_for_tomorrow": [
+    "Income-based job limit (a job's expected cost <= X % of daily gear income) - replaces budgetPerWish; Loaded Die +1 and Heavy depend on it",
+    "Heavy: ~1725 Rare scrolls / ~2.76B to +8, +0.3-0.4 % dps over Rugged +8; armor value not in the evaluation - decide later",
+    "Loaded Die for the warrior: buy with Cave Amber (36/day, 10 each)",
+    "Commit the Heavy removal (v1.239.6) - not committed yet"
+  ]
+}

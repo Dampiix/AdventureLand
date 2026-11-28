@@ -57,17 +57,18 @@ check(names(warrior.ring) === "strring+4 emberseal+2" && names(priest.ring) === 
 check(["helmet", "chest", "pants", "shoes"].every((s) => priest[s].rungs.some((r) => r.name[0] === "w" && r.stop)), "priest: every Wanderer's piece is a stop rung");
 check(names(mage.shoes) === "shoes+8 wingedboots+7", "Winged Boots to +7");
 check(names(ranger.ring) === "dexring+4 suckerpunch+2!", "ranger ring: Sucker Punch +2 stop rung");
+check(names(mage.ring) === "intring+4 glacierseal+2", "mage ring: Ring of Intelligence +4, then the Glacier Seal +2 (2026-11-27)");
 check(names(rogue.belt) === "dexbelt+4 knifebelt+0!", "rogue belt: Knife Belt stop rung");
 check(names(ranger.belt) === "dexbelt+4 windbelt+2!", "ranger belt: Wind Belt +2");
 check(names(ranger.offhand) === "quiver+8 t2quiver+7" && names(priest.offhand) === "wbook0+4 scribeorb+3 laughingbook+0!" && names(mage.offhand) === "wbook0+4 scribeorb+3 laughingbook+0!",
     "offhand: Quiver +8 -> Agile Quiver +7 (ranger), Book of Knowledge +4 -> Scribe Orb +3 -> Laughing Grimoire (stop) (priest, mage)");
 check(names(warrior.chest) === "coat+8 coat1+7 mcape+8! vattire+8!", "warrior chest: Dracul's Attire, then Spike's Attire, no Rugged Coat +8");
-check(names(warrior.helmet) === "helmet+8 helmet1+8 hhelmet+8 fury+8" && names(warrior.pants) === "pants+8 pants1+8 hpants+8 fallen+7",
-    "warrior helmet / pants: shop, Rugged, Heavy, then Band of Fury / Fallen Master +7 (2026-11-27)");
-check(names(priest.helmet) === "helmet+8 wcap+8! helmet1+8 hhelmet+8 cyber+8" && names(priest.chest) === "coat+8 wattire+8! coat1+8 harmor+8",
-    "priest: Rugged and Heavy after the Wanderer's pieces, Cybernetic Implants last on the helmet");
+check(names(warrior.helmet) === "helmet+8 helmet1+8 fury+8" && names(warrior.pants) === "pants+8 pants1+8 fallen+7",
+    "warrior helmet / pants: shop, Rugged, then Band of Fury / Fallen Master +7 (no Heavy, 2026-11-27)");
+check(names(priest.helmet) === "helmet+8 wcap+8! helmet1+8 cyber+8" && names(priest.chest) === "coat+8 wattire+8! coat1+8" && names(priest.pants) === "pants+8 wbreeches+8! pants1+8",
+    "priest: Rugged after the Wanderer's pieces (no Heavy), Cybernetic Implants last on the helmet");
 check(names(mage.helmet) === "helmet+8 mmhat+8" && names(mage.pants) === "pants+8 starkillers+8" &&
-    names(mage.chest) === "coat+8" && names(mage.gloves) === "gloves+8 fierygloves+8", "mage: Heavy, Hunter Mage Hat, Star Killer's, Fiery Gloves");
+    names(mage.chest) === "coat+8" && names(mage.gloves) === "gloves+8 fierygloves+8", "mage: no Heavy, Hunter Mage Hat, Star Killer's, Fiery Gloves");
 check(names(mage.cape) === "cape+0" && names(mage.amulet) === "intamulet+4", "every class: cape +0, amulet of its stat +4");
 
 // checkLadders finds broken entries

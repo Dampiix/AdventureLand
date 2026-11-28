@@ -255,6 +255,10 @@ module.exports = function createCave(deps) {
     // A monster we may fight in the cave: never the Dark Mage (immune; only his reflected spell kills him).
     function mayFight(m) {
         if (!m || m.type !== "monster" || m.dead) return false;
+        // Cave folk on another side (v1.239.8, player report 2026-11-27): a neutral Cave Traveler (cave_npc) can't be
+        // attacked - mage and warrior took it from the leader's target and hit it forever. Only side "enemy" (an
+        // encounter's fight turns them into enemies); monsters outside the cave carry no cave field.
+        if (m.cave && ((m.cave.side && m.cave.side !== "enemy") || m.cave.citizen)) return false;
         return !(cfg.neverFight || ["cave_darkmage"]).includes(m.mtype);
     }
 

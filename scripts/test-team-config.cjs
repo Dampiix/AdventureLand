@@ -8,9 +8,13 @@ let failed = 0;
 const check = (ok, what) => { console.log((ok ? "ok    " : "FAIL  ") + what); if (!ok) failed++; };
 const ref = process.argv[2] || "feafcde";
 
+// The checks use the reference setup (leader VizPri, team VizWar + VizMage), whoever leads today (2026-11-27: the
+// player switches the leader in config.js; the derivation is what is tested here).
 function fresh() {
     Object.keys(require.cache).filter(k => /[\\/]bot[\\/]/.test(k)).forEach(k => delete require.cache[k]);
-    return { config: JSON.parse(JSON.stringify(require(path.join(root, "bot", "config.js")))), team: require(path.join(root, "bot", "lib", "team.js")) };
+    const config = JSON.parse(JSON.stringify(require(path.join(root, "bot", "config.js"))));
+    config.leader = "VizPri"; config.team = ["VizWar", "VizMage"];
+    return { config: config, team: require(path.join(root, "bot", "lib", "team.js")) };
 }
 function as(name, topName) {
     globalThis.character = { name: name };

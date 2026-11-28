@@ -263,7 +263,7 @@ module.exports = function createTargeting(ctx) {
     // on us or a member are fought as usual. Agitate decides with its own pack check.
     tgt.mobLogged = 0;
 
-    return { currentFarm: tgt.currentFarm, farmNow: function () { return tgt.farm; }, pick: tgt.pick, xpRanking: tgt.teamXpRanking, heldBossNear: tgt.heldBossNear, doomed: tgt.doomed, reportSearch: tgt.reportSearch, isTeamSafe: tgt.isTeamSafe, whyUnsafe: tgt.whyUnsafe,
+    return { currentFarm: tgt.currentFarm, farmNow: function () { return tgt.farm; }, pick: tgt.pick, xpRanking: tgt.teamXpRanking, heldBossNear: tgt.heldBossNear, doomed: tgt.doomed, noteRefused: tgt.noteRefused, noteLanded: tgt.noteLanded, refusedNow: tgt.refusedNow, reportSearch: tgt.reportSearch, isTeamSafe: tgt.isTeamSafe, whyUnsafe: tgt.whyUnsafe,
         diesSoon: tgt.diesSoon, luckCatcherNear: tgt.luckCatcherNear,
         teamModelOn: tgt.teamModelOn, teamVerdict: tgt.teamVerdict, spotGate: tgt.spotGate, liveDanger: tgt.liveDanger, rageZoneHere: tgt.rageZoneHere, failingZoneAt: tgt.failingZoneAt, bossHoldRing: tgt.bossHoldRing, holdingBoss: tgt.holdBossQuiet, inSpotArea: tgt.spots.inSpotArea, cavalryEdge: tgt.cavalryEdge, spotGateWatchNow: tgt.spotGateWatchNow, rageBoxes: tgt.rageBoxes, failingZoneNear: tgt.failingZoneNear, safetyReport: tgt.safetyReport, waitForLone: tgt.waitForLone, watchPoint: tgt.spots.watchPoint, standPoint: tgt.standPoint, aggressive: tgt.aggressive, diedAt: tgt.diedAt, deathAt: tgt.deathAt, spotFor: tgt.spotFor, inOccupied: tgt.inOccupied, packVerdict: tgt.packVerdict, 
         // HP a solo fight against this monster costs (0 if it was never checked: harmless or low level).

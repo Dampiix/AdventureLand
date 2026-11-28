@@ -16,7 +16,7 @@ The fighters farm, hunt bosses and level up; the merchant supplies them, sells, 
 | [`docs/snapshots/`](docs/snapshots/) | Account snapshots (levels, gear, gold) and stats pictures over time |
 | [`docs/research/`](docs/research/) | Comparisons with other bots |
 | [`docs/headless/`](docs/headless/) | Plan for an own headless client |
-| [`docs/architecture/`](docs/architecture/) | The modular rebuild: module plan (`module-plan.md`), one document per stage (`stage-*.md`), the team view (`team-view.md`) and the interactive module map (`module-map.html`) |
+| [`docs/architecture/`](docs/architecture/) | The modular rebuild: module plan (`module-plan.md`), one document per stage (`stage-*.md`), the team view (`team-view.md`), the upgrade strategy plan (`upgrade-strategy.md`, draft) and the interactive module map (`module-map.html`) |
 
 File paths in this README are relative to `bot/` unless they start with another folder.
 
@@ -111,6 +111,8 @@ node scripts/deploy-bot.mjs
 # second account (token from ADVENTURELAND_TOKEN_VIZ)
 node scripts/deploy-bot.mjs --account viz
 ```
+
+[`deploy.bat`](deploy.bat) in the repo root does the second one by double-click: it reads the token from the user environment if the window lacks it, stops before uploading when `config.js` does not load, passes extra arguments on (`deploy.bat --dry-run`) and waits for a key at the end. Running code does not change on upload: reload each character afterwards.
 
 | Flag | Effect |
 |---|---|
@@ -665,6 +667,8 @@ A visible boss is checked with its live stats (bosses grow).
 - **Recorder** (`record`): cave states (`character.on("cave")`), every cave request and its result, and every `entsEveryMs` the cave's monsters/NPCs with all flat fields - in the storage `bot_cave_rec:<name>` (leader 400 entries, members 150), for the later automation. Since v1.231.5 a state is kept only when more than the clock changed (the first run filled 236 of 300 entries with one-second clock states), without the phrase objects, up to 12,000 chars; every reward goes in once as a `reward` entry; entities keep only game fields; a full storage drops the oldest half.
 - **`/manual [on|off]`** (v1.231.1, chat command in the leader's client): the same fight rules outside the cave, so the player can walk the leader (e.g. to Dorr) without stopping its code. The leader keeps broadcasting its position (field `manual`), the members follow it across maps and use the same rules. Kept across code loads (`bot_manual:<name>`) until `/manual` again; no events, supply, Daisy or Cavalry meanwhile, and no Agitate, Cleave or Stomp (v1.231.2, `util.setNoAreaHook`). Switching it off picks a farm target again at once (v1.231.2). Respawn and chests stay normal outside the cave. Healing walks of the priest stay (a hurt member counts as a fight).
 - **Stairs** (v1.238.6, second run 2026-11-25): a cave stair is a door the client uses with a `transport` request (right click, within ~40 px) - standing on it does nothing, and the members waited on floor 1 while the leader was on floor 2. With the leader on another floor of the same run, a member walks straight to the open door on its floor that leads there and sends `transport` (`cave/cave-doors.js`, every 2 s at most); never the exit, nothing while the door is sealed (then it waits as before). Members record no cave states since v1.238.6 (`recordStatesMember: false`; the leader's are the same) - their 150 entries were full after ten minutes.
+- **No boss search under `/manual`** (v1.239.7, player report 2026-11-27): a boss search of our own ends as soon as the manual rules are on (one `stop()`, log "search for … stopped - manual mode"; not counted, the next may start right after `/manual` off), and the leader starts no team search meanwhile (no search areas for the members either). The priest, leader at login, had started a Phoenix search and walked every spawn area after `/manual`. A runner (the mage's solo Phoenix) still starts and walks only itself.
+- **Only enemies in the cave, refused targets let go** (v1.239.8, player report 2026-11-27): a cave entity is a target only on side "enemy" and not a citizen (`cave.mayFight`) - the player had clicked a neutral Cave Traveler (`cave_npc`), mage and warrior took it as the leader's target and hit it forever. And everywhere: a monster whose attacks the server refuses 5x in a row (its HP unchanged; cooldown and distance refusals don't count) is left for 5 min (`targeting.noteRefused` from the strike loop; no target, no assist, our target dropped, a journal line with the reason); a hit that lands resets the count.
 - **No going ahead in manual mode** (v1.238.7, player decision 2026-11-25): with the leader in `/manual` (field `manual` in its report) or in the cave, members ignore the end of the leader's route (`dest`) and follow the leader itself - the cave's Directions "Go" button path-walks the leader to a room, and the warrior, faster than the priest, ran ahead alone. Outside manual mode members still go ahead to the route end (player decision 2026-11-21).
 - Entering: Dorr's "Enter together" takes the whole party (it must stand close) - one client with warrior and mage on their bots works (second run).
 
@@ -720,16 +724,16 @@ Items that can't be bought come before XP when they are worth more (`drops`).
 
 | Slot | Ladder (max level, ! = stop) | For |
 |---|---|---|
-| helmet | shop +8 → Rugged +8 → Heavy +8 → Band of Fury +8 | warrior |
+| helmet | shop +8 → Rugged +8 → Band of Fury +8 | warrior |
 | chest | coat +8 → Rugged +7 → Dracul's Attire +8! → Spike's Attire +8! | warrior |
-| pants | shop +8 → Rugged +8 → Heavy +8 → Pants of the Fallen Master +7 | warrior |
+| pants | shop +8 → Rugged +8 → Pants of the Fallen Master +7 | warrior |
 | helmet / chest / pants | shop +8 → Rugged +8 (paladin) | paladin |
 | gloves | gloves +8 → Rugged +8 → Fiery Gloves +8 | warrior |
 | shoes | shoes +8 → Rugged +8 → Winged Boots +7 | tanks |
-| helmet / chest / pants | shop +8 → Wanderer's +8! → Rugged +8 → Heavy +8 (helmet → Cybernetic Implants +8) | priest |
+| helmet / chest / pants | shop +8 → Wanderer's +8! → Rugged +8 (helmet → Cybernetic Implants +8) | priest |
 | gloves / shoes | shop +8 → Wanderer's +8! → Fiery Gloves +8 / Winged Boots +7 | priest |
 | helmet | shop +8 → Hat of the Hunter Mage +8 | mage |
-| chest / pants | shop +8 (pants → Star Killer's Pants +8; no Heavy - rare grade from +0) | mage |
+| chest / pants | shop +8 (pants → Star Killer's Pants +8) | mage |
 | gloves | gloves +8 → Fiery Gloves +8 | mage |
 | chest | coat +9 | ranger |
 | gloves | gloves +8 → Thundergrips +8! | ranger |
@@ -739,7 +743,7 @@ Items that can't be bought come before XP when they are worth more (`drops`).
 | offhand | Book of Knowledge +4 → Scribe Orb +3 → Laughing Grimoire +0! | priest, mage |
 | orb | orbg +1 → Orb of {stat} +3 → Loaded Die +3! | damage classes |
 | orb | orbg +1 → Orb of {stat} +3 | priest |
-| ring | {stat} ring +4 → Ember Seal +2 / Glacier Seal +2 / Sucker Punch +2! | warrior / priest / ranger (others: ring +4) |
+| ring | {stat} ring +4 → Ember Seal +2 / Glacier Seal +2 / Sucker Punch +2! | warrior / priest and mage / ranger (others: ring +4) |
 | earring | INT earring +4 → Moonshard +2 | priest (others: {stat} earring +4) |
 | amulet | {stat} amulet +4 | all |
 | belt | DEX belt +4 → Wind Belt +2! / Knife Belt +0! | ranger / rogue (others: {stat} belt +4) |
@@ -1171,9 +1175,10 @@ The leader uses it to weigh drop spots ([§19](#19-drop-farming)).
 | `betterWeapons.names` | Only used for classes without a weapon list (every class in `gearPlan.weapons` has one). |
 | `gearGoals.budget.extra`, `bruteForce.extra`, `grace.extra` | None since 2026-11-24 00:00 UTC: every pot started from 0 again without an extra (`budget.resetAt`, v1.229.2, player decision). Before: a reset at 2026-11-23 18:38 UTC with 10M each (v1.226.3). |
 | `classes.warrior.dash` | Off. |
-| `events.farmBosses` | Empty: no nonstop boss hunting. |
+| `events.farmBosses` | `["phoenix"]` since v1.239.14 (2026-11-27): the team hunts the Phoenix nonstop again (before: Arctic Bees / Water Spirits as `targeting.farm` in v1.239.10-13). |
+| `targeting.farm` | `null` again since v1.239.14 (Arctic Bees and Water Spirits were tested 2026-11-27). |
 | `cavalry.targets` | Empty: no nuking for loot. |
-| `hunts.enabled` | On (`farming/defaults.js`); set it to `false` in config.js for a solo phase (see the team switch table). |
+| `hunts.enabled` | Off in config.js since v1.239.11 (player decision 2026-11-27: a hunt beats the fixed farm target); the code default (`farming/defaults.js`) is on. |
 | `combat.dangerShare` | Not in config; the code default (1) applies. |
 | `party.leash` | No follow or kite leash any more. Read only by the warrior's Agitate (gap steps, stream walks, catching up) and by the rage-zone check: a member with the leader within 300 px judges a zone with the team model ([§11](#11-safety-checks)). |
 | Fixed thresholds | Priest Curse (5 hits), paladin Smash (2 hits) and Guardian's Oath (own HP > 50 %) are in the code, not the config. |

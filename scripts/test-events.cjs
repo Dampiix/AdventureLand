@@ -119,7 +119,9 @@ const SCENARIOS = [
         msgs: [[0, "searchjob", { id: "j1", name: "phoenix", spots: [{ map: "main", x: 100, y: 100 }] }, "VizPri"], [2, "searchstop", { id: "j1" }, "VizPri"]] },
     { name: "a join event live (crabxx) and the Goo Brawl", status: { crabxx: { live: true, map: "main", x: -1000, y: 1800 }, goobrawl: { live: true } }, ticks: 3 },
     { name: "Witch's Cipher gathering window", status: { witchcipher: { live: true, gather_end: new Date(1795550000000 + 15 * 60000).toISOString(), map: "main" } }, ticks: 2 },
-    { name: "manual mode, team waiting", manual: true, teamWaitAt: true, monsters: [boss("s1", "skeletor", 300, 0, "main")], ticks: 2 },
+    // search: [] - since v1.239.7 a due team search no longer starts under /manual (the old file started it; covered in
+    // test-farm-bosses.cjs); this scenario is about the team waiting, as it was while the Phoenix was a farm boss.
+    { name: "manual mode, team waiting", manual: true, teamWaitAt: true, monsters: [boss("s1", "skeletor", 300, 0, "main")], ticks: 2, events: { search: [] } },
 ];
 
 async function run(load, sc) {

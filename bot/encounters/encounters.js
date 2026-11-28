@@ -121,6 +121,15 @@ module.exports = function install(evs, deps) {
         // and the merchant stopped its round after 66 s).
         evs.publishScoutPlan();
         if (evs.searching) {
+            // /manual on during our own search: stop the search walk once (not again every tick - the player walks
+            // already); the search loop ends at its next check.
+            if (evs.manualOn()) {
+                if (!evs.searchManualStop) {
+                    evs.searchManualStop = true;
+                    try { stop(); } catch (e) { /* not walking */ }
+                }
+                return "busy";
+            }
             // A target boss in sight (the searched one or another): stop the walk, fight it.
             if (leads && !evs.searchAbort) {
                 const seen = evs.visibleBoss();
@@ -215,7 +224,9 @@ module.exports = function install(evs, deps) {
             const due = (cfg.search || []).find(function (name) {
                 return evs.policy(name) === "always" && Date.now() >= (evs.nextSearchAt[name] || 0) && !evs.nonstopRunner(name) && !evs.scoutTakes(name);
             });
-            if (due) {
+            // Not under /manual (v1.239.7): the player walks the leader - no team search, no search areas for the
+            // members. A runner (the mage's solo Phoenix) still starts: it walks only itself.
+            if (due && !evs.manualOn()) {
                 evs.searchBoss(due);
                 return "busy";
             }

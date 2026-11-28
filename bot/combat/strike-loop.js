@@ -43,7 +43,11 @@ module.exports = function install(ftr, deps) {
         const t = parent.entities && parent.entities[i.id];
         if (!t || t.dead || !is_in_range(t)) return false;
         if (targeting.doomed && targeting.doomed(t)) return false; // the next tick picks another
-        attack(t).then(function () { reduce_cooldown("attack", pingComp()); }).catch(function () {});
+        if (targeting.refusedNow && targeting.refusedNow(t)) { ftr.strikeIntent = null; return false; } // the server won't let us
+        attack(t).then(function () {
+            reduce_cooldown("attack", pingComp());
+            if (targeting.noteLanded) targeting.noteLanded(t);
+        }).catch(function (e) { if (targeting.noteRefused) targeting.noteRefused(t, e); });
         if (i.after) { try { i.after(t); } catch (e) { /* bookkeeping only */ } }
         return true;
     }

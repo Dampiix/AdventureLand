@@ -1,0 +1,38 @@
+{
+  "account": "viz",
+  "taken": "2026-11-27T07:11:00Z",
+  "purpose": "Morning after the night: the mage farmed Phoenix solo (00:25Z-07:11Z, 6 h 46 min); warrior, priest, ranger offline.",
+  "compareWith": "2026-11-27-0025-viz-night-start.json (00:25Z)",
+  "bot": "1.239.6-pilot (no deploy overnight)",
+  "VizMage": {
+    "level": "73 -> 73", "xp": "00:25 228172658, 07:11 421646559 / 510000000 (82.7 %)", "xp_gained": 193473901, "xp_per_hour": 28600000,
+    "gold": 10000, "luckm": "1.17 -> 1.12 (halloween2 expired)", "goldm": "1.05 -> 1.00",
+    "where": "EU IV, halloween (Phoenix round: main, halloween, cave)",
+    "conditions": "mluck, Lone Wolf, Welcome Back (x3, expires 2026-11-27 ~22:29Z), coop",
+    "gear": "unchanged (Loaded Die +0, Fiery Staff +7, shop armor +8, Winged Boots +7)",
+    "bag": "Wanderer's set swap (cap +1, breeches +2, attire/shoes/gloves +0), gstaff +3",
+    "rip": false
+  },
+  "phoenix": {
+    "tracker": "2026-11-26 16:00 274, 2026-11-27 07:11 577 (no reading at 00:25 - the night alone is not separable; the journal only reaches back to ~05:43Z)",
+    "journal_sample": "kills ~72-100 s after first sight, nobody else near; dps 579-909/s over 5 min",
+    "night_estimate": "~130 kills (~19/h) - ESTIMATE from XP: 193.5M at ~1.48M XP per kill (the 2026-11-26 solo run measured 29.7M/20 and 56.4M/38 kills, same buffs except halloween2); no kill log exists",
+    "next": "tracker 577 at 07:11:25Z is the baseline for today's kills/h"
+  },
+  "VizMerch": {
+    "gold": "63258604 -> 124764148 (+61.5M)",
+    "where_it_came_from": "6 Vitality Earrings +2 sold to ArchMerch at 10M each (US V x2, EU IV, US II, US V x2) = 60M; fighter gold credits 9.56M; spends 9.18M (mostly compound scrolls 6.4k)",
+    "budget": "gear pot 80794k free (night start 40418k), ladder (weapon) pot 17941k (333k); 24 h: in 74204k, fighters 10592k, sales/other 63612k, consumables 2441k, gear spent 19440k (10515k)",
+    "bag": "Loaded Die +0 x3 (unchanged - +1 for the mage still blocked by the 4M per-wish cap), Rugged helmet +0 (new), scroll1 x3, essence of fire 3",
+    "bag_free": "18 -> 26"
+  },
+  "bank": {
+    "source": "account bank snapshot (MCP get_bank, observed time unknown)",
+    "essenceoffire": "300 -> 453 (+153; +2 in the merchant's bag = +155, ~23/h)",
+    "embercore": "106 -> 134", "stormfeather": "7171 -> 8206", "gem0": "159 -> 175", "offeringp": "17 -> 19",
+    "feather0": "1 -> 3", "marketparcel": "98 -> 104", "cave_amber": "61 -> 61", "monstertoken": "169 -> 169",
+    "vitearring": "the +2 copies went to ArchMerch; +0 copies compounded",
+    "free_slots": "15 -> 31"
+  },
+  "note": "Most of the night's gold came from Vitality Earring +2 sales (60M of +61.5M). The gear pot doubled to ~81M - relevant for the income-based job limit planned for today."
+}

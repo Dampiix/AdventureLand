@@ -261,11 +261,22 @@ module.exports = function install(evs, deps) {
         return false;
     }
 
+    // The manual rules (/manual - ours or the leader's - or the cave in manual mode): the player walks the leader.
+    function manualOn() { return !!(deps.cave && deps.cave.active()); }
+
     async function searchBoss(name) {
         evs.searching = true;
         evs.searchAbort = null;
-        // Ends the search when a boss came into sight (tick() saw it and stopped the walk).
+        evs.searchManualStop = false;
+        // Ends the search when a boss came into sight (tick() saw it and stopped the walk), or under /manual
+        // (v1.239.7, player report 2026-11-27: the priest searched the Phoenix on at login after /manual) - not counted
+        // as a search, after /manual off the next one may start at once.
         const aborted = function () {
+            if (manualOn()) {
+                util.log("event", "search for " + name + " stopped - manual mode", "yellow");
+                if (!evs.searchManualStop) { evs.searchManualStop = true; try { stop(); } catch (e) { /* not walking */ } }
+                return true;
+            }
             if (!evs.searchAbort) return false;
             util.log("event", evs.searchAbort + " in sight - " + (evs.searchAbort === name ? "found" : "search for " + name + " paused"), "green");
             if (evs.searchAbort === name) searchLater(name); // found: the next search counts from now
@@ -349,6 +360,7 @@ module.exports = function install(evs, deps) {
         scoutTakes: scoutTakes,
         publishScoutPlan: publishScoutPlan,
         searchLater: searchLater,
+        manualOn: manualOn,
         respawnLater: respawnLater,
         spawnSpots: spawnSpots,
         splitAreas: splitAreas,
