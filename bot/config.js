@@ -21,7 +21,7 @@ function setWishes(name, entry) {
 }
 
 const config = {
-    version: "1.240.5-pilot",
+    version: "1.240.6-pilot",
 
     // One account per player (2026-11-25, docs/architecture/team-config.md). A new character goes into
     // account.characters; who plays together is leader + team. How a character was started decides its mode: the leader
@@ -101,9 +101,9 @@ const config = {
         skip: ["firestars"],
         materials: {
             // Fire weapons go to +8 before the Fiery Gloves and Ember Seals get any essence (workshop.materialHold).
-            // upTo 7 (player decision 2026-11-25): +8 burnt every copy (14 % per step with High scrolls, ~0.5 % from +0) - every
-            // fighter has its +7 already, so the goal rests and the essence is hoarded until we push +8 with grace / Primlings.
-            essenceoffire: { upTo: 7, budget: "ladder", deliver: "better", buyCopies: false, extra: [] },
+            // upTo 8 (player decision 2026-11-28, v1.240.6): the upgrade strategy (copy values, Rare/Legendary scrolls,
+            // Primlings by shadow price) now guards the copies. Was upTo 7 (2026-11-25): +8 burnt every copy with High scrolls.
+            essenceoffire: { upTo: 8, budget: "ladder", deliver: "better", buyCopies: false, extra: [] },
             mbones: {
                 upTo: 7, budget: "goals", deliver: "better", buyCopies: true,
                 sources: ["maceofthedead", "staffofthedead", "bowofthedead", "daggerofthedead"], // not the Sword of the Dead: kept, never Bones
@@ -346,7 +346,7 @@ const config = {
             mage: ["staff", "staffofthedead", "firestaff"],
         },
         // Highest level the list items are upgraded to (per item, else default).
-        weaponCaps: { default: 7, fireblade: 7, firestaff: 7, firebow: 7 }, // fire weapons capped at +7 (2026-11-25, see materialGoals)
+        weaponCaps: { default: 7, fireblade: 8, firestaff: 8, firebow: 8 }, // fire weapons to +8 (2026-11-28, see materialGoals)
         // Crafted only when every ingredient is in stock (never a reason to farm; market.buy keeps materials coming) - the
         // ladder round counts these as bases it can get.
         craftFromStock: ["wcap", "wattire", "wbreeches", "wgloves", "wshoes"],
@@ -357,8 +357,9 @@ const config = {
             { slot: "mainhand", item: "pouchbow", to: 7, carry: true, for: "ranger", how: "craft: bow + Pouch of Poof" },
             { slot: "offhand", item: "alloyquiver", to: 0, carry: true, for: "ranger", how: "drop: targetrons 1:4,000" },
             // Warrior Agitate mode: two orange Lolipop Maces carried; green ones stand in (weapons: gearPlan.weapons).
-            { slot: "mainhand", item: "ololipop", to: 7, carry: true, count: 2, for: "warrior", how: "drop: Jr." },
-            { slot: "mainhand", item: "glolipop", to: 7, carry: true, count: 2, insteadOf: "ololipop", for: "warrior", how: "drop: Green Jr." },
+            // to 8 since v1.240.6 (player decision 2026-11-28): the upgrade strategy values each copy by Jr.'s respawn.
+            { slot: "mainhand", item: "ololipop", to: 8, carry: true, count: 2, for: "warrior", how: "drop: Jr." },
+            { slot: "mainhand", item: "glolipop", to: 8, carry: true, count: 2, insteadOf: "ololipop", for: "warrior", how: "drop: Green Jr." },
             // Mage Blaster (classes.mage.blaster), carried. to: 0 - upgraded by hand with Primlings, never by the workshop.
             { slot: "mainhand", item: "gstaff", to: 0, carry: true, for: "mage", how: "craft: staff +8 + Essence of Greed (crafted 2026-11-23)" },
         ],
@@ -470,21 +471,21 @@ const config = {
         classes: {
             warrior: {
                 modes: {
-                    single: { mainhand: [["blade", 8], ["swordofthedead", 7], ["fireblade", 7]], offhand: [["blade", 8], ["swordofthedead", 7], ["fireblade", 7]] },
-                    aoe: { mainhand: [["glolipop", 7], ["ololipop", 7], ["vhammer", null, "found"]], offhand: [["glolipop", 7], ["ololipop", 7]],
+                    single: { mainhand: [["blade", 8], ["swordofthedead", 7], ["fireblade", 8]], offhand: [["blade", 8], ["swordofthedead", 7], ["fireblade", 8]] },
+                    aoe: { mainhand: [["glolipop", 8], ["ololipop", 8], ["vhammer", null, "found"]], offhand: [["glolipop", 8], ["ololipop", 8]],
                         note: "Missing Vampiric Hammer: a second Lolipop. Missing orange Lolipop: the green one." },
                 },
                 rules: ["Armor: shop pieces and the Rugged set leapfrog on the ladder - whatever the evaluation rates higher is worn (gear plan v3).", "Swords of the Dead +5/+6/+7 as steps until the Fiery Blades +7 (2026-11-21; was: no Swords of the Dead, 2026-11-19)."],
             },
             ranger: {
                 modes: {
-                    single: { mainhand: [["bow", 8], ["hbow", null, "craft"], ["firebow", 7], ["crossbow", null, "found"]], offhand: [["quiver", 8], ["t2quiver", 7]] },
+                    single: { mainhand: [["bow", 8], ["hbow", null, "craft"], ["firebow", 8], ["crossbow", null, "found"]], offhand: [["quiver", 8], ["t2quiver", 7]] },
                     aoe: { mainhand: [["pouchbow", 7, "craft"]], offhand: [["alloyquiver", null, "found"]], note: "Held in the bag for a later AoE mode." },
                 },
             },
             priest: {
                 modes: {
-                    single: { mainhand: [["staff", 8], ["firestaff", 7], ["staffofthedead", 7], ["lmace", null, "found"]], offhand: [["wbook0", 4], ["scribeorb", 3, "craft"], ["laughingbook", 0, "craft"]],
+                    single: { mainhand: [["staff", 8], ["firestaff", 8], ["staffofthedead", 7], ["lmace", null, "found"]], offhand: [["wbook0", 4], ["scribeorb", 3, "craft"], ["laughingbook", 0, "craft"]],
                         note: "Shield M, Rabbit's Foot, the Wanderer's set and a Clover Stud are the luck swap set (classes.priest.luckSwap)." },
                 },
             },
@@ -497,14 +498,14 @@ const config = {
             },
             mage: {
                 modes: {
-                    single: { mainhand: [["staff", 8], ["firestaff", 7]], offhand: [["wbook0", 4], ["scribeorb", 3, "craft"], ["laughingbook", 0, "craft"]] },
+                    single: { mainhand: [["staff", 8], ["firestaff", 8]], offhand: [["wbook0", 4], ["scribeorb", 3, "craft"], ["laughingbook", 0, "craft"]] },
                     aoe: { mainhand: [["gstaff", 3, "craft"], ["sparkstaff", null, "found"]], offhand: [] }, // the Blaster takes both hands
                 },
             },
             paladin: {
                 modes: {
                     single: { mainhand: [["mace", 8], ["maceofthedead", 9, "craft"], ["concordmace", 9]], offhand: [["wshield", 6], ["cave_counterweight", 7, "craft"]] },
-                    aoe: { mainhand: [["glolipop", 7], ["ololipop", 7], ["vhammer", null, "found"]], offhand: [["wshield", 6], ["exoarm", null, "found"]] },
+                    aoe: { mainhand: [["glolipop", 8], ["ololipop", 8], ["vhammer", null, "found"]], offhand: [["wshield", 6], ["exoarm", null, "found"]] },
                 },
                 rules: ["Armor: shop pieces and the Rugged set on the ladder, like the warrior (gear plan v3)."],
             },
@@ -522,7 +523,7 @@ const config = {
             graceWindow: 0.25,     // grace farming only when the chance is at most this far below the floor
             // No floor (like shop gear): copies come from boxes we hold in numbers.
             free: ["helmet1", "gloves1", "pants1", "coat1", "shoes1",
-                "ololipop", "glolipop"], // Lolipop Maces up to +7 like shop gear: (Green) Jr. drops one or two per kill
+                "ololipop", "glolipop"], // Lolipop Maces: no floor; the scroll choice weighs their copy value (replaceHours)
             // Up to Legendary (Crun, 480M) since v1.240.1 (upgrade strategy R1): the scroll choice weighs it like the others.
             maxScrollGrade: 3,
             // Only with scrollChoice off: the High scroll from this level (drop weapons / shop gear and armor).

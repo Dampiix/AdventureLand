@@ -1,6 +1,6 @@
 # Upgrade strategy: which path per step, valued by replaceability (plan, 2026-11-27)
 
-Status: **built on the branch `upgrade-strategy` (v1.240.0 - v1.240.5-pilot, 2026-11-28), not deployed, not merged.** Was: draft. Design talks 2026-11-25 and 2026-11-27 with the player; the rules below marked
+Status: **built on the branch `upgrade-strategy` (v1.240.0 - v1.240.6-pilot, 2026-11-28), deployed for a live test 2026-11-28, not merged.** Was: draft. Design talks 2026-11-25 and 2026-11-27 with the player; the rules below marked
 *decided* are agreed, the ones marked *open* are not. Simulator: `scripts/sim-upgrades.cjs` (exact server formulas).
 The income-based job limit (R7) comes last, once these rules exist.
 
@@ -131,7 +131,7 @@ buying Primlings by hand should make the bot use more.
   one job at a time, so its waiting days overstate the delay (the merchant works other jobs meanwhile).
 - Today's jobs (`--now --stock 22`, snapshot 2026-11-28). The workshop never risks worn gear or a fighter's bag, so
   jobs start from new +0 copies; the one Blaster (the mage's) is not upgraded at all. Fire weapons (crafted from essence,
-  goal +8 - today `materialGoals.essenceoffire.upTo` is 7): High scrolls to +5, Rare from +5, Primlings on +6 -> +7
+  goal +8 - `materialGoals.essenceoffire.upTo` raised to 8 in v1.240.6): High scrolls to +5, Rare from +5, Primlings on +6 -> +7
   (42 %) and +7 -> +8 (25 %). Lolipop Mace from the bank's +0: Primlings from +4 -> +5 on, +7 -> +8 High + Primling
   29 %. Threshold 11.1M.
 - Finding for R7: even with Legendary + Primling, Blaster +5 burns ~1.6 copies per finished one - roughly a 35-40 %
@@ -192,7 +192,7 @@ the values the bot already keeps, as they are at the moment of the decision:
 
 ## Build steps (done on `upgrade-strategy`, each its own version; tests: `scripts/test-upgrade-strategy.cjs`)
 
-1. v1.240.0 copy values (R2) - 2. v1.240.1 delay penalty + Legendary (R1/R3) - 3. v1.240.2 waiting instead of a worse scroll (R4) - 4. v1.240.3 savings pot (R5) - 5. v1.240.4 Primlings (R6) - 6. v1.240.5 no cap per wish (R7). Not covered by a test: the walk to Crun and a real Legendary purchase, an attempt with a Primling in the game. The plan as written before the build:
+1. v1.240.0 copy values (R2) - 2. v1.240.1 delay penalty + Legendary (R1/R3) - 3. v1.240.2 waiting instead of a worse scroll (R4) - 4. v1.240.3 savings pot (R5) - 5. v1.240.4 Primlings (R6) - 6. v1.240.5 no cap per wish (R7) - 7. v1.240.6 goals: fire weapons (`materialGoals.essenceoffire.upTo`, `weaponCaps`) and the carried Lolipop Maces to +8 (player 2026-11-28). Not covered by a test: the walk to Crun and a real Legendary purchase, an attempt with a Primling in the game. The plan as written before the build:
 
 1. Copy values by R2 (base hours per item, config list for what data cannot give) in `scrolls.js copyValue`.
 2. Path choice by R1 + R3 in `bestScroll` / the compound twin, Legendary scrolls included (`maxScrollGrade` 3, a buy
