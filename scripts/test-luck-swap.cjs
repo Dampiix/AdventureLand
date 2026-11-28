@@ -37,6 +37,8 @@ function world(ctype, name, items, slots, tweak) {
     g.is_on_cooldown = () => false;
     g.parent = { calculate_item_properties: (it) => Object.assign({}, G.items[it.name] || {}), entities: {}, socket: { on: () => {}, off: () => {} } };
     g.set_message = () => {}; g.game_log = () => {};
+    // The game's item properties, simplified: base + upgrade x level (enough for the weapon steps).
+    g.calculate_item_properties = (it) => { const d = G.items[it.name] || {}, o = {}; ["attack", "str", "dex", "int", "frequency"].forEach(k => { o[k] = (d[k] || 0) + ((d.upgrade || {})[k] || 0) * (it.level || 0); }); return o; };
     Object.keys(require.cache).filter(k => /[\\/]bot[\\/](gear|lib)[\\/]/.test(k)).forEach(k => delete require.cache[k]);
     const util0 = require(path.join(root, "bot", "lib", "util.js"));
     const util = Object.assign({}, util0, { log: (tag, text) => calls.push(["log", tag, text]), status: () => {} });
@@ -135,6 +137,22 @@ const swaps = calls => calls.filter(c => c[0] === "equip_batch");
     w = world("warrior", "VizWar", [item("ololipop", 7), item("ololipop", 0)], { mainhand: item("ololipop", 8), offhand: item("ololipop", 8) }, lol8);
     NOW += 1000; w.gear.tick(); await settle(); NOW += 30000; w.gear.tick(); await settle();
     check(keepOf(w) === "ololipop+7:give, ololipop+0:give", "two +8 worn: the +7 and the +0 may go (" + keepOf(w) + ")");
+
+    // ---- carried weapons step by step (v1.240.11, player decision 2026-11-28: damage only, betterWeapons.margin) ----
+    const lolWish = (bag, slots) => {
+        const x = world("warrior", "VizWar", bag, slots); character.str = 280; character.frequency = 1.1; // the live warrior
+        NOW += 600000; x.gear.tick(); return settle().then(() => ((x.calls.find(c => c[0] === "wishes") || [])[1] || "").split(",").filter(n => /^ololipop/.test(n)).join(","));
+    };
+    let lw = await lolWish([item("ololipop", 0)], { mainhand: item("glolipop", 7), offhand: item("fireblade", 7) });
+    check(lw === "ololipop+1", "green +7 worn, orange +0 in the bag: the next orange step is +1 (" + lw + ")");
+    lw = await lolWish([item("ololipop", 5)], { mainhand: item("glolipop", 7), offhand: item("fireblade", 7) });
+    check(lw === "ololipop+6", "green +7 and orange +5: the next orange step is +6 (" + lw + ")");
+    lw = await lolWish([], { mainhand: item("fireblade", 7), offhand: item("fireblade", 7) });
+    check(lw === "ololipop+0", "no Lolipop at all: any orange copy helps, +0 first (" + lw + ")");
+    lw = await lolWish([item("ololipop", 7), item("ololipop", 7)], { mainhand: item("fireblade", 7), offhand: item("fireblade", 7) });
+    check(lw === "", "two orange +7: no Lolipop wish (" + lw + ")");
+    lw = await lolWish([item("ololipop", 7)], { mainhand: item("glolipop", 7), offhand: item("fireblade", 7) });
+    check(lw === "ololipop+7", "one orange +7 and the green +7: the second orange must beat the green +7 by 3 % (" + lw + ")");
 
     // ---- the mage's trigger (classes/mage/mage.js) ----
     const trig = [];

@@ -185,6 +185,36 @@ module.exports = function install(gr, deps) {
         });
         return bag.slice(0, left).includes(item);
     }
+    // Carried weapons step by step (v1.240.11, player decision 2026-11-28, like the material goals' "better" delivery
+    // of 2026-11-22): the wish asks for the first level whose copy beats the weakest copy we keep for this chain (the
+    // `count` strongest of its copies and its stand-in's, worn or in the bag; a missing one counts as nothing) by
+    // workshop.betterWeapons.margin - damage only (main stat + attack + frequency, gr.powerParts; splash is not
+    // counted, player choice). Delivered there, the next wish aims higher; the copy it replaces goes back once we hold
+    // better ones (isReserved). The stand-in chain (insteadOf) and non-weapons keep the finished-piece wish.
+    function carryStepLevel(steps, w) {
+        const top = w.level || 0;
+        const def = G.items[w.name];
+        if (!def || def.type !== "weapon" || steps.insteadOf || top <= 0) return top;
+        const main = gr.mainStat();
+        const mainVal = Math.max(1, character[main] || 1), atk = gr.weaponAttack(), freq = Math.max(0.1, character.frequency || 1);
+        const power = function (it) {
+            const p = gr.powerParts(gr.propsOf({ name: it.name, level: it.level || 0, stat_type: it.stat_type }), main);
+            return p.stat / mainVal + p.atk / atk + p.freq / freq;
+        };
+        // Names of this chain and of every stand-in for it.
+        const names = steps.map(function (s) { return s.name; });
+        classChains().forEach(function (c) {
+            if (c.insteadOf && names.includes(c.insteadOf)) c.forEach(function (s) { if (!names.includes(s.name)) names.push(s.name); });
+        });
+        const held = carriedItems().filter(function (it) { return names.includes(it.name); }).map(power).sort(function (a, b) { return b - a; });
+        const n = steps.count || 1;
+        const weakest = held.length >= n ? held[n - 1] : 0;
+        const margin = 1 + ((((config.workshop || {}).betterWeapons) || {}).margin || 0);
+        for (let l = 0; l < top; l++) {
+            if (power({ name: w.name, level: l }) > weakest * margin) return l;
+        }
+        return top;
+    }
     // Wish for a carried chain: the first step no copy in the bag reaches yet.
     function carryWish(steps) {
         if (steps.whenWorn && !wornReaches(steps.whenWorn)) return null;
@@ -195,7 +225,7 @@ module.exports = function install(gr, deps) {
         if (done >= carryNeed(steps)) return null;
         const best = Math.max(0, progress[done] || 0); // the furthest copy that is not finished yet
         const w = steps[Math.min(best, steps.length - 1)];
-        const wish = { name: w.name, level: w.level || 0, full: true }; // only the finished piece is useful
+        const wish = { name: w.name, level: carryStepLevel(steps, w), full: true }; // only the finished piece (or step) is useful
         if (carryNeed(steps) > 1) wish.count = carryNeed(steps);
         return wish;
     }
