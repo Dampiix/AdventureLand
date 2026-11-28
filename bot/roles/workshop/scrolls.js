@@ -381,7 +381,16 @@ module.exports = function install(wks, deps) {
         rows.forEach(function (r) { r.unknown.forEach(function (n) { if (!ask.includes(n)) ask.push(n); }); });
         // ... and the drop costs ownCost lacks (buy orders, Ponty limits).
         Object.keys(wks.costAsk).forEach(function (n) { if (!ask.includes(n) && G.items[n]) ask.push(n); });
-        if (ask.length && config.leader) comms.send(config.leader, "timesfor", { list: ask });
+        // The leader answers 15 items per question (v1.240.23): the least recently asked go first, so every item gets its
+        // turn. The list kept its order before - the fire weapons sat behind the first 15 and their boss times never came.
+        const asked = wks.askedAt || (wks.askedAt = {});
+        // Up to three questions per report (45 items).
+        const order = ask.map(function (n, i) { return { n: n, i: i }; })
+            .sort(function (a, b) { return (asked[a.n] || 0) - (asked[b.n] || 0) || a.i - b.i; })
+            .slice(0, 45).map(function (x) { return x.n; });
+        const now = Date.now();
+        order.forEach(function (n) { asked[n] = now; });
+        for (let b = 0; b < order.length && config.leader; b += 15) comms.send(config.leader, "timesfor", { list: order.slice(b, b + 15) });
         const goldOnly = rows.filter(function (r) { return r.farmH === 0 && !r.unknown.length && r.gold > 0 && r.gain > 0; });
         const perGold = goldOnly.reduce(function (m, r) { return Math.max(m, r.gain / r.gold); }, 0);
         wks.bestPerGold = perGold || wks.bestPerGold;

@@ -285,5 +285,23 @@ Date.now = realNow;
     check(pick(v, "fireblade", 3) === "scroll2" && pick(v, "fireblade", 2) === "scroll1", "with 2.39M/h: High to +3, Rare from +3");
 }
 
+// ---- v1.240.23: the time questions rotate - the leader answers 15 per question, the least recently asked go first ----
+{
+    const sent = [];
+    const v = workshop({ bankSnapshot: { at: 1, items: [] }, nextValueAt: 0, fighters: () => [], fighterValues: {}, valueCache: {},
+        goalBudget: () => ({ hours: 24, fighters: 0, earned: 0 }) });
+    const cfgc = JSON.parse(JSON.stringify(config)); cfgc.leader = "VizPri"; cfgc.gearPlan = config.gearPlan;
+    cfgc.workshop.valueReport = { enabled: true, everyMs: 1 };
+    require(path.join(root, "bot", "roles", "workshop", "scrolls.js"))(v, { config: cfgc, util: { log: function () {} }, comms: { send: (to, type, data) => { if (type === "timesfor") sent.push(data.list); } } });
+    const names = Object.keys(G.items).filter(n => G.items[n].type === "weapon").slice(0, 60);
+    names.forEach(n => { v.costAsk[n] = true; });
+    v.valueReport();
+    const first = [].concat.apply([], sent);
+    check(sent.length === 3 && sent.every(l => l.length === 15) && first.join() === names.slice(0, 45).join(), "60 open questions: three questions of 15, in order");
+    sent.length = 0; v.nextValueAt = 0; v.valueReport();
+    const second = [].concat.apply([], sent);
+    check(second.slice(0, 15).join() === names.slice(45).join(), "the next report asks the 15 not asked yet first: " + second.slice(0, 3).join(", ") + " ...");
+}
+
 console.log(failed ? failed + " FAILED" : "all passed");
 process.exit(failed ? 1 : 0);
