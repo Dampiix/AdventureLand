@@ -351,6 +351,8 @@ module.exports = function install(wks, deps) {
             // so they never beat XP. The Winged Boots' feathers carried their wish's gain.
             (wks.ladderHunts ? wks.ladderHunts(f) : []).forEach(function (h) {
                 if (list.some(function (w) { return w.name === h.name; })) return;
+                // Comes out of boxes we hold (Rugged pieces from our Armor Boxes, v1.240.29): opened, not farmed.
+                if (wks.heldBoxFor && wks.heldBoxFor(h.name)) return;
                 const v = wishValue(f, { name: h.name, level: h.level, gain: h.gain, stat: h.stat }, goldPerHour);
                 if (v) rows.push(v);
             });

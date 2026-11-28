@@ -71,5 +71,18 @@ l = leader({ phoenix: 1 });
 d = ask(l, ["fireblade"]);
 check(Math.abs(d.times.fireblade - 3600 / ((3600 / (32 + 300)) * 0.04)) < 2, "map bosses unchanged (Phoenix: respawn + 5 min)");
 
+// ---- v1.240.29: exchange chains - the guide's "farm Raw Emeralds" step counts with the chance an emerald becomes the item ----
+{
+    const route = { monster: "tortoise", map: "main", cycle: 10 };
+    globalThis.get_progression = (q) => (q && q.goal ? { rows: [{ action: { kind: "farm", name: "gem0", route: route, rate: 0.00007 } }] } : { rows: [], routes: [] });
+    const l2 = leader({});
+    const d2 = ask(l2, ["helmet1", "starkillers", "gem0"]);
+    const pBox = 0.1923, pHelm = 0.2272, pStar = 0.00005;
+    check(Math.abs(d2.times.gem0 - 10 / 0.00007) < 50, "Raw Emerald itself: the guide's rate (" + Math.round(d2.times.gem0 / 3600) + " h per emerald)");
+    check(d2.times.helmet1 > d2.times.gem0 * 20 && d2.times.helmet1 < d2.times.gem0 * 26, "Rugged Helmet: ~23 emeralds per helmet (" + (d2.times.helmet1 / d2.times.gem0).toFixed(1) + "x the emerald time)");
+    check(!d2.times.starkillers || d2.times.starkillers > d2.times.gem0 * 90000, "Star Killer's Pants: ~100,000 emeralds - practically never (" + (d2.times.starkillers ? (d2.times.starkillers / d2.times.gem0).toFixed(0) + "x" : "no time") + ")");
+    globalThis.get_progression = () => ({ rows: [], routes: [] });
+}
+
 globalThis.setInterval = realInterval;
 console.log(failed ? failed + " FAILED" : "all passed");

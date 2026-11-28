@@ -131,12 +131,16 @@ module.exports = function createDrops(deps) {
             if (!a || a.kind !== "farm" || !a.route || a.blocked || !G.monsters[a.route.monster]) return;
             // The guide's plain XP row (no item, no rate) says nothing about this drop.
             if (!(a.rate > 0) && !(a.meanSeconds > 0)) return;
+            // A step for another item (the guide's "farm Raw Emeralds" for a Rugged Helmet): its rate times the chance that
+            // one of those becomes ours (v1.240.29) - none, no route.
+            const share = a.name && a.name !== need.name ? chainShare(a.name, need.name) : 1;
+            if (!(share > 0)) return;
             // Seconds per copy: the team's kill cycle divided by the drop rate (guide's own
             // numbers; one roll per kill, however many of us hit it).
             const cycle = teamCycle(a.route);
             const perCopy = (a.rate > 0 && cycle
                 ? cycle / a.rate
-                : a.meanSeconds * (cycle && a.route.cycle > 0 ? cycle / a.route.cycle : 1) / Math.max(1, need.copies)) / luck;
+                : a.meanSeconds * (cycle && a.route.cycle > 0 ? cycle / a.route.cycle : 1) / Math.max(1, need.copies)) / luck / share;
             list.push({ monster: a.route.monster, map: a.route.map, perCopy: perCopy, xp: xpRate(a.route) });
         };
         (advice && advice.rows || []).forEach(function (row) {
@@ -159,55 +163,66 @@ module.exports = function createDrops(deps) {
         });
     }
 
-    // Per-kill chance of `name` from every monster on a map (G.drops.maps: map-wide drops,
-    // directly or through a table such as statring). { map: rate }
+    // Chance that ONE unit of `from` ends up as `to` (v1.240.29, player decision 2026-11-28): exchange tables (an item
+    // with e: that many units per exchange) and "open" sub-tables, followed up to 3 steps, the shares multiplied - a Raw
+    // Emerald is an Armor Box at 19.2 %, an Armor Box a Rugged Helmet at 22.7 % (~23 emeralds per helmet) but a Star
+    // Killer's Pants at 0.005 % (~100,000). 1 for `to` itself, 0 without a way. Before, the leader took the guide's first
+    // step (farm Raw Emeralds) as if every emerald were the item, and the team farmed tortoises for Star Killer's Pants.
+    const shareMemo = {};
+    function tableShare(table, to, depth) {
+        if (!Array.isArray(table) || depth > 3) return 0;
+        const total = table.reduce(function (s, d) { return s + (d && d[0] > 0 ? d[0] : 0); }, 0);
+        if (!(total > 0)) return 0;
+        let p = 0;
+        table.forEach(function (d) {
+            if (!d || !(d[0] > 0)) return;
+            const w = d[0] / total;
+            if (d[1] === "open") p += w * tableShare(G.drops[d[2]], to, depth + 1);
+            else p += w * (typeof d[2] === "number" ? d[2] : 1) * chainShare(d[1], to, depth + 1);
+        });
+        return p;
+    }
+    function chainShare(from, to, depth) {
+        if (from === to) return 1;
+        depth = depth || 0;
+        if (depth > 3) return 0;
+        const k = from + ">" + to + ">" + depth;
+        if (k in shareMemo) return shareMemo[k];
+        const def = G.items[from];
+        const v = def && def.e && Array.isArray(G.drops && G.drops[from]) ? tableShare(G.drops[from], to, depth) / def.e : 0;
+        shareMemo[k] = v;
+        return v;
+    }
+    // One drop entry ([chance, item, quantity] or [chance, "open", table]) as copies of `name` per roll.
+    function entryShare(d, name) {
+        if (!Array.isArray(d) || !(d[0] > 0)) return 0;
+        return d[0] * (d[1] === "open" ? tableShare(G.drops[d[2]], name, 1) : (typeof d[2] === "number" ? d[2] : 1) * chainShare(d[1], name));
+    }
+
+    // Per-kill chance of `name` from every monster on a map (G.drops.maps: map-wide drops, directly or through tables
+    // and exchanges - Raw Emeralds on main). { map: rate }
     function mapDropRates(name) {
         const rates = {};
         const maps = (G.drops && G.drops.maps) || {};
         Object.keys(maps).forEach(function (map) {
             (maps[map] || []).forEach(function (d) {
-                if (!Array.isArray(d) || !(d[0] > 0)) return;
-                let share = 0;
-                if (d[1] === name) share = 1;
-                else if (d[1] === "open" && Array.isArray(G.drops[d[2]])) {
-                    const table = G.drops[d[2]];
-                    const total = table.reduce(function (s, x) { return s + (x && x[0] > 0 ? x[0] : 0); }, 0);
-                    const weight = table.reduce(function (s, x) { return s + (x && x[1] === name ? x[0] : 0); }, 0);
-                    if (total > 0) share = weight / total;
-                }
-                if (share > 0) rates[map] = (rates[map] || 0) + d[0] * share;
+                const r = entryShare(d, name);
+                if (r > 0) rates[map] = (rates[map] || 0) + r;
             });
         });
         return rates;
     }
 
-    // Per-kill chance of `name` from each monster: direct drops plus one exchange step
-    // (e.g. 40 Leather -> Cape with 20 of 21.5 weight). { monster: rate }
+    // Per-kill chance of `name` from each monster: direct drops and exchange chains (chainShare: 40 Leather -> Cape,
+    // Raw Emerald -> Armor Box -> Rugged Helmet). { monster: rate }
     function dropRates(name) {
         const rates = {};
-        const add = function (monster, rate) { if (rate > 0) rates[monster] = (rates[monster] || 0) + rate; };
         const monsters = (G.drops && G.drops.monsters) || {};
-        const perKill = function (item) {
-            const out = {};
-            Object.keys(monsters).forEach(function (m) {
-                (monsters[m] || []).forEach(function (d) {
-                    if (d && d[1] === item) out[m] = (out[m] || 0) + d[0] * (typeof d[2] === "number" ? d[2] : 1);
-                });
+        Object.keys(monsters).forEach(function (m) {
+            (monsters[m] || []).forEach(function (d) {
+                const r = entryShare(d, name);
+                if (r > 0) rates[m] = (rates[m] || 0) + r;
             });
-            return out;
-        };
-        const direct = perKill(name);
-        Object.keys(direct).forEach(function (m) { add(m, direct[m]); });
-        Object.keys(G.drops || {}).forEach(function (source) {
-            const table = G.drops[source];
-            const def = G.items[source];
-            if (!Array.isArray(table) || !def || !def.e) return;
-            const total = table.reduce(function (s, d) { return s + (d && d[0] > 0 ? d[0] : 0); }, 0);
-            const weight = table.reduce(function (s, d) { return s + (d && d[1] === name ? d[0] : 0); }, 0);
-            if (!(total > 0) || !(weight > 0)) return;
-            const share = weight / total / def.e;
-            const from = perKill(source);
-            Object.keys(from).forEach(function (m) { add(m, from[m] * share); });
         });
         return rates;
     }
