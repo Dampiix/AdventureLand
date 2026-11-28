@@ -1017,6 +1017,7 @@ A delivered wish is not fulfilled again for 6 h (rings and earrings excepted).
 - **Upgrading:** step by step at the upgrade NPC.
   - **Stat:** a wished stat scroll is applied before the step into the next grade, while it is cheaper.
   - **Scroll choice** (`workshop.scrollChoice`): per step, the scroll with the lowest expected gold, (scroll + (1 − chance) × value of the copy) / chance, with the server's chance formulas.
+  - **Copy values from replacement time** (v1.240.0, upgrade strategy R2, [upgrade-strategy.md](docs/architecture/upgrade-strategy.md); being built on the `upgrade-strategy` branch): a +0 copy is worth its cheapest way back - an NPC shop, farming it (the leader's drop hours × the team gold per hour given up there), crafting it (ingredients the same way, e.g. a Fiery Staff = Staff + Essence of Fire + 20k), or `workshop.replaceHours` for drops the guide has no route for (Lolipop Maces: Jr. 7.2 h, Green Jr. 14.4 h); at least the game value × 3. The farm hours inside a copy are carried along per level (`copyHours`) for the delay penalty of the next step. The price of an hour: the leader's drop cost basis (team gold per hour on its normal spot), else the fighters' handovers.
   - **No risk floors** (`workshop.risk` all 0): every step is tried; a failure only costs the copy.
   - **Mass Production** is cast first.
 

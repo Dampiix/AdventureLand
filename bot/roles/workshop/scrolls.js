@@ -55,20 +55,91 @@ module.exports = function install(wks, deps) {
     // What a copy of name +level is worth to us when a step fails: a sellTo price for that level
     // (we would sell it for that), else built up from its base with the cheapest scrolls. Base (+0):
     // sellTo price, NPC price, drop hours x team gold/h (dropCosts), else scrollChoice.unknownValue.
+    // ---- copy values from replacement time (upgrade strategy R2, docs/architecture/upgrade-strategy.md) -----------
+    // A +0 copy is { gold, hours } of its cheapest way back: the gold a new one costs plus the farm hours it takes.
+    // Live values (player 2026-11-28): the leader's drop hours per item (wks.dropTimes, seconds per copy at its best
+    // spot) and the team gold per hour given up there (wks.dropCosts) - the lost farming, in gold. The hours are
+    // carried along for the delay penalty (R3, copyHours). Stock is not counted (player 2026-11-27).
+    // Ways back: an NPC shop (0 h), farming it, crafting it (ingredients the same way), workshop.replaceHours (drops
+    // the guide has no route for, e.g. timer bosses).
+    function sellToRule(name, level) {
+        return ((((config.market || {}).sellTo || {}).items) || []).find(function (r) { return r.item === name && (r.level || 0) === level; });
+    }
+    // The team's gold per hour on its normal spot (the leader's drop cost basis), else the fighters' handovers per hour.
+    function teamGoldPerHour() {
+        const b = wks.dropBasis;
+        if (b && b.goldH > 0) return b.goldH;
+        try { return farmGoldPerHour(wks.goalBudget()) || 0; } catch (e) { return 0; }
+    }
+    function dropWay(name) {
+        const t = wks.dropTimes[name], h = wks.dropCosts[name];
+        if (!t || typeof h !== "number") wks.costAsk[name] = true; // asked with the next value report ("timesfor")
+        if (!t || !wks.farmable(name) || typeof h !== "number") return null;
+        return { gold: t / 3600 * h, hours: t / 3600, how: "farm" };
+    }
+    function baseWay(name, depth) {
+        const def = G.items[name];
+        if (!def) return null;
+        if (wks.sellerOf(name)) return { gold: def.g || 0, hours: 0, how: "shop" };
+        const ways = [];
+        const d = dropWay(name);
+        if (d) ways.push(d);
+        const rh = (cfg.replaceHours || {})[name];
+        if (typeof rh === "number" && rh > 0) ways.push({ gold: 0, hours: rh, how: "config" });
+        const recipe = G.craft && G.craft[name];
+        if (recipe && (depth || 0) < 3) {
+            let gold = recipe.cost || 0, hours = 0, ok = true;
+            (recipe.items || []).forEach(function (it) {
+                if (!ok) return;
+                const q = it[0], n = it[1], lv = it[2] || 0;
+                if (lv > 0) { gold += q * copyValue(n, lv); hours += q * copyHours(n, lv); return; } // e.g. the Blaster's Staff +8
+                const w = baseWay(n, (depth || 0) + 1);
+                if (!w) { ok = false; return; }
+                gold += q * w.gold;
+                hours += q * w.hours;
+            });
+            if (ok) ways.push({ gold: gold, hours: hours, how: "craft" });
+        }
+        if (!ways.length) return null;
+        const gh = teamGoldPerHour();
+        ways.sort(function (a, b) { return (a.gold + a.hours * gh) - (b.gold + b.hours * gh); });
+        return ways[0];
+    }
+    // Farm hours inside one copy of name +level: the +0 copy's hours, and per step every copy a failure burns
+    // (upgrade: hours / p per success, compound: 3 x hours / p) with the scroll the workshop would choose.
+    function copyHours(name, level, memo) {
+        memo = memo || {};
+        const key = "h" + level;
+        if (memo[key] !== undefined) return memo[key];
+        let h;
+        if (sellToRule(name, level)) h = 0; // we would sell it for that price: gold only
+        else if (level <= 0) { const w = baseWay(name); h = w ? w.hours : 0; }
+        else {
+            const below = copyHours(name, level - 1, memo);
+            if (!below) h = 0;
+            else {
+                const compound = !!G.items[name].compound;
+                const s = bestScroll(name, level - 1, compound, 0, copyValue(name, level - 1, memo));
+                h = (compound ? 3 : 1) * below / Math.max(s.p || 0, 0.01);
+            }
+        }
+        memo[key] = h;
+        return h;
+    }
     function copyValue(name, level, memo) {
         memo = memo || {};
         if (memo[level] !== undefined) return memo[level];
         const def = G.items[name];
-        const rule = ((((config.market || {}).sellTo || {}).items) || []).find(function (r) { return r.item === name && (r.level || 0) === level; });
+        const rule = sellToRule(name, level);
         let v;
         if (rule) v = rule.minPrice;
         else if (level <= 0) {
-            // Not in a shop: the larger of its drop hours at the team's gold/h and its game value x
-            // valueFactor (Ponty sells such copies at about that: Wanderer's Gloves 6.8k -> ~24k).
-            const t = wks.dropTimes[name], h = wks.dropCosts[name], sc = cfg.scrollChoice || {};
-            const drop = t && typeof h === "number" && wks.farmable(name) ? t / 3600 * h : null;
+            // Its cheapest way back (above), at least its game value x valueFactor (Ponty sells such copies at about
+            // that: Wanderer's Gloves 6.8k -> ~24k); a shop item is its NPC price.
+            const w = baseWay(name), sc = cfg.scrollChoice || {};
             const resale = def.g ? def.g * (sc.valueFactor || 3) : null;
-            v = wks.sellerOf(name) ? (def.g || 0) : (drop !== null || resale !== null) ? Math.max(drop || 0, resale || 0) : sc.unknownValue || 1000000;
+            if (w && w.how === "shop") v = w.gold;
+            else v = (w || resale !== null) ? Math.max(w ? w.gold : 0, resale || 0) : sc.unknownValue || 1000000;
         } else {
             const below = copyValue(name, level - 1, memo);
             const s = bestScroll(name, level - 1, !!def.compound, 0, below);
@@ -281,6 +352,9 @@ module.exports = function install(wks, deps) {
         baseChance: baseChance,
         chanceWith: chanceWith,
         copyValue: copyValue,
+        copyHours: copyHours,
+        baseWay: baseWay,
+        teamGoldPerHour: teamGoldPerHour,
         bestScroll: bestScroll,
         cheaperScroll: cheaperScroll,
         compoundCost: compoundCost,

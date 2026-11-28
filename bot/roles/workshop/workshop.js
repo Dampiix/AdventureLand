@@ -172,10 +172,17 @@ module.exports = function createWorkshop(ctx) {
     const COSTS_KEY = "bot_drop_costs_v2";
     wks.dropCosts = (function () { try { return get(COSTS_KEY) || {}; } catch (e) { return {}; } })();
     wks.costAsk = {}; // items ownCost had no drop cost for (asked with the next value report)
+    // The team's gold per hour on its normal spot (the leader's drop cost basis): the price of an hour for the upgrade
+    // strategy's copy values (R2/R3). Kept across restarts like the drop times.
+    wks.dropBasis = (function () { try { return get("bot_drop_basis") || null; } catch (e) { return null; } })();
     comms.on("droptimes", function (data, from) {
         if (from !== config.leader) return;
         Object.assign(wks.dropTimes, data.times || {});
         try { set("bot_drop_times", wks.dropTimes); } catch (e) { /* storage unavailable */ }
+        if (data.basis && data.basis.goldH > 0) {
+            wks.dropBasis = { goldH: data.basis.goldH, monster: data.basis.monster, at: Date.now() };
+            try { set("bot_drop_basis", wks.dropBasis); } catch (e) { /* storage unavailable */ }
+        }
         if (!data.basis) {
             // The leader's normal spot is not measured: no costs, so no wish orders on guesses.
             Object.keys(wks.dropCosts).forEach(function (n) { delete wks.dropCosts[n]; });
