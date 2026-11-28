@@ -27,7 +27,7 @@ function workshop(state) {
         farmable: function (n) { return !!this.dropTimes[n]; },
         goalBudget: function () { return { hours: 0, fighters: 0 }; },
     }, state || {});
-    require(path.join(root, "bot", "roles", "workshop", "scrolls.js"))(wks, { config: config, util: {}, comms: {} });
+    require(path.join(root, "bot", "roles", "workshop", "scrolls.js"))(wks, { config: config, util: { log: function () {} }, comms: {} });
     return wks;
 }
 
@@ -81,7 +81,7 @@ check(pick(w, "helmet", 3) === "scroll0" && pick(w, "helmet", 7) === "scroll1", 
 // 10. Legendary: chosen only where a copy holds many hours (a Blaster whose Essence of Greed took ~1000 h)
 const greed = JSON.parse(JSON.stringify(config));
 greed.workshop.replaceHours = Object.assign({}, greed.workshop.replaceHours, { essenceofgreed: 1000 });
-const wg = (function () { const x = workshop({ dropBasis: { goldH: 3000000 } }); require(path.join(root, "bot", "roles", "workshop", "scrolls.js"))(x, { config: greed, util: {}, comms: {} }); return x; })();
+const wg = (function () { const x = workshop({ dropBasis: { goldH: 3000000 } }); require(path.join(root, "bot", "roles", "workshop", "scrolls.js"))(x, { config: greed, util: { log: function () {} }, comms: {} }); return x; })();
 check(wg.copyHours("gstaff", 0) >= 1000 && pick(wg, "gstaff", 4) === "scroll3", "Blaster +4 -> +5 with ~1000 h inside: Legendary (" + pick(wg, "gstaff", 4) + ")");
 check(pick(workshop({ dropBasis: { goldH: 3000000 } }), "gstaff", 4) === "scroll2", "the same Blaster valued without hours: Rare");
 
@@ -214,12 +214,35 @@ Date.now = realNow;
 {
     check(config.workshop.budgetPerWish === undefined, "config: no budgetPerWish any more");
     const bw = { spent: {}, graceBudget: () => 5000000, sellerOf: () => null };
-    require(path.join(root, "bot", "roles", "workshop", "bank.js"))(bw, { config: config, util: {}, comms: {} });
+    require(path.join(root, "bot", "roles", "workshop", "bank.js"))(bw, { config: config, util: { log: function () {} }, comms: {} });
     check(bw.budgetFor("VizWar:hpants") === Infinity && bw.budgetFor("grace:8") === 5000000, "budgetFor: a wish has no cap, grace keys keep theirs");
     const old = JSON.parse(JSON.stringify(config)); old.workshop.budgetPerWish = { shop: 1000000, rare: 4000000 };
     const bo = { spent: {}, graceBudget: () => 0, sellerOf: () => null };
-    require(path.join(root, "bot", "roles", "workshop", "bank.js"))(bo, { config: old, util: {}, comms: {} });
+    require(path.join(root, "bot", "roles", "workshop", "bank.js"))(bo, { config: old, util: { log: function () {} }, comms: {} });
     check(bo.budgetFor("VizWar:hpants") === 4000000, "an old budgetPerWish in a config still caps");
+}
+
+// ---- v1.240.9: missing live drop costs make rare steps wait ------------------------------------------------------------
+{
+    const st = { dropTimes: { firestaff: 8696 }, dropBasis: null, farmable: function (n) { return !!this.dropTimes[n] && this.dropTimes[n] <= 1000 * 3600; } };
+    // the live case 2026-11-28: Fiery Staff drop time known, no cost (no measured normal spot), essence "never"
+    let v = workshop(Object.assign({}, st, { dropTimes: { firestaff: 8696, essenceoffire: 17035052024 } }));
+    check(v.valuePending("firestaff") === "firestaff" && v.costAsk.firestaff === true, "Fiery Staff: drop time without a cost - pending, the cost is asked");
+    let threw = null;
+    try { v.needValues("firestaff", "firestaff +8"); } catch (e) { threw = e; }
+    check(threw && threw.reason === "waits for drop costs (firestaff)", "needValues throws a wait: " + (threw && threw.reason));
+    v = workshop(Object.assign({}, st, { dropCosts: { firestaff: 1500000 } }));
+    check(v.valuePending("firestaff") === null, "Fiery Staff with its drop cost: no wait");
+    check(v.valuePending("helmet") === null && v.valuePending("staff") === null, "shop items never wait");
+    v = workshop({ dropBasis: { goldH: 2000000 } });
+    check(v.valuePending("ololipop") === null, "Lolipop Mace (replaceHours) with a gold per hour: no wait");
+    v = workshop();
+    check(v.valuePending("ololipop") === "team gold/h", "Lolipop Mace without any gold per hour: waits");
+    check(v.valuePending("gstaff") === null, "no route at all (Blaster): the old fallback, nothing to wait for");
+    v = workshop({ dropTimes: { essenceoffire: 2160 }, farmable: function (n) { return !!this.dropTimes[n]; } });
+    check(v.valuePending("firestaff") === "essenceoffire", "a crafted item waits for its ingredient's cost when no way is known");
+    v = workshop({ dropTimes: { essenceoffire: 2160, firestaff: 8696 }, dropCosts: { firestaff: 1500000 } });
+    check(v.valuePending("firestaff") === null, "one known way (the drop) is enough: a missing one only raises the value");
 }
 
 console.log(failed ? failed + " FAILED" : "all passed");

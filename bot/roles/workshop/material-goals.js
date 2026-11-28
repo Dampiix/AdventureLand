@@ -204,7 +204,7 @@ module.exports = function install(wks, deps) {
                     const reason = util.errReason(e);
                     util.log("workshop", mat + " goal " + g.name + " +" + g.level + ": " + reason, "orange");
                     // A full bag or an empty pot clears soon: again in a few minutes, not after an hour.
-                    const soon = /space|bag full|budget|gold/.test(reason);
+                    const soon = /space|bag full|budget|gold|drop costs/.test(reason);
                     wks.blockedUntil[k] = Date.now() + (soon ? (cfg.retryAfterBudgetMs || 10 * 60 * 1000) : wks.pauseAfter(k, reason));
                 }
                 const spentHere = before - wks.ownedCount(mat);

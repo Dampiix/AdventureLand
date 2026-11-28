@@ -105,6 +105,36 @@ module.exports = function install(wks, deps) {
         ways.sort(function (a, b) { return (a.gold + a.hours * gh) - (b.gold + b.hours * gh); });
         return ways[0];
     }
+    // Missing live numbers (v1.240.9, player decision 2026-11-28): the item whose copy value would come from the leader's
+    // drop costs that are not here, or null. A farmable drop whose time is known but whose cost is missing (the leader
+    // had no measured normal spot - the team farmed the Phoenix, an event) fell back to its resale value with no delay
+    // penalty, and the merchant burnt ~9 Fiery Staffs with plain scrolls. Such steps wait (like R4), never a cheaper,
+    // riskier path. Only when no way back is known at all: a missing way can only raise the cheapest one (safe), but none
+    // left means the resale fallback. Shop items need nothing; workshop.replaceHours needs the team's gold per hour;
+    // drops the leader has no route for keep their fallback (nothing to wait for). Crafted items: each ingredient alike.
+    function valuePending(name, depth) {
+        if (!G.items[name] || wks.sellerOf(name)) return null;
+        const rh = (cfg.replaceHours || {})[name];
+        if (typeof rh === "number" && rh > 0) return teamGoldPerHour() > 0 ? null : "team gold/h";
+        if (baseWay(name, depth)) return null;
+        if (wks.farmable(name) && typeof wks.dropCosts[name] !== "number") { wks.costAsk[name] = true; return name; }
+        const recipe = G.craft && G.craft[name];
+        if (recipe && (depth || 0) < 3) {
+            for (const it of recipe.items || []) {
+                const p = valuePending(it[1], (depth || 0) + 1);
+                if (p) return p;
+            }
+        }
+        return null;
+    }
+    // Throws (the step waits) while valuePending finds missing live numbers for name; label names the step in the log.
+    function needValues(name, label) {
+        if (cfg.scrollChoice && cfg.scrollChoice.enabled === false) return;
+        const p = valuePending(name);
+        if (!p) return;
+        util.log("workshop", label + " waits for the leader's drop costs (" + (p === "team gold/h" ? "no team gold per hour" : "no live drop cost for " + p) + ")", "orange");
+        throw { reason: "waits for drop costs (" + p + ")" };
+    }
     // Farm hours inside one copy of name +level: the +0 copy's hours, and per step every copy a failure burns
     // (upgrade: hours / p per success, compound: 3 x hours / p) with the scroll the workshop would choose.
     function copyHours(name, level, memo) {
@@ -362,6 +392,8 @@ module.exports = function install(wks, deps) {
         copyValue: copyValue,
         copyHours: copyHours,
         baseWay: baseWay,
+        valuePending: valuePending,
+        needValues: needValues,
         teamGoldPerHour: teamGoldPerHour,
         bestScroll: bestScroll,
         cheaperScroll: cheaperScroll,

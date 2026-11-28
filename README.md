@@ -1131,7 +1131,8 @@ A delivered wish is not fulfilled again for 6 h (rings and earrings excepted).
 - **Extra gold:** `budget.extra: { amount, until }` adds gold to a pot until a time.
 - **Fresh start:** `budget.resetAt` makes every pot ignore everything before that time (fresh start for 24 h).
 - **No per-wish cap** since v1.240.5 (upgrade strategy R7, player decision 2026-11-28): a job may start whatever it costs; the pots pace it day by day. (Was `budgetPerWish`: 1M shop, 4M rare, 8M per Wanderer's piece - it stopped a Heavy Underarmor at +6 and blocked the Loaded Die +1. A `budgetPerWish` set in a config still caps.)
-- **Fire weapons and Lolipop Maces to +8** since v1.240.6 (player decision 2026-11-28): `materialGoals.essenceoffire.upTo` 8, `gearPlan.weaponCaps` 8 for the fire weapons, the carried Lolipop wishes `to: 8` - the upgrade strategy above guards the copies.
+- **Fire weapons and Lolipop Maces** were raised to +8 in v1.240.6 and paused at +7 again (fire v1.240.8, Lolipops v1.240.9, player decisions 2026-11-28): without live drop costs the Fiery Staffs were valued at resale and burnt with plain scrolls.
+- **Waiting for live drop costs** since v1.240.9: a step on a copy whose value needs the leader's drop costs that are missing (a farmable drop without a cost - the leader measured no normal spot, e.g. while the team farmed an event boss) waits and logs "waits for the leader's drop costs", retried every 10 min; shop items, `replaceHours` items (with a known gold per hour) and items with any known way back go on. Missing costs are asked with the next value report.
 - **Waiting for income:** a pot short of gold pauses that job for 10–15 min.
 
 **Own cost** (`ownCost`) = expected gold to build an item ourselves:

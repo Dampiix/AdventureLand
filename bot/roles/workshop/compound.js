@@ -29,6 +29,8 @@ module.exports = function install(wks, deps) {
     // Combine three copies of name +level into one +level+1 at Cue.
     // Returns true on success, false on a failed roll, throws when it cannot try.
     async function compoundStep(k, name, level) {
+        // No roll while the copy value lacks the leader's live drop costs (v1.240.9).
+        wks.needValues(name, name + " +" + level + " -> +" + (level + 1));
         const missing = 3 - bagCopies(name, level).length;
         if (missing > 0) {
             if (character.esize < missing + 1) throw { reason: "bag full" };

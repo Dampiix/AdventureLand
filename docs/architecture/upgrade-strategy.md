@@ -1,6 +1,6 @@
 # Upgrade strategy: which path per step, valued by replaceability (plan, 2026-11-27)
 
-Status: **built on the branch `upgrade-strategy` (v1.240.0 - v1.240.6-pilot, 2026-11-28), deployed for a live test 2026-11-28, not merged.** Was: draft. Design talks 2026-11-25 and 2026-11-27 with the player; the rules below marked
+Status: **built on the branch `upgrade-strategy` (v1.240.0 - v1.240.9-pilot, 2026-11-28), deployed for a live test 2026-11-28, not merged.** Live test finding (v1.240.9): without the leader's drop costs the copy values fell back to resale and ~9 Fiery Staffs burnt with plain scrolls - such steps now wait (`valuePending` / `needValues` in scrolls.js); fire weapons and Lolipop Maces are back at +7 for now. Was: draft. Design talks 2026-11-25 and 2026-11-27 with the player; the rules below marked
 *decided* are agreed, the ones marked *open* are not. Simulator: `scripts/sim-upgrades.cjs` (exact server formulas).
 The income-based job limit (R7) comes last, once these rules exist.
 

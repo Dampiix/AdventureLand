@@ -224,6 +224,8 @@ module.exports = function install(wks, deps) {
             wks.blockedUntil[k] = Date.now() + cfg.giveUpForMs;
             return false;
         }
+        // No step (and no new base) while the copy value lacks the leader's live drop costs (v1.240.9).
+        wks.needValues(w.name, w.name + " +" + w.level);
 
         // A base copy: best lower copy in the bag, then the bank, then the shop.
         let index = -1;

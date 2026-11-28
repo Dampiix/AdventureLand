@@ -69,7 +69,8 @@ module.exports = function install(wks, deps) {
     // or any other reason (too risky, no copies, ...) waits giveUpForMs.
     function pauseAfter(k, reason) {
         // A full bag clears soon (banking, pickups, sales): again in a few minutes, not after an hour (2026-11-22).
-        if (/space|bag full/.test(String(reason || ""))) return cfg.retryAfterBudgetMs || cfg.giveUpForMs;
+        // Missing drop costs (v1.240.9) come with the leader's next value report once it measured a normal spot.
+        if (/space|bag full|drop costs/.test(String(reason || ""))) return cfg.retryAfterBudgetMs || cfg.giveUpForMs;
         if (reason === "budget" && k !== wks.GOALS && !isOwn(k) && wks.goalBudget().allowed < 10000) return cfg.retryAfterBudgetMs || cfg.giveUpForMs;
         if (reason !== "budget" || k === wks.GOALS) return cfg.giveUpForMs;
         const left = budgetFor(k) - (wks.spent[k] || 0);

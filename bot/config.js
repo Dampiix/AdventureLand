@@ -21,7 +21,7 @@ function setWishes(name, entry) {
 }
 
 const config = {
-    version: "1.240.8-pilot",
+    version: "1.240.9-pilot",
 
     // One account per player (2026-11-25, docs/architecture/team-config.md). A new character goes into
     // account.characters; who plays together is leader + team. How a character was started decides its mode: the leader
@@ -358,9 +358,9 @@ const config = {
             { slot: "mainhand", item: "pouchbow", to: 7, carry: true, for: "ranger", how: "craft: bow + Pouch of Poof" },
             { slot: "offhand", item: "alloyquiver", to: 0, carry: true, for: "ranger", how: "drop: targetrons 1:4,000" },
             // Warrior Agitate mode: two orange Lolipop Maces carried; green ones stand in (weapons: gearPlan.weapons).
-            // to 8 since v1.240.6 (player decision 2026-11-28): the upgrade strategy values each copy by Jr.'s respawn.
-            { slot: "mainhand", item: "ololipop", to: 8, carry: true, count: 2, for: "warrior", how: "drop: Jr." },
-            { slot: "mainhand", item: "glolipop", to: 8, carry: true, count: 2, insteadOf: "ololipop", for: "warrior", how: "drop: Green Jr." },
+            // to 7 again for now (v1.240.9, player decision 2026-11-28: paused after the first Primling attempts); +8 was v1.240.6.
+            { slot: "mainhand", item: "ololipop", to: 7, carry: true, count: 2, for: "warrior", how: "drop: Jr." },
+            { slot: "mainhand", item: "glolipop", to: 7, carry: true, count: 2, insteadOf: "ololipop", for: "warrior", how: "drop: Green Jr." },
             // Mage Blaster (classes.mage.blaster), carried. to: 0 - upgraded by hand with Primlings, never by the workshop.
             { slot: "mainhand", item: "gstaff", to: 0, carry: true, for: "mage", how: "craft: staff +8 + Essence of Greed (crafted 2026-11-23)" },
         ],
