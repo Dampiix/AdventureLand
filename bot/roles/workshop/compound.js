@@ -29,8 +29,12 @@ module.exports = function install(wks, deps) {
     // Combine three copies of name +level into one +level+1 at Cue.
     // Returns true on success, false on a failed roll, throws when it cannot try.
     async function compoundStep(k, name, level) {
-        // No roll while the copy value lacks the leader's live drop costs (v1.240.9).
-        wks.needValues(name, name + " +" + level + " -> +" + (level + 1));
+        // No roll while the copy value lacks the leader's live drop costs (v1.240.9) - except a tidy-up auto compound
+        // (v1.240.28, player 2026-11-28): one whose normal scroll costs at most compound.tidyMaxCost keeps the bank free and
+        // never waits; it takes the fallback values (cheap jewelry).
+        let tidy = false;
+        try { const sc = G.items["cscroll" + item_grade({ name: name, level: level })]; tidy = k.indexOf("auto:") === 0 && !!sc && (sc.g || 0) <= ((cfg.compound || {}).tidyMaxCost || 0); } catch (e) { tidy = false; }
+        if (!tidy) wks.needValues(name, name + " +" + level + " -> +" + (level + 1));
         const missing = 3 - bagCopies(name, level).length;
         if (missing > 0) {
             if (character.esize < missing + 1) throw { reason: "bag full" };

@@ -143,7 +143,7 @@ const SCENARIOS = [
         msgs: [["wishes", { wishes: [{ name: "helmet", level: 5 }], ctype: "warrior" }, "VizWar"]], rounds: 4 },
     // The leader answered (v1.240.18): no drop route for the amulet - its copy value takes the fallback, no wait.
     { name: "spare copies to compound", items: [item("hpamulet", 0), item("hpamulet", 0), item("hpamulet", 0), item("cscroll0", 0, { q: 10 })], rounds: 3,
-        msgs: [["droptimes", { times: {}, costs: {}, basis: null, asked: ["hpamulet"] }, "VizPri"]] },
+        msgs: [["droptimes", { times: {}, costs: {}, basis: { goldH: 2000000, monster: "croc" }, asked: ["hpamulet"] }, "VizPri"]] },
     { name: "drop weapons to dismantle", items: [item("fireblade", 0), item("firestaff", 0)], rounds: 3 },
     { name: "boxes to exchange", items: [item("gem0", 0, { q: 5 }), item("seashell", 0, { q: 30 }), item("armorbox", 0, { q: 2 })], rounds: 3 },
     { name: "worn gear reports and gear goals", items: [item("scroll0", 0, { q: 50 })],
@@ -173,7 +173,7 @@ async function run(load, sc) {
         // v1.238.3 adds a journal line when the team XP value is unknown (the old code was silent) - left out here.
         // v1.240.3/4 (upgrade strategy R5/R6): the savings pot and the Primlings - their storage writes and their part of the budget line are new.
         const o = await run(loadOld, sc), n = (await run(loadNew, sc)).filter(c => !(c[0] === "log" && /team XP value unknown/.test(c[2] || "")))
-            .filter(c => !(c[0] === "set" && /^workshop_(savings|primlings):/.test(c[1] || ""))).map(c => c[0] === "report" ? [c[0], c[1].replace(/; savings .*?\)\) \|/, ") |")] : c);
+            .filter(c => !(c[0] === "set" && (/^workshop_(savings|primlings):/.test(c[1] || "") || c[1] === "bot_drop_basis"))).map(c => c[0] === "report" ? [c[0], c[1].replace(/; savings .*?\)\) \|/, ") |")] : c);
         const same = JSON.stringify(o) === JSON.stringify(n);
         const errs = o.filter(c => /threw/.test(c[0]));
         check(same && o.length > 3, sc.name + " (" + o.length + " records, " + errs.length + " errors in both)");

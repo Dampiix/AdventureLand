@@ -193,9 +193,9 @@ module.exports = function createWorkshop(ctx) {
             try { set("bot_drop_basis", wks.dropBasis); } catch (e) { /* storage unavailable */ }
         }
         if (!data.basis) {
-            // The leader's normal spot is not measured: no costs, so no wish orders on guesses.
-            Object.keys(wks.dropCosts).forEach(function (n) { delete wks.dropCosts[n]; });
-            try { set(COSTS_KEY, wks.dropCosts); } catch (e) { /* storage unavailable */ }
+            // The leader's normal spot is not measured (after every restart, for a few minutes): no new costs - but the last
+            // measured ones stay (v1.240.28, player 2026-11-28). Wiping them made every step that needs a copy value wait
+            // (auto compounds of jewelry too) until each cost came back one by one.
             return;
         }
         if (data.costs) {
