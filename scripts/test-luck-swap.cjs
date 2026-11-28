@@ -133,7 +133,7 @@ const swaps = calls => calls.filter(c => c[0] === "equip_batch");
     check(keepOf(w) === "ololipop+7:keep, ololipop+7:keep, ololipop+0:give", "warrior, Lolipop wish +8: both +7 stay, the +0 goes (" + keepOf(w) + ")");
     w = world("warrior", "VizWar", [item("ololipop", 8), item("ololipop", 7), item("ololipop", 7)], JSON.parse(JSON.stringify(WAR)), lol8);
     NOW += 1000; w.gear.tick(); await settle(); NOW += 30000; w.gear.tick(); await settle();
-    check(keepOf(w) === "ololipop+8:keep, ololipop+7:keep, ololipop+7:keep", "one +8 for a wish of two: the +7s still stay (" + keepOf(w) + ")");
+    check(keepOf(w) === "ololipop+8:keep, ololipop+7:keep, ololipop+7:give", "one +8 for a wish of two (one per hand): the +8 and one +7 stay, the other +7 goes (" + keepOf(w) + ")");
     w = world("warrior", "VizWar", [item("ololipop", 7), item("ololipop", 0)], { mainhand: item("ololipop", 8), offhand: item("ololipop", 8) }, lol8);
     NOW += 1000; w.gear.tick(); await settle(); NOW += 30000; w.gear.tick(); await settle();
     check(keepOf(w) === "ololipop+7:give, ololipop+0:give", "two +8 worn: the +7 and the +0 may go (" + keepOf(w) + ")");

@@ -144,11 +144,15 @@ module.exports = function createGear(ctx) {
         const better = all.filter(function (i) { return i !== item && (i.level || 0) > (item.level || 0); }).length;
         return better < (sw.count || 2);
     }
-    // Copies of the same item we hold (bag or worn) at a higher level than this one.
-    function betterCopies(item) {
+    // Is this copy one of the n best copies of its item we hold (worn or in the bag)? One per hand: with n = 2 and
+    // +8, +7, +7 the +8 and one +7 stay, the other +7 may go. Worn copies rank first among equal levels.
+    function amongBest(item, n) {
         const slots = character.slots || {};
         const worn = Object.keys(slots).map(function (s) { return slots[s]; });
-        return character.items.concat(worn).filter(function (i) { return i && i !== item && i.name === item.name && (i.level || 0) > (item.level || 0); }).length;
+        const all = worn.concat(character.items).filter(function (i) { return i && i.name === item.name; });
+        const ranked = all.map(function (i, k) { return { i: i, k: k }; })
+            .sort(function (a, b) { return (b.i.level || 0) - (a.i.level || 0) || a.k - b.k; }).map(function (x) { return x.i; });
+        return ranked.slice(0, n).includes(item);
     }
     // Items the supply module must not hand to the merchant.
     function isReserved(item) {
@@ -166,10 +170,11 @@ module.exports = function createGear(ctx) {
         if (gr.pairPart(item)) return true; // half of a weapon pair that beats our two-hander
         if (gr.keptBook(item) || gr.keptStaff(item)) return true;
         if (gr.ladderWants(item)) return true; // gear plan v3: the ladder equip puts it on next
-        // A wished item goes to the merchant only once we hold better copies of it - as many as the wish wants (player rule
-        // 2026-11-28, v1.240.10). Before, only copies at the wished level stayed: raising the warrior's carried Lolipop Maces
-        // from +7 to +8 (v1.240.6) made both +7 copies loot, they were handed over and the merchant burnt them on +8 tries.
-        if (gr.wishes.some(function (w) { return w.name === item.name && ((item.level || 0) >= w.level || betterCopies(item) < (w.count || 1)); })) return true;
+        // A wished item goes to the merchant only once a better copy takes its place (player rule 2026-11-28, v1.240.10;
+        // per hand since v1.240.12): the wish's `count` best copies stay. Before, only copies at the wished level stayed:
+        // raising the warrior's carried Lolipop Maces from +7 to +8 (v1.240.6) made both +7 copies loot, they were handed
+        // over and the merchant burnt them on +8 tries.
+        if (gr.wishes.some(function (w) { return w.name === item.name && ((item.level || 0) >= w.level || amongBest(item, w.count || 1)); })) return true;
         const carried = gr.chainOf(item.name);
         // A finished carried piece – a stand-in only while the preferred copies are missing.
         // Only the copies the chain needs (v1.238.13: carryKept - every copy used to stay).
