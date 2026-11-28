@@ -119,7 +119,7 @@ module.exports = function install(wks, deps) {
             if (!below) h = 0;
             else {
                 const compound = !!G.items[name].compound;
-                const s = bestScroll(name, level - 1, compound, 0, copyValue(name, level - 1, memo));
+                const s = bestScroll(name, level - 1, compound, 0, copyValue(name, level - 1, memo), below);
                 h = (compound ? 3 : 1) * below / Math.max(s.p || 0, 0.01);
             }
         }
@@ -142,20 +142,25 @@ module.exports = function install(wks, deps) {
             else v = (w || resale !== null) ? Math.max(w ? w.gold : 0, resale || 0) : sc.unknownValue || 1000000;
         } else {
             const below = copyValue(name, level - 1, memo);
-            const s = bestScroll(name, level - 1, !!def.compound, 0, below);
-            v = def.compound ? s.cost : below + s.cost; // compound: s.cost already holds the three copies
+            const s = bestScroll(name, level - 1, !!def.compound, 0, below, copyHours(name, level - 1, memo));
+            v = def.compound ? s.gold : below + s.gold; // compound: s.gold already holds the three copies
         }
         memo[level] = v;
         return v;
     }
     // Cheapest scroll for name +level -> +level+1. normalChance: the real preview of the normal
-    // scroll (null: formula only); lostValue: what one failure costs in copies (default copyValue).
-    // Returns { scroll, grade, p, cost } - cost = expected gold for one copy of the next level
-    // (compounds: including the three copies used up).
-    function bestScroll(name, level, compound, normalChance, lostValue) {
+    // scroll (null: formula only); lostValue: what one failure costs in copies (default copyValue);
+    // lostHours: the farm hours inside that copy (default copyHours).
+    // Returns { scroll, grade, p, cost, gold }: gold = expected gold for one copy of the next level (compounds: including
+    // the three copies used up); cost = gold + the delay penalty (upgrade strategy R3, player decision 2026-11-27): every
+    // farm hour a failure burns also counts as time without the upgrade, at the team's gold per hour. The penalty only
+    // decides the scroll - copy values (copyValue) stay gold.
+    function bestScroll(name, level, compound, normalChance, lostValue, lostHours) {
         const prefix = compound ? "cscroll" : "scroll";
         const g = gradeAt(name, level);
         const value = lostValue !== undefined ? lostValue : copyValue(name, level);
+        const hours = lostHours !== undefined ? lostHours : copyHours(name, level);
+        const delay = hours > 0 ? hours * teamGoldPerHour() : 0; // gold-equivalent of the hours inside one copy
         const pNormal = chanceWith(name, level, compound, g, 0);
         // The preview's surplus over the plain formula is the grace term (same for every scroll).
         const extra = typeof normalChance === "number" && normalChance > 0 ? Math.max(0, normalChance - pNormal) : 0;
@@ -166,21 +171,24 @@ module.exports = function install(wks, deps) {
             const p = sg === g && typeof normalChance === "number" && normalChance > 0 ? normalChance : chanceWith(name, level, compound, sg, extra);
             if (!(p > 0)) continue;
             const price = scrollPrice(prefix, sg);
-            const cost = compound ? (price + 3 * value) / p : (price + (1 - p) * value) / p;
-            if (!best || cost < best.cost) best = { scroll: prefix + sg, grade: sg, p: p, cost: cost };
+            const gold = compound ? (price + 3 * value) / p : (price + (1 - p) * value) / p;
+            const cost = gold + (compound ? 3 * delay / p : (1 - p) * delay / p);
+            if (!best || cost < best.cost) best = { scroll: prefix + sg, grade: sg, p: p, cost: cost, gold: gold };
             if (cfg.scrollChoice && cfg.scrollChoice.enabled === false) break; // off: always the normal scroll
         }
-        return best || { scroll: prefix + g, grade: g, p: pNormal, cost: Infinity };
+        return best || { scroll: prefix + g, grade: g, p: pNormal, cost: Infinity, gold: Infinity };
     }
     // A higher scroll than the normal one pays off for this step: { scroll, p, cost, normalCost } or null.
     function cheaperScroll(name, level, compound, normalChance) {
         const g = gradeAt(name, level);
-        const value = copyValue(name, level);
-        const best = bestScroll(name, level, compound, normalChance, value);
+        const memo = {};
+        const value = copyValue(name, level, memo), hours = copyHours(name, level, memo);
+        const best = bestScroll(name, level, compound, normalChance, value, hours);
         if (best.grade <= g) return null;
         const pn = normalChance;
         const price = scrollPrice(compound ? "cscroll" : "scroll", g);
-        const normalCost = compound ? (price + 3 * value) / pn : (price + (1 - pn) * value) / pn;
+        const delay = hours > 0 ? hours * teamGoldPerHour() : 0; // the same delay penalty as bestScroll's
+        const normalCost = compound ? (price + 3 * value + 3 * delay) / pn : (price + (1 - pn) * (value + delay)) / pn;
         return { scroll: best.scroll, p: best.p, cost: best.cost, normalCost: normalCost };
     }
     // Expected cost of one copy at name +level from the copies we hold (bag and bank).
@@ -194,7 +202,7 @@ module.exports = function install(wks, deps) {
             const deficit = Math.max(0, need - count(l));
             if (!deficit) return { gold: gold, copies: 0 };
             // The scroll the workshop would choose, chance from the server's formula (2026-11-20).
-            const s = bestScroll(name, l - 1, true, null, copyValue(name, l - 1, memo));
+            const s = bestScroll(name, l - 1, true, null, copyValue(name, l - 1, memo), copyHours(name, l - 1, memo));
             const p = s.p || 0.05;
             const attempts = deficit / p;
             gold += attempts * (G.items[s.scroll] ? G.items[s.scroll].g || 0 : 0);
@@ -212,7 +220,7 @@ module.exports = function install(wks, deps) {
         // (2026-11-20: was always the normal scroll and the table of the current grade - +8 at 14 %
         // instead of 15 %; the server takes the item's grade at +0).
         const memo = {}, plan = {};
-        const step = function (l) { return plan[l] || (plan[l] = bestScroll(name, l - 1, false, null, copyValue(name, l - 1, memo))); };
+        const step = function (l) { return plan[l] || (plan[l] = bestScroll(name, l - 1, false, null, copyValue(name, l - 1, memo), copyHours(name, l - 1, memo))); };
         const q = function (l) { return step(l).p || 0.05; };
         const chain = function (a) {
             let gold = 0, reach = 1;

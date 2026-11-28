@@ -21,7 +21,7 @@ function setWishes(name, entry) {
 }
 
 const config = {
-    version: "1.240.0-pilot",
+    version: "1.240.1-pilot",
 
     // One account per player (2026-11-25, docs/architecture/team-config.md). A new character goes into
     // account.characters; who plays together is leader + team. How a character was started decides its mode: the leader
@@ -523,7 +523,8 @@ const config = {
             // No floor (like shop gear): copies come from boxes we hold in numbers.
             free: ["helmet1", "gloves1", "pants1", "coat1", "shoes1",
                 "ololipop", "glolipop"], // Lolipop Maces up to +7 like shop gear: (Green) Jr. drops one or two per kill
-            maxScrollGrade: 2,     // try up to Rare scrolls when the normal one falls short
+            // Up to Legendary (Crun, 480M) since v1.240.1 (upgrade strategy R1): the scroll choice weighs it like the others.
+            maxScrollGrade: 3,
             // Only with scrollChoice off: the High scroll from this level (drop weapons / shop gear and armor).
             higherScrollFrom: 5,
             gearHighScrollFrom: 5,

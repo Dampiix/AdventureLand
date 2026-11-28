@@ -63,5 +63,27 @@ check(w.teamGoldPerHour() === 2500000, "gold per hour from the leader's basis");
 w = workshop({ goalBudget: function () { return { hours: 10, fighters: 15000000 }; } });
 check(w.teamGoldPerHour() === 1500000, "without a basis: the fighters' handovers per hour");
 
+// ---- step 2 (R1 + R3): the delay penalty and Legendary scrolls in the scroll choice ----------------------------------
+const pick = (w, name, level) => w.bestScroll(name, level, false, null).scroll;
+// 7. Lolipop Mace (Jr. hours inside): the dearer High scroll wins where it saves copies; without hours the normal one
+w = workshop({ dropBasis: { goldH: 2000000 } });
+const w0 = workshop(); // no gold per hour known: no delay penalty (step 1 alone)
+check(pick(w, "ololipop", 4) === "scroll1" && pick(w0, "ololipop", 4) === "scroll0", "Lolipop Mace +4 -> +5: High with the delay penalty, normal without");
+check(w.copyHours("ololipop", 8) < w0.copyHours("ololipop", 8) * 0.7, "Lolipop Mace +8 burns far fewer Jr. hours (" + w.copyHours("ololipop", 8).toFixed(0) + " h vs " + w0.copyHours("ololipop", 8).toFixed(0) + " h)");
+// 8. the delay decides the scroll but is no gold: a copy's value is scrolls + copies only
+w = workshop({ dropTimes: { essenceoffire: 2160 }, dropCosts: { essenceoffire: 2000000 }, dropBasis: { goldH: 3000000 } });
+const s0 = w.bestScroll("firestaff", 0, false, null);
+check(near(w.copyValue("firestaff", 1), w.copyValue("firestaff", 0) + s0.gold) && s0.cost >= s0.gold, "copy value +1 = +0 + the step's gold (delay only in cost)");
+check(pick(w, "firestaff", 7) === "scroll2", "Fiery Staff +7 -> +8: Rare");
+// 9. Helmet (shop, 0 h): unchanged - normal scrolls to +7, High for +8
+w = workshop({ dropBasis: { goldH: 3000000 } });
+check(pick(w, "helmet", 3) === "scroll0" && pick(w, "helmet", 7) === "scroll1", "Helmet: normal to +7, High for +8 (no hours, no change)");
+// 10. Legendary: chosen only where a copy holds many hours (a Blaster whose Essence of Greed took ~1000 h)
+const greed = JSON.parse(JSON.stringify(config));
+greed.workshop.replaceHours = Object.assign({}, greed.workshop.replaceHours, { essenceofgreed: 1000 });
+const wg = (function () { const x = workshop({ dropBasis: { goldH: 3000000 } }); require(path.join(root, "bot", "roles", "workshop", "scrolls.js"))(x, { config: greed, util: {}, comms: {} }); return x; })();
+check(wg.copyHours("gstaff", 0) >= 1000 && pick(wg, "gstaff", 4) === "scroll3", "Blaster +4 -> +5 with ~1000 h inside: Legendary (" + pick(wg, "gstaff", 4) + ")");
+check(pick(workshop({ dropBasis: { goldH: 3000000 } }), "gstaff", 4) === "scroll2", "the same Blaster valued without hours: Rare");
+
 console.log(failed ? failed + " FAILED" : "all passed");
 process.exit(failed ? 1 : 0);

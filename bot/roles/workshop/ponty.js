@@ -171,7 +171,7 @@ module.exports = function install(wks, deps) {
         let c = wks.reachCache[name];
         if (!c || Date.now() - c.at > 60 * 1000 || c.target !== target) {
             const memo = {}, steps = {};
-            for (let l = 1; l <= target; l++) steps[l] = wks.bestScroll(name, l - 1, false, null, wks.copyValue(name, l - 1, memo)).p || 0.05;
+            for (let l = 1; l <= target; l++) steps[l] = wks.bestScroll(name, l - 1, false, null, wks.copyValue(name, l - 1, memo), wks.copyHours(name, l - 1, memo)).p || 0.05;
             c = wks.reachCache[name] = { at: Date.now(), target: target, steps: steps };
         }
         let p = 1;
