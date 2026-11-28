@@ -21,7 +21,7 @@ function setWishes(name, entry) {
 }
 
 const config = {
-    version: "1.240.6-pilot",
+    version: "1.240.7-pilot",
 
     // One account per player (2026-11-25, docs/architecture/team-config.md). A new character goes into
     // account.characters; who plays together is leader + team. How a character was started decides its mode: the leader
@@ -161,9 +161,9 @@ const config = {
         },
         // Held for the team; otherwise the finder opens when the solo boss check passes, else waits by the spawn box.
         holdFor: [],
-        // Phoenix nonstop again (player decision 2026-11-27, after a Water Spirit test): shared by the whole team;
-        // empty it for normal team play.
-        farmBosses: ["phoenix"], // hunted nonstop
+        // Empty since v1.240.7 (player decision 2026-11-28): no Phoenix farming, normal team play (the guide picks).
+        // Was ["phoenix"] (2026-11-27, after a Water Spirit test). Bosses listed here are hunted nonstop by the whole team.
+        farmBosses: [],
     },
 
     // Monster Hunts (farming/hunts.js): always hunt these (even if the guide calls them unsafe) / never these.
