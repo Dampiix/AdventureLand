@@ -64,7 +64,13 @@ module.exports = function install(wks, deps) {
                         scroll = pick.scroll;
                         chance = better;
                     }
-                } catch (e) { /* no budget for it: the normal scroll */ }
+                } catch (e) {
+                    // Upgrade strategy R4 (player 2026-11-27): the chosen scroll cannot be had now (budget, the trip) -
+                    // the step waits for it, never a worse, riskier scroll.
+                    const why = util.errReason(e);
+                    util.log("workshop", name + " +" + level + " -> +" + (level + 1) + " waits for " + pick.scroll + " (" + why + ")", "orange");
+                    throw { reason: why };
+                }
             }
         }
         if (chance < minChance) {
