@@ -395,7 +395,8 @@ module.exports = function createDrops(deps) {
         if (from !== config.merchant || !leads) return;
         const times = {}, costs = {};
         const basis = goldBasis();
-        (data.list || []).slice(0, 15).forEach(function (name) {
+        const asked = (data.list || []).slice(0, 15);
+        asked.forEach(function (name) {
             if (!G.items[name]) return;
             const c = timeCache[name];
             if (c && Date.now() - c.at < 30 * 60 * 1000 && (c.costH !== null || !basis)) {
@@ -411,7 +412,8 @@ module.exports = function createDrops(deps) {
             if (best && costH !== null) costs[name] = costH;
         });
         logBasis(basis);
-        comms.send(config.merchant, "droptimes", { times: times, costs: costs, basis: basisInfo(basis) });
+        // asked: what this answer covers - an asked item without a time has no route (v1.240.18: the merchant waits for it).
+        comms.send(config.merchant, "droptimes", { times: times, costs: costs, basis: basisInfo(basis), asked: asked });
     });
 
     function check() {

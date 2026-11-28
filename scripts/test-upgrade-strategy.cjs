@@ -248,11 +248,28 @@ Date.now = realNow;
     check(v.valuePending("ololipop") === null, "Lolipop Mace (replaceHours) with a gold per hour: no wait");
     v = workshop();
     check(v.valuePending("ololipop") === "team gold/h", "Lolipop Mace without any gold per hour: waits");
-    check(v.valuePending("gstaff") === null, "no route at all (Blaster): the old fallback, nothing to wait for");
+    check(v.valuePending("gstaff") === "gstaff", "Blaster, not answered yet: waits for the leader's answer (v1.240.18)");
+    v.noRoute = { gstaff: 1, essenceofgreed: 1 }; // its ingredient answered too
+    check(v.valuePending("gstaff") === null, "the leader answered without a route (Blaster): the old fallback, nothing to wait for");
     v = workshop({ dropTimes: { essenceoffire: 2160 }, farmable: function (n) { return !!this.dropTimes[n]; } });
+    check(v.valuePending("firestaff") === "firestaff", "a crafted item first waits for the leader's answer on itself (v1.240.18)");
+    v.noRoute = { firestaff: 1 };
     check(v.valuePending("firestaff") === "essenceoffire", "a crafted item waits for its ingredient's cost when no way is known");
     v = workshop({ dropTimes: { essenceoffire: 2160, firestaff: 8696 }, dropCosts: { firestaff: 1500000 } });
     check(v.valuePending("firestaff") === null, "one known way (the drop) is enough: a missing one only raises the value");
+}
+
+// ---- v1.240.18: a waiting step asks the leader at once (at most every 2 min per item) ------------------------------
+{
+    const sent = [];
+    const st = { dropTimes: { essenceoffire: 17035052024 }, farmable: function (n) { return !!this.dropTimes[n] && this.dropTimes[n] <= 1000 * 3600; } };
+    const v = workshop(st);
+    const cfgc = JSON.parse(JSON.stringify(config)); cfgc.leader = "VizPri"; cfgc.gearPlan = config.gearPlan;
+    require(path.join(root, "bot", "roles", "workshop", "scrolls.js"))(v, { config: cfgc, util: { log: function () {} }, comms: { send: (to, type, data) => sent.push([to, type, JSON.stringify(data)]) } });
+    let e1 = null; try { v.needValues("fireblade", "fireblade +8"); } catch (e) { e1 = e; }
+    let e2 = null; try { v.needValues("fireblade", "fireblade +8"); } catch (e) { e2 = e; }
+    check(e1 && e2 && e1.reason === "waits for drop costs (fireblade)", "Fiery Blade without a drop time: waits (" + (e1 && e1.reason) + ")");
+    check(sent.length === 1 && sent[0][0] === "VizPri" && sent[0][1] === "timesfor" && sent[0][2] === '{"list":["fireblade"]}', "and asks the leader once right away: " + JSON.stringify(sent));
 }
 
 console.log(failed ? failed + " FAILED" : "all passed");

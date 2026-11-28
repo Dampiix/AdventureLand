@@ -118,6 +118,10 @@ module.exports = function install(wks, deps) {
         if (typeof rh === "number" && rh > 0) return teamGoldPerHour() > 0 ? null : "team gold/h";
         if (baseWay(name, depth)) return null;
         if (wks.farmable(name) && typeof wks.dropCosts[name] !== "number") { wks.costAsk[name] = true; return name; }
+        // Not asked yet, or no answer yet (v1.240.18, player 2026-11-28): the merchant only asks for an item's drop time once
+        // it values it - the Fiery Blade was built at once, at resale value, before the next value report asked. It waits
+        // for the leader's answer; an answer without a time (no route) ends the wait (wks.noRoute).
+        if (!wks.dropTimes[name] && !(wks.noRoute || {})[name]) { wks.costAsk[name] = true; return name; }
         const recipe = G.craft && G.craft[name];
         if (recipe && (depth || 0) < 3) {
             for (const it of recipe.items || []) {
@@ -132,7 +136,14 @@ module.exports = function install(wks, deps) {
         if (cfg.scrollChoice && cfg.scrollChoice.enabled === false) return;
         const p = valuePending(name);
         if (!p) return;
-        util.log("workshop", label + " waits for the leader's drop costs (" + (p === "team gold/h" ? "no team gold per hour" : "no live drop cost for " + p) + ")", "orange");
+        // Ask right away (v1.240.18), not only with the next value report (every 15 min) - at most every 2 min per item.
+        const asked = wks.askedAt || (wks.askedAt = {});
+        if (p !== "team gold/h" && config.leader && comms && comms.send && Date.now() - (asked[p] || 0) > 2 * 60 * 1000) {
+            asked[p] = Date.now();
+            comms.send(config.leader, "timesfor", { list: [p] });
+        }
+        const what = p === "team gold/h" ? "no team gold per hour" : !wks.dropTimes[p] ? "no drop time for " + p + " yet - asked" : "no live drop cost for " + p;
+        util.log("workshop", label + " waits for the leader's drop costs (" + what + ")", "orange");
         throw { reason: "waits for drop costs (" + p + ")" };
     }
     // Farm hours inside one copy of name +level: the +0 copy's hours, and per step every copy a failure burns

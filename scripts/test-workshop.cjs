@@ -141,7 +141,9 @@ const SCENARIOS = [
         msgs: [["wishes", { wishes: [{ name: "intring", level: 2 }], ctype: "mage" }, "VizMage"]], rounds: 3 },
     { name: "a wish to develop (buy +0, upgrade)", items: [item("scroll0", 0, { q: 20 }), item("scroll1", 0, { q: 5 })],
         msgs: [["wishes", { wishes: [{ name: "helmet", level: 5 }], ctype: "warrior" }, "VizWar"]], rounds: 4 },
-    { name: "spare copies to compound", items: [item("hpamulet", 0), item("hpamulet", 0), item("hpamulet", 0), item("cscroll0", 0, { q: 10 })], rounds: 3 },
+    // The leader answered (v1.240.18): no drop route for the amulet - its copy value takes the fallback, no wait.
+    { name: "spare copies to compound", items: [item("hpamulet", 0), item("hpamulet", 0), item("hpamulet", 0), item("cscroll0", 0, { q: 10 })], rounds: 3,
+        msgs: [["droptimes", { times: {}, costs: {}, basis: null, asked: ["hpamulet"] }, "VizPri"]] },
     { name: "drop weapons to dismantle", items: [item("fireblade", 0), item("firestaff", 0)], rounds: 3 },
     { name: "boxes to exchange", items: [item("gem0", 0, { q: 5 }), item("seashell", 0, { q: 30 }), item("armorbox", 0, { q: 2 })], rounds: 3 },
     { name: "worn gear reports and gear goals", items: [item("scroll0", 0, { q: 50 })],
