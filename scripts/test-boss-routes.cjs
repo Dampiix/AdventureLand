@@ -57,5 +57,19 @@ l = leader({ jr: 2 });
 d = ask(l, ["ololipop"]);
 check(near(d.times.ololipop, 25920 + 300, 2), "orange Lolipop: Jr.'s respawn + 5 min (" + (d.times.ololipop / 3600).toFixed(2) + " h)");
 
+// Snowman (v1.240.22): no map spawn, a server event every 20 h - every hour in the holiday season (live event flag)
+l = leader({ snowman: 0.2 });
+parent.S = { event_flags: { holidayseason: false } };
+d = ask(l, ["xmace"]);
+check(Math.abs(d.times.xmace - 1200 * 60 / 0.05) < 2, "Snowman outside the holidays: one every 20 h, ~" + Math.round(d.times.xmace / 3600) + " h per Snowman Mace (5 %)");
+l = leader({ snowman: 0.2 });
+parent.S = { event_flags: { holidayseason: true } };
+d = ask(l, ["xmace"]);
+check(Math.abs(d.times.xmace - 3600 / 0.05) < 2, "holiday season: every hour, ~" + Math.round(d.times.xmace / 3600) + " h per mace");
+parent.S = {};
+l = leader({ phoenix: 1 });
+d = ask(l, ["fireblade"]);
+check(Math.abs(d.times.fireblade - 3600 / ((3600 / (32 + 300)) * 0.04)) < 2, "map bosses unchanged (Phoenix: respawn + 5 min)");
+
 globalThis.setInterval = realInterval;
 console.log(failed ? failed + " FAILED" : "all passed");

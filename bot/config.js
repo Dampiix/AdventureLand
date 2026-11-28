@@ -21,7 +21,7 @@ function setWishes(name, entry) {
 }
 
 const config = {
-    version: "1.240.21-pilot",
+    version: "1.240.22-pilot",
 
     // One account per player (2026-11-25, docs/architecture/team-config.md). A new character goes into
     // account.characters; who plays together is leader + team. How a character was started decides its mode: the leader
@@ -168,6 +168,9 @@ const config = {
         // Boss drops in the merchant's copy values (v1.240.20, player decision 2026-11-28): per boss we fight, kills an hour =
         // 3600 / (respawn + kill time), the kill time at least this many minutes (search and walk; the Phoenix: ~11 an hour).
         bossMinCycleMin: 5,
+        // Bosses without a map spawn come with a server event every N minutes (v1.240.22, from the server code): `normal`, or
+        // a season's value while the server's event flag for it is on.
+        bossEventEveryMin: { snowman: { normal: 1200, holidayseason: 60 } },
     },
 
     // Monster Hunts (farming/hunts.js): always hunt these (even if the guide calls them unsafe) / never these.

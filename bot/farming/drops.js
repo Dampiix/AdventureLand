@@ -218,6 +218,21 @@ module.exports = function createDrops(deps) {
     // tables included) and our luck, summed over every such boss. The Phoenix (32 s respawn, the check says ~1 min) comes
     // to ~11 kills an hour with the 5 min floor - between passive farming (~3) and hunting it nonstop (~25). Bosses
     // without a fixed respawn (Giga Crab, Mimic) are left out. Only for value answers ("timesfor"), never a farm target.
+    // Event bosses (v1.240.22, player 2026-11-28): no spawn on a map - they come with a server event every N minutes
+    // (events.bossEventEveryMin, from the server code: the Snowman every 20 h, every hour in the holiday season; the
+    // game data's respawn 3600 s is the holiday one). The season comes live from the server's event flags.
+    function mapSpawned(m) {
+        return Object.keys(G.maps || {}).some(function (k) { return ((G.maps[k] || {}).monsters || []).some(function (p) { return p && p.type === m; }); });
+    }
+    function eventEverySeconds(m) {
+        const e = ((config.events || {}).bossEventEveryMin || {})[m];
+        if (!e) return null;
+        let flags = {};
+        try { flags = (parent.S && parent.S.event_flags) || {}; } catch (e2) { flags = {}; }
+        const season = Object.keys(e).find(function (k) { return k !== "normal" && flags[k]; });
+        const min = season ? e[season] : e.normal;
+        return min > 0 ? min * 60 : null;
+    }
     function bossRoute(name) {
         const ev = deps.events;
         if (!ev || typeof ev.bossFightMinutes !== "function") return null;
@@ -228,11 +243,15 @@ module.exports = function createDrops(deps) {
         const used = [];
         Object.keys(rates).forEach(function (m) {
             const def = G.monsters[m];
-            if (!def || !isBoss(m) || !(def.respawn > 0)) return;
+            if (!def || !isBoss(m)) return;
+            const spawned = mapSpawned(m);
+            const every = spawned ? null : eventEverySeconds(m);
+            if (spawned ? !(def.respawn > 0) : !every) return; // no fixed respawn, no known event cycle (Giga Crab, Mimic)
             let min = null;
             try { min = ev.bossFightMinutes(m); } catch (e) { min = null; }
             if (typeof min !== "number") return;
-            perHour += 3600 / (def.respawn + Math.max(floor, min * 60)) * rates[m] * luck;
+            const cycle = spawned ? def.respawn + Math.max(floor, min * 60) : Math.max(every, floor);
+            perHour += 3600 / cycle * rates[m] * luck;
             used.push(m);
         });
         return perHour > 0 ? { monster: used.join("+"), map: null, perCopy: 3600 / perHour, boss: true } : null;
