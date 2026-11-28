@@ -136,6 +136,16 @@ const H = 3600000;
     check(wks.savings.balance === 20000000 && wks.savings.claims.length === 1 && wks.income.spends.slice(-1)[0].k === "savings", "paid: 20M left, the second claim waits, booked as a savings spend (no pot, no consumable)");
 }
 {
+    // v1.240.14: a running gear-pot extra is part of the day's capacity - 50M granted, a 9.2M Rare compound scroll is no big purchase
+    const b = config.workshop.gearGoals.budget, old = b.extra;
+    b.extra = { amount: 50000000, until: new Date(T + H).toISOString() };
+    const { wks } = savingsWks({ earned: 7200000 });
+    check(!wks.savingsIsBig(9200000), "with a 50M extra running: a 9.2M scroll is paid by the gear pot (day capacity " + Math.round(wks.savingsDayCapacity() / 1e6) + "M)");
+    b.extra = { amount: 50000000, until: new Date(T - H).toISOString() };
+    check(wks.savingsIsBig(9200000), "the extra expired: 9.2M is big again at 7.2M income");
+    b.extra = old;
+}
+{
     const { wks } = savingsWks({ mark: T + H });
     wks.income.flow.push({ t: T, in: 100000000, out: 0 });
     T += 2 * H; wks.savingsTick(); T += 25 * H; wks.savingsTick();

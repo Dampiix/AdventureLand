@@ -32,7 +32,11 @@ module.exports = function install(wks, deps) {
         const gb = wks.goalBudget();
         const share = (cfg.gearGoals.budget && cfg.gearGoals.budget.incomeShare) || 0;
         const hours = Math.max(1, gb.hours || 0);
-        return gb.earned * share * (hours < 24 ? 24 / hours : 1);
+        // A running player extra (gearGoals.budget.extra) is part of what the gear pot can pay in this day (v1.240.14):
+        // with 50M granted, a 9M Rare compound scroll is no savings-pot purchase.
+        const ex = cfg.gearGoals.budget && cfg.gearGoals.budget.extra;
+        const extra = ex && ex.amount && Date.now() < Date.parse(ex.until) ? ex.amount : 0;
+        return gb.earned * share * (hours < 24 ? 24 / hours : 1) + extra;
     }
     // Only with a known income: right after a pot reset (nothing booked yet) every purchase just waits for its pot.
     function isBig(amount) { const cap = dayCapacity(); return cap > 0 && amount > cap; }

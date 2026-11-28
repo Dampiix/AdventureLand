@@ -21,7 +21,7 @@ function setWishes(name, entry) {
 }
 
 const config = {
-    version: "1.240.13-pilot",
+    version: "1.240.14-pilot",
 
     // One account per player (2026-11-25, docs/architecture/team-config.md). A new character goes into
     // account.characters; who plays together is leader + team. How a character was started decides its mode: the leader
@@ -543,7 +543,8 @@ const config = {
         grace: { enabled: false, fodder: "wbasher" },
         // Ladder pot: income share (last 24 h) for the materialGoals "ladder" budget; optional extra: { amount, until }.
         // (The 25M extra for the 100M bank slot, 2026-11-25 until 23:12Z, was removed after its review on 2026-11-26.)
-        bruteForce: { incomeShare: 0.25 },
+        // 50M from the stock for 24 h (player 2026-11-28 19:15Z, v1.240.14), like the gear pot's.
+        bruteForce: { incomeShare: 0.25, extra: { amount: 50000000, until: "2026-11-29T19:15:00Z" } },
         // At most this many upgrade tries per day for "item:level" (rare copies).
         dailyTries: { "mcape:8": 3 },
         // Shared material: a recipe waits while an item listed before it (or a material weapon goal) is still wished.
@@ -575,7 +576,9 @@ const config = {
                 // Fresh start 2026-11-26 23:50Z (player: a new bank slot was bought - every pot from 0) and 50M for the gear pot
                 // for 24 h (the ladder pot gets nothing).
                 resetAt: "2026-11-26T23:50:00Z",
-                extra: { amount: 50000000, until: "2026-11-27T23:50:00Z" },
+                // 50M from the stock for 24 h (player 2026-11-28 19:15Z, v1.240.14: the pots were empty after the burnt
+                // Fiery Staffs, 186M sat in no pot; the savings pot gets nothing). Was 50M until 2026-11-27T23:50Z.
+                extra: { amount: 50000000, until: "2026-11-29T19:15:00Z" },
                 // (The 70M extra for the 100M bank slot, 2026-11-25 until 23:12Z, was removed after its review on 2026-11-26.)
             },
         },
