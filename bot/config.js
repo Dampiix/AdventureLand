@@ -21,7 +21,7 @@ function setWishes(name, entry) {
 }
 
 const config = {
-    version: "1.240.4-pilot",
+    version: "1.240.5-pilot",
 
     // One account per player (2026-11-25, docs/architecture/team-config.md). A new character goes into
     // account.characters; who plays together is leader + team. How a character was started decides its mode: the leader
@@ -528,13 +528,11 @@ const config = {
             // Only with scrollChoice off: the High scroll from this level (drop weapons / shop gear and armor).
             higherScrollFrom: 5,
             gearHighScrollFrom: 5,
-            buyStrongerScrolls: true, // only within budgetPerWish; owned/banked ones are used first
+            buyStrongerScrolls: true, // within the gear pot; owned/banked ones are used first
         },
-        // Gold per wish (base item + scrolls, failures included): shop gear vs token/drop items; byItem per item.
-        budgetPerWish: {
-            shop: 1000000, rare: 4000000,
-            byItem: { wattire: 8000000, wbreeches: 8000000, wgloves: 8000000, wshoes: 8000000 },
-        },
+        // No gold cap per wish since v1.240.5 (upgrade strategy R7, player decision 2026-11-28): a job may start whatever
+        // it costs, the pots pace it day by day (was budgetPerWish { shop 1M, rare 4M, byItem 8M for Wanderer's pieces } -
+        // it stopped a Heavy Underarmor at +6 and blocked the Loaded Die +1 with its 9.2M Rare compound scroll).
         // Upgrade strategy R2 (docs/architecture/upgrade-strategy.md): hours a new +0 copy takes for drops the leader's
         // guide has no route for (it skips bosses) - the Lolipop Maces drop only from Jr. (respawn 7.2 h) and Green Jr.
         // (14.4 h), one per kill. Everything else comes live from the leader's drop hours.

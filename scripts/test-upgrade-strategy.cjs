@@ -209,5 +209,18 @@ const plan = { VizMage: [{ name: "firestaff", level: 8 }], VizWar: [{ name: "fir
 }
 Date.now = realNow;
 
+
+// ---- step 6 (R7): no gold cap per wish ---------------------------------------------------------------------------------
+{
+    check(config.workshop.budgetPerWish === undefined, "config: no budgetPerWish any more");
+    const bw = { spent: {}, graceBudget: () => 5000000, sellerOf: () => null };
+    require(path.join(root, "bot", "roles", "workshop", "bank.js"))(bw, { config: config, util: {}, comms: {} });
+    check(bw.budgetFor("VizWar:hpants") === Infinity && bw.budgetFor("grace:8") === 5000000, "budgetFor: a wish has no cap, grace keys keep theirs");
+    const old = JSON.parse(JSON.stringify(config)); old.workshop.budgetPerWish = { shop: 1000000, rare: 4000000 };
+    const bo = { spent: {}, graceBudget: () => 0, sellerOf: () => null };
+    require(path.join(root, "bot", "roles", "workshop", "bank.js"))(bo, { config: old, util: {}, comms: {} });
+    check(bo.budgetFor("VizWar:hpants") === 4000000, "an old budgetPerWish in a config still caps");
+}
+
 console.log(failed ? failed + " FAILED" : "all passed");
 process.exit(failed ? 1 : 0);

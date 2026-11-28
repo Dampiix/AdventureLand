@@ -76,12 +76,13 @@ module.exports = function install(wks, deps) {
         return left < 10000 ? cfg.giveUpForMs : (cfg.retryAfterBudgetMs || cfg.giveUpForMs);
     }
 
-    // Budget per key: wishes use budgetPerWish, grace keys ("grace:<level>") their own.
-    // budgetPerWish may be split { shop, rare }: shop gear vs token/drop items, whose
-    // higher scrolls are worth more than a lost copy (player decision 2026-11-16).
+    // Budget per key: grace keys ("grace:<level>") have their own. Wishes have no cap of their own since v1.240.5
+    // (upgrade strategy R7, player decision 2026-11-28: no job size limit - the pots pace the jobs); an old
+    // budgetPerWish in a config (a number or { shop, rare, byItem }) still caps them.
     function budgetFor(k) {
         if (k.indexOf("grace:") === 0) return wks.graceBudget();
         const b = cfg.budgetPerWish;
+        if (b === undefined || b === null) return Infinity;
         if (typeof b !== "object") return b;
         const name = k.split(":")[1];
         if (b.byItem && b.byItem[name]) return b.byItem[name];

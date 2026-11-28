@@ -1130,7 +1130,7 @@ A delivered wish is not fulfilled again for 6 h (rings and earrings excepted).
 - **Floor:** the workshop never spends below `workshop.keepGold` (20 % of the highest gold of 24 h, at most 5M) or the merchant's gold reserve.
 - **Extra gold:** `budget.extra: { amount, until }` adds gold to a pot until a time.
 - **Fresh start:** `budget.resetAt` makes every pot ignore everything before that time (fresh start for 24 h).
-- **Per-wish cap:** `budgetPerWish` (1M shop, 4M rare, 8M for each Wanderer's piece). It resets on every merchant restart.
+- **No per-wish cap** since v1.240.5 (upgrade strategy R7, player decision 2026-11-28): a job may start whatever it costs; the pots pace it day by day. (Was `budgetPerWish`: 1M shop, 4M rare, 8M per Wanderer's piece - it stopped a Heavy Underarmor at +6 and blocked the Loaded Die +1. A `budgetPerWish` set in a config still caps.)
 - **Waiting for income:** a pot short of gold pauses that job for 10–15 min.
 
 **Own cost** (`ownCost`) = expected gold to build an item ourselves:

@@ -11,8 +11,8 @@
 // least the risk tier's chance (config.workshop.risk - all floors 0 since
 // 2026-11-19; a higher scroll grade is
 // tried when the normal one falls short), never spend below the gold reserve,
-// at most budgetPerWish
-// per wish (a safety cap; all gear spending comes out of the gear pot since 2026-11-19), no offerings, no shells. Upgradeable items are upgraded step by
+// paid from the pots (no cap per wish since v1.240.5; a Legendary scroll from the savings pot), Primlings by the
+// upgrade strategy (docs/architecture/upgrade-strategy.md), no shells. Upgradeable items are upgraded step by
 // step; compound items (rings, earrings, books, ...) are built from three
 // matching copies per level out of bag and bank (copies can't be bought).
 // Armor, cape, orb and jewelry come from the ladders (gear plan v3, ladders.js): the next rung per fighter and slot
