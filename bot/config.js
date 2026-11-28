@@ -21,7 +21,7 @@ function setWishes(name, entry) {
 }
 
 const config = {
-    version: "1.240.18-pilot",
+    version: "1.240.19-pilot",
 
     // One account per player (2026-11-25, docs/architecture/team-config.md). A new character goes into
     // account.characters; who plays together is leader + team. How a character was started decides its mode: the leader
@@ -538,7 +538,10 @@ const config = {
         // Upgrade strategy R2 (docs/architecture/upgrade-strategy.md): hours a new +0 copy takes for drops the leader's
         // guide has no route for (it skips bosses) - the Lolipop Maces drop only from Jr. (respawn 7.2 h) and Green Jr.
         // (14.4 h), one per kill. Everything else comes live from the leader's drop hours.
-        replaceHours: { ololipop: 7.2, glolipop: 14.4 },
+        // Fire weapons (v1.240.19, player 2026-11-28): Phoenix drops each at 4 %, and while the team farms normally it kills
+        // about 3 Phoenixes an hour - 25 kills = ~8.3 h per copy. The leader's guide counts the Phoenix as a boss and its
+        // other routes (Weapon Box, glitches) came back as "practically never" on the scorpions - the resale value again.
+        replaceHours: { ololipop: 7.2, glolipop: 14.4, firestaff: 8.3, fireblade: 8.3, firebow: 8.3 },
         // Grace farming (off): the fodder - a cheap upgradeable shop item no gear goal uses (Wooden Basher, 4,900 gold).
         grace: { enabled: false, fodder: "wbasher" },
         // Ladder pot: income share (last 24 h) for the materialGoals "ladder" budget; optional extra: { amount, until }.

@@ -19,6 +19,9 @@ globalThis.item_grade = function (item) {
 };
 globalThis.character = { name: "VizMerch" };
 const config = JSON.parse(JSON.stringify(require(path.join(root, "bot", "config.js"))));
+// The fire weapons' Phoenix hours (config, v1.240.19) are checked on their own below; the mechanics run without them.
+const FIRE_HOURS = Object.assign({}, config.workshop.replaceHours);
+["firestaff", "fireblade", "firebow"].forEach(n => delete config.workshop.replaceHours[n]);
 
 function workshop(state) {
     const wks = Object.assign({
@@ -270,6 +273,16 @@ Date.now = realNow;
     let e2 = null; try { v.needValues("fireblade", "fireblade +8"); } catch (e) { e2 = e; }
     check(e1 && e2 && e1.reason === "waits for drop costs (fireblade)", "Fiery Blade without a drop time: waits (" + (e1 && e1.reason) + ")");
     check(sent.length === 1 && sent[0][0] === "VizPri" && sent[0][1] === "timesfor" && sent[0][2] === '{"list":["fireblade"]}', "and asks the leader once right away: " + JSON.stringify(sent));
+}
+
+// ---- v1.240.19: the fire weapons' Phoenix hours (4 % at ~3 kills/h while farming normally) ---------------------------
+{
+    check(["firestaff", "fireblade", "firebow"].every(n => FIRE_HOURS[n] === 8.3), "config: Fiery Staff, Fiery Blade, Firebow at 8.3 h per copy");
+    config.workshop.replaceHours = FIRE_HOURS;
+    const v = workshop({ dropTimes: { fireblade: 15740611916, essenceoffire: 17035052024 }, dropCosts: { fireblade: 1022039 }, dropBasis: { goldH: 2393874 },
+        farmable: function (n) { return !!this.dropTimes[n] && this.dropTimes[n] <= 1000 * 3600; } });
+    check(v.valuePending("fireblade") === null && v.copyHours("fireblade", 0) === 8.3, "Fiery Blade, the leader's route \"never\": the Phoenix hours, no wait");
+    check(pick(v, "fireblade", 3) === "scroll2" && pick(v, "fireblade", 2) === "scroll1", "with 2.39M/h: High to +3, Rare from +3");
 }
 
 console.log(failed ? failed + " FAILED" : "all passed");
