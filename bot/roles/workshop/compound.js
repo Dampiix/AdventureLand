@@ -73,6 +73,16 @@ module.exports = function install(wks, deps) {
                 }
             }
         }
+        // Primlings (upgrade strategy R6): a step whose saving makes the threshold takes one - or waits for one.
+        let step = { scroll: scroll, chance: chance };
+        if (!(cfg.scrollChoice && cfg.scrollChoice.enabled === false)) {
+            step = await wks.primlingForStep(k, { name: name, level: level + 1 }, level, true, step, async function (si, oi) {
+                const c = bagCopies(name, level);
+                return (await compound(c[0], c[1], c[2], si, oi, true)).chance;
+            });
+            scroll = step.scroll;
+            chance = step.chance;
+        }
         if (chance < minChance) {
             const better = await wks.strongerScroll(k, "cscroll", grade, minChance, preview);
             if (!better) throw { reason: name + " +" + level + " -> +" + (level + 1) + " only " + wks.pct(chance) + " (need " + wks.pct(minChance) + ")" };
@@ -81,7 +91,8 @@ module.exports = function install(wks, deps) {
         }
         const c = bagCopies(name, level);
         await wks.boost("massproduction");
-        const result = await compound(c[0], c[1], c[2], wks.bagIndex(scroll, 0));
+        const result = step.offering ? await compound(c[0], c[1], c[2], wks.bagIndex(scroll, 0), wks.primlingIndex()) : await compound(c[0], c[1], c[2], wks.bagIndex(scroll, 0));
+        if (step.offering) wks.primlingNoteUse(step.id);
         if (result.success) {
             util.log("workshop", "compounded 3x " + name + " +" + level + " -> +" + (level + 1) + " (" + wks.pct(chance) + ")", "green");
             return true;

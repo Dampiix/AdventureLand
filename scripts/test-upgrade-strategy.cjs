@@ -143,5 +143,71 @@ const H = 3600000;
 }
 Date.now = realNow;
 
+
+// ---- step 5 (R6): Primlings by shadow price, reservation, strict waiting ---------------------------------------------
+function primWks(opt) {
+    const store = {};
+    globalThis.get = (k) => (k in store ? JSON.parse(JSON.stringify(store[k])) : null);
+    globalThis.set = (k, v) => { store[k] = JSON.parse(JSON.stringify(v)); };
+    globalThis.character = { name: "VizMerch", gold: 1e9, items: [] };
+    const wishes = opt.wishes || {};
+    const wks = workshop({ dropTimes: { essenceoffire: 2160 }, dropCosts: { essenceoffire: 2000000 }, dropBasis: { goldH: 3000000 },
+        DAY: 86400000, bankSnapshot: { items: opt.stock ? [{ name: "offeringp", q: opt.stock, level: 0 }] : [] },
+        fighters: () => Object.keys(wishes), wishList: (f) => wishes[f], unlockedCopies: () => [], savingsDayCapacity: () => 50000000, pct: (x) => Math.round(x * 100) + "%" });
+    const util = { log: () => {}, findItemIndex: () => -1, errReason: (e) => (e && e.reason) || String(e) };
+    require(path.join(root, "bot", "roles", "workshop", "primlings.js"))(wks, { config: config, util: util, comms: {} });
+    if (opt.samples) wks.primlings.samples = opt.samples;
+    return wks;
+}
+T = 1800000000000; Date.now = () => T;
+const plan = { VizMage: [{ name: "firestaff", level: 8 }], VizWar: [{ name: "fireblade", level: 8 }, { name: "ololipop", level: 8 }, { name: "helmet", level: 8 }] };
+{
+    const pw = primWks({ wishes: plan, stock: 22 });
+    check(near(pw.primlingChance("firestaff", 7, false, 2, true), 0.15 * 1.2 + 0.01 + 0, 0.08) && pw.primlingChance("firestaff", 7, false, 2, true) > pw.primlingChance("firestaff", 7, false, 2, false),
+        "Fiery Staff +7 -> +8: Rare + Primling " + Math.round(pw.primlingChance("firestaff", 7, false, 2, true) * 100) + "% > Rare " + Math.round(pw.primlingChance("firestaff", 7, false, 2, false) * 100) + "%");
+    check(pw.primlingSaving("firestaff", 7, false) > pw.primlingSaving("helmet", 3, false) * 10, "a Primling saves far more on Fiery Staff +8 than on Helmet +4");
+    const d1 = pw.primlingDecide("VizMage|firestaff", { name: "firestaff", level: 8 }, 7, false);
+    check(d1.use && !d1.wait && d1.path && d1.path.scroll === "scroll2", "22 held: Fiery Staff +7 -> +8 takes Rare + Primling (saving " + Math.round(d1.saving / 1e6) + "M, threshold " + Math.round(d1.threshold / 1e6) + "M)");
+    const d2 = pw.primlingDecide("VizWar|helmet", { name: "helmet", level: 8 }, 2, false);
+    check(!d2.use && !d2.wait, "Helmet +2 -> +3: no Primling (saving " + Math.round((d2.saving || 0) / 1000) + "k below the threshold)");
+}
+{
+    // none held, 1 per day coming in: the step claims the next one and waits; a second step queues behind it
+    const samples = [{ t: T - 3 * 86400000, n: 0, inflow: 0 }, { t: T - 2 * 86400000, n: 1, inflow: 1 }, { t: T - 86400000, n: 2, inflow: 1 }, { t: T - 1000, n: 0, inflow: 1 }];
+    const pw = primWks({ wishes: plan, stock: 0, samples: samples });
+    check(pw.primlingInflow() > 0.9, "inflow measured: " + pw.primlingInflow().toFixed(2) + "/day");
+    const a = pw.primlingDecide("VizMage|firestaff", { name: "firestaff", level: 8 }, 7, false);
+    check(a.wait && /waits for a Primling/.test(a.reason) && pw.primlings.claims.length === 1, "none held: Fiery Staff +8 claims the next Primling and waits (" + a.reason + ")");
+    T += 1000;
+    const b = pw.primlingDecide("VizWar|ololipop", { name: "ololipop", level: 8 }, 7, false);
+    check(b.wait && pw.primlings.claims.length === 2, "Lolipop Mace +8 queues behind it");
+    pw.bankSnapshot.items = [{ name: "offeringp", q: 1, level: 0 }];
+    T += 1000;
+    const b2 = pw.primlingDecide("VizWar|ololipop", { name: "ololipop", level: 8 }, 7, false);
+    const a2 = pw.primlingDecide("VizMage|firestaff", { name: "firestaff", level: 8 }, 7, false);
+    check(b2.wait && a2.use, "one arrives: the first claim gets it, the newer one keeps waiting (first come first served)");
+    pw.primlingNoteUse(a2.id);
+    check(pw.primlings.claims.length === 1 && pw.primlings.used.length === 1, "used: the claim is done, the use is counted");
+}
+{
+    // nothing held, nothing coming in: no new step starts to want one; a step that claimed earlier stays put (R7)
+    const pw = primWks({ wishes: plan, stock: 0 });
+    const c = pw.primlingDecide("VizMage|firestaff", { name: "firestaff", level: 8 }, 7, false);
+    check(!c.use && !c.wait, "no stock, no inflow: a new step goes on without (nothing could ever come)");
+    pw.primlings.claims.push({ id: "VizWar|ololipop|ololipop+8", since: T - 1000, seen: T });
+    const d = pw.primlingDecide("VizWar|ololipop", { name: "ololipop", level: 8 }, 7, false);
+    check(d.wait && /no inflow/.test(d.reason), "a step that claimed earlier stays put (" + d.reason + ")");
+}
+{
+    // a purchase by hand (stock +20 within an hour) is stock, not inflow
+    const pw = primWks({ wishes: plan, stock: 2, samples: [{ t: T - 2 * 86400000, n: 2, inflow: 0 }] });
+    pw.primlingDecide("VizMage|firestaff", { name: "firestaff", level: 8 }, 6, false); // takes a sample (2)
+    pw.bankSnapshot.items = [{ name: "offeringp", q: 22, level: 0 }];
+    T += 2 * 3600000;
+    pw.primlingDecide("VizMage|firestaff", { name: "firestaff", level: 8 }, 6, false);
+    check(pw.primlingInflow() < 0.1 && pw.primlingStock() === 22, "20 bought by hand: stock 22, inflow still " + pw.primlingInflow().toFixed(2) + "/day");
+}
+Date.now = realNow;
+
 console.log(failed ? failed + " FAILED" : "all passed");
 process.exit(failed ? 1 : 0);

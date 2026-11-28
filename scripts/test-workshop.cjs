@@ -169,9 +169,9 @@ async function run(load, sc) {
 (async function () {
     for (const sc of SCENARIOS) {
         // v1.238.3 adds a journal line when the team XP value is unknown (the old code was silent) - left out here.
-        // v1.240.3 (upgrade strategy R5): the savings pot - its storage writes and its part of the budget line are new.
+        // v1.240.3/4 (upgrade strategy R5/R6): the savings pot and the Primlings - their storage writes and their part of the budget line are new.
         const o = await run(loadOld, sc), n = (await run(loadNew, sc)).filter(c => !(c[0] === "log" && /team XP value unknown/.test(c[2] || "")))
-            .filter(c => !(c[0] === "set" && /^workshop_savings:/.test(c[1] || ""))).map(c => c[0] === "report" ? [c[0], c[1].replace(/; savings [^)|]*/, "")] : c);
+            .filter(c => !(c[0] === "set" && /^workshop_(savings|primlings):/.test(c[1] || ""))).map(c => c[0] === "report" ? [c[0], c[1].replace(/; savings .*?\)\) \|/, ") |")] : c);
         const same = JSON.stringify(o) === JSON.stringify(n);
         const errs = o.filter(c => /threw/.test(c[0]));
         check(same && o.length > 3, sc.name + " (" + o.length + " records, " + errs.length + " errors in both)");

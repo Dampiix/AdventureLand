@@ -333,6 +333,13 @@ module.exports = function install(wks, deps) {
                     }
                 }
             }
+            // Primlings (upgrade strategy R6): a step whose saving makes the threshold takes one - or waits for one.
+            let step = { scroll: scroll, chance: chance };
+            if (choose) {
+                step = await wks.primlingForStep(k, w, level, false, step, async function (si, oi) { return (await upgrade(locate(), si, oi, true)).chance; });
+                scroll = step.scroll;
+                chance = step.chance;
+            }
             if (chance < minChance) {
                 // Spare upgrades use normal scrolls only – rare scrolls and grace are kept for wishes.
                 const spare = !!(opts && opts.spare);
@@ -359,10 +366,11 @@ module.exports = function install(wks, deps) {
             }
             if (!tryAllowed(w.name, level + 1)) throw { reason: "daily tries for " + w.name + " +" + (level + 1) + " used" };
             await wks.boost("massproduction");
-            const result = await upgrade(locate(), wks.bagIndex(scroll, 0));
+            const result = step.offering ? await upgrade(locate(), wks.bagIndex(scroll, 0), wks.primlingIndex()) : await upgrade(locate(), wks.bagIndex(scroll, 0));
+            if (step.offering) wks.primlingNoteUse(step.id);
             noteTry(w.name, level + 1);
             if (result.success) {
-                util.log("workshop", w.name + " is now +" + result.level + " (" + wks.pct(chance) + ", " + scroll + ")", "green");
+                util.log("workshop", w.name + " is now +" + result.level + " (" + wks.pct(chance) + ", " + scroll + (step.offering ? " + Primling" : "") + ")", "green");
                 index = result.num !== undefined ? result.num : index;
             } else {
                 util.log("workshop", w.name + " +" + level + " failed (" + wks.pct(chance) + ") - the copy is gone", "red");
