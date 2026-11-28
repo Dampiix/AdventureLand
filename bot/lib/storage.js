@@ -19,6 +19,19 @@ function journal(text) {
     } catch (e) { /* storage unavailable */ }
 }
 
+// Quiet journal (v1.240.30): routine lines kept out of the game log (lib/status.js QUIET), the last 300 with a timestamp
+// ("bot_quiet:<name>"). Written at most every 5 s - the buffer itself is always current.
+let quietBuf = null, quietSavedAt = 0;
+function quietJournal(text) {
+    try {
+        const key = "bot_quiet:" + character.name;
+        if (!quietBuf) quietBuf = get(key) || [];
+        quietBuf.push([Date.now(), text]);
+        if (quietBuf.length > 300) quietBuf.splice(0, quietBuf.length - 300);
+        if (Date.now() - quietSavedAt >= 5000) { quietSavedAt = Date.now(); set(key, quietBuf); }
+    } catch (e) { /* storage unavailable */ }
+}
+
 // Heartbeat for the member watchdog (main.js, player decision 2026-11-20): every 10 s after a
 // loop step went through, "bot_beat:<name>" = { at, server } in the storage all our windows
 // share. A loop that stops or throws every step stops the beat.
@@ -54,6 +67,7 @@ function teamServer(config) {
 module.exports = {
     JOURNAL_TAGS: JOURNAL_TAGS,
     journal: journal,
+    quietJournal: quietJournal,
     heartbeat: heartbeat,
     setBeatRole: setBeatRole,
     teamServer: teamServer,

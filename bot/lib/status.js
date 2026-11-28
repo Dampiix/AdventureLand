@@ -4,7 +4,7 @@
 // =====================================================================
 
 const names = require("./names.js");
-const { JOURNAL_TAGS, journal } = require("./storage.js");
+const { JOURNAL_TAGS, journal, quietJournal } = require("./storage.js");
 
 // The game's status box shows only ~13 characters (player request 2026-11-17): every status is shortened here, the
 // details stay in the log. v1.236.2 (player decision 2026-11-24): the important word first; ">" walks to, "@" is there
@@ -137,9 +137,31 @@ function status(text, color) {
 // The status text shown now (team view: what this character is doing).
 function currentStatus() { return lastStatus; }
 
+// Quiet lines (v1.240.30, player request 2026-11-28): routine messages that filled the game log (it keeps ~200 lines) so
+// the upgrade steps scrolled away - they go to the quiet journal ("bot_quiet:<name>", the last 300 with a timestamp)
+// instead of the game log and the decision journal. Warnings and errors stay visible.
+const QUIET = [
+    /^\[gear\] luck gear on: /,                                  // the priest's luck swap, every catch (~1 line in 4)
+    /^\[gear\] usual weapons back: (mainhand|offhand)/,          // the warrior's weapon hold ending (not its error)
+    /^\[warrior\] splash weapons (on|off)/,
+    /^\[warrior\] agitate: .* stepping /,
+    /^\[warrior\] (gap steps|agitate stream): /,
+    /^\[priest\] Dark Blessing on /,
+    /^\[mage\] (Blaster on: |staff and book back)/,
+    /^\[target\] spot check .*: OK/,
+    /^\[target\] not pulling /,
+    /^\[party\] (messages to |team view: )/,
+    /^\[workshop\] ladder \w+ looking for: /,
+    /^\[workshop\] .* waits for the leader's drop costs/,
+    /^\[workshop\] auto compound .*: waits for drop costs/,
+    /^\[workshop\] Ponty, not in the gear pot/,
+];
+function isQuiet(line) { return QUIET.some(function (re) { return re.test(line); }); }
 function log(tag, text, color) {
-    game_log("[" + tag + "] " + text, color || "white");
-    if (JOURNAL_TAGS.includes(tag)) journal("[" + tag + "] " + text);
+    const line = "[" + tag + "] " + text;
+    if (isQuiet(line)) { quietJournal(line); return; }
+    game_log(line, color || "white");
+    if (JOURNAL_TAGS.includes(tag)) journal(line);
 }
 
 module.exports = {
@@ -147,4 +169,5 @@ module.exports = {
     status: status,
     currentStatus: currentStatus,
     log: log,
+    isQuiet: isQuiet,
 };
