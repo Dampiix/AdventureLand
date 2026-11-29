@@ -21,7 +21,7 @@ function setWishes(name, entry) {
 }
 
 const config = {
-    version: "1.240.34-pilot",
+    version: "1.240.35-pilot",
 
     // One account per player (2026-11-25, docs/architecture/team-config.md). A new character goes into
     // account.characters; who plays together is leader + team. How a character was started decides its mode: the leader
@@ -505,6 +505,44 @@ const config = {
             },
             // Per item: Primlings only from this level (stat jewelry: the last step +3 -> +4 only).
             primlingFrom: { strring: 3, intring: 3, dexring: 3, stramulet: 3, intamulet: 3, dexamulet: 3, strbelt: 3, intbelt: 3, dexbelt: 3 },
+        },
+        // Upgrade plan by groups (v1.240.35, player 2026-11-29, docs/architecture/upgrade-plan-groups-draft.md): the scroll and
+        // the Primling per step come from here - no live numbers. Levels are the copy's level now; relative to the step's
+        // normal scroll (the game's grades): up1 = one above it from this level, up2 = two above, primling = take one from
+        // this level when one is held (else the step goes on without). null = never. Inside the rarity frame (highest
+        // scroll, earliest Primling). Start values from scripts/sim-tiers-relative.cjs. Items without a row: their tier's
+        // default.
+        upgradePlan: {
+            groups: [
+                { name: "Shop weapons", items: ["blade", "bow", "mace", "staff"], up1: null, up2: null, primling: null },
+                { name: "Shop armor", items: ["helmet", "coat", "pants", "gloves", "shoes", "wshield"], up1: null, up2: null, primling: null },
+                { name: "Rugged", items: ["helmet1", "coat1", "pants1", "gloves1", "shoes1"], up1: null, up2: null, primling: null },
+                { name: "Wanderer's", items: ["wcap", "wattire", "wbreeches", "wgloves", "wshoes"], up1: 1, up2: null, primling: null },
+                { name: "Ranger/rogue crafts", items: ["quiver", "stinger", "pouchbow"], up1: 3, up2: null, primling: null },
+                { name: "Stat rings", items: ["strring", "intring", "dexring"], up1: 0, up2: 3, primling: 3 },
+                { name: "Stat amulets", items: ["stramulet", "intamulet", "dexamulet"], up1: 1, up2: 3, primling: 3 },
+                { name: "Stat belts", items: ["strbelt", "intbelt", "dexbelt"], up1: 0, up2: 2, primling: 3 },
+                { name: "Stat earrings", items: ["strearring", "intearring", "dexearring"], up1: 2, up2: null, primling: null },
+                { name: "Book", items: ["wbook0"], up1: 1, up2: null, primling: 3 },
+                { name: "Seals", items: ["emberseal", "glacierseal"], up1: 0, up2: 1, primling: null },
+                { name: "Feather crafts", items: ["wingedboots", "fierygloves"], up1: 6, up2: null, primling: null },
+                { name: "Dead weapons", items: ["swordofthedead", "staffofthedead", "maceofthedead", "daggerofthedead"], up1: 1, up2: null, primling: 6 },
+                { name: "Token weapons", items: ["mmhat", "concordmace", "hbow"], up1: null, up2: null, primling: 8 },
+                { name: "Fire weapons", items: ["fireblade", "firestaff", "firebow"], up1: 4, up2: null, primling: 7 },
+                { name: "Lolipops", items: ["ololipop", "glolipop"], up1: 1, up2: null, primling: 7 },
+                { name: "Boss/crypt armor", items: ["mcape", "vattire", "cyber"], up1: null, up2: null, primling: null },
+                { name: "Ether crafts", items: ["moonshardearring", "scribeorb", "windbelt", "thundergrips"], up1: 1, up2: null, primling: 2 },
+                { name: "Cave", items: ["cave_loaded_die", "cave_counterweight"], up1: null, up2: null, primling: 2 },
+                { name: "Shield M", items: ["mshield"], up1: null, up2: null, primling: null },
+                { name: "Orbs", items: ["orbofint", "orbofstr", "orbofdex"], up1: 1, up2: null, primling: null },
+                { name: "Rare finds", items: ["t2quiver", "crossbow", "alloyquiver", "sparkstaff", "lmace", "suckerpunch", "vdagger", "vhammer"], up1: null, up2: null, primling: null },
+            ],
+            // Items of a tier without a row of their own.
+            defaults: {
+                common: { up1: null, up2: null, primling: null },
+                farm: { up1: 1, up2: null, primling: null },
+                rare: { up1: 3, up2: null, primling: 7 },
+            },
         },
         // Documentation only - the bot follows config.elixirs.
         elixirs: { off: true, note: "Superseded by config.elixirs (2026-11-23): Liquid Luck for the priest, main stat tier 0 for the others.", options: [{ item: "pumpkinspice", for: "physical" }, { item: "elixirluck", for: "priest" }] },

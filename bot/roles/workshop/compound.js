@@ -31,12 +31,6 @@ module.exports = function install(wks, deps) {
     async function compoundStep(k, name, level) {
         // Unique items (rarity tier "unique", v1.240.34): compounded by hand only.
         if (wks.isManual && wks.isManual(name)) throw { reason: name + " is compounded by hand only (unique)" };
-        // No roll while the copy value lacks the leader's live drop costs (v1.240.9) - except a tidy-up auto compound
-        // (v1.240.28, player 2026-11-28): one whose normal scroll costs at most compound.tidyMaxCost keeps the bank free and
-        // never waits; it takes the fallback values (cheap jewelry).
-        let tidy = false;
-        try { const sc = G.items["cscroll" + item_grade({ name: name, level: level })]; tidy = k.indexOf("auto:") === 0 && !!sc && (sc.g || 0) <= ((cfg.compound || {}).tidyMaxCost || 0); } catch (e) { tidy = false; }
-        if (!tidy) wks.needValues(name, name + " +" + level + " -> +" + (level + 1));
         const missing = 3 - bagCopies(name, level).length;
         if (missing > 0) {
             if (character.esize < missing + 1) throw { reason: "bag full" };
@@ -58,7 +52,7 @@ module.exports = function install(wks, deps) {
             return (await compound(c[0], c[1], c[2], s, null, true)).chance;
         };
         let chance = await preview(wks.bagIndex(scroll, 0));
-        // Cheapest scroll per step (scrollChoice, 2026-11-20): a higher one when it saves gold.
+        // The upgrade plan's scroll (v1.240.35; was the cheapest by copy value since 2026-11-20).
         if (!(cfg.scrollChoice && cfg.scrollChoice.enabled === false)) {
             const pick = wks.cheaperScroll(name, level, true, chance);
             if (pick) {
@@ -67,8 +61,7 @@ module.exports = function install(wks, deps) {
                     await wks.goTo("newupgrade");
                     const better = await preview(wks.bagIndex(pick.scroll, 0));
                     if (better > chance) {
-                        util.log("workshop", name + " +" + level + " -> +" + (level + 1) + ": " + pick.scroll + " " + wks.pct(better) + " instead of " + wks.pct(chance) +
-                            " (expected " + Math.round(pick.cost / 1000) + "k vs " + Math.round(pick.normalCost / 1000) + "k)", "white");
+                        util.log("workshop", name + " +" + level + " -> +" + (level + 1) + ": " + pick.scroll + " " + wks.pct(better) + " instead of " + wks.pct(chance) + " (plan)", "white");
                         scroll = pick.scroll;
                         chance = better;
                     }
@@ -81,7 +74,7 @@ module.exports = function install(wks, deps) {
                 }
             }
         }
-        // Primlings (upgrade strategy R6): a step whose saving makes the threshold takes one - or waits for one.
+        // Primlings by the upgrade plan (v1.240.35): the plan's step takes one when one is held, else it goes on without.
         let step = { scroll: scroll, chance: chance };
         if (!(cfg.scrollChoice && cfg.scrollChoice.enabled === false)) {
             step = await wks.primlingForStep(k, { name: name, level: level + 1 }, level, true, step, async function (si, oi) {

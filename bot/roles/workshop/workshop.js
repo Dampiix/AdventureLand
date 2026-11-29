@@ -11,8 +11,8 @@
 // least the risk tier's chance (config.workshop.risk - all floors 0 since
 // 2026-11-19; a higher scroll grade is
 // tried when the normal one falls short), never spend below the gold reserve,
-// paid from the pots (no cap per wish since v1.240.5; a Legendary scroll from the savings pot), Primlings by the
-// upgrade strategy (docs/architecture/upgrade-strategy.md), no shells. Upgradeable items are upgraded step by
+// paid from the pots (no cap per wish since v1.240.5), scrolls and Primlings by the upgrade plan per item group
+// (config.gearPlan.upgradePlan, v1.240.35, inside the rarity tiers), no shells. Upgradeable items are upgraded step by
 // step; compound items (rings, earrings, books, ...) are built from three
 // matching copies per level out of bag and bank (copies can't be bought).
 // Armor, cape, orb and jewelry come from the ladders (gear plan v3, ladders.js): the next rung per fighter and slot
@@ -35,7 +35,6 @@ const PARTS = [
     require("./wishes.js"),
     require("./bank.js"),
     require("./budget.js"),
-    require("./savings.js"),
     require("./primlings.js"),
     require("./crafting.js"),
     require("./compound.js"),
@@ -534,7 +533,6 @@ module.exports = function createWorkshop(ctx) {
 
         // Ping fighters that have finished items waiting.
         wks.sampleIncome();
-        wks.savingsTick(); // the savings pot (upgrade strategy R5)
         wks.reportDrops();
         wks.valueReport();
         // Earmark what is ready now (it stays reserved even if the wish changes).
@@ -715,7 +713,7 @@ module.exports = function createWorkshop(ctx) {
             return "budget: goals " + k(wks.goalBudget().allowed) + ", ladder " + k(wks.ladderBudget().allowed) +
                 " (24h: in " + k(wks.goalBudget().gross) + " - fighters " + k(wks.goalBudget().fighters) +
                 ", sales/other " + k(wks.goalBudget().gross - wks.goalBudget().fighters) + "; consumables " + k(wks.goalBudget().consumables) +
-                "; gear spent " + k(wks.goalBudget().spent) + "; " + wks.savingsReport() + "; " + wks.primlingReport() + ")" +
+                "; gear spent " + k(wks.goalBudget().spent) + "; " + wks.primlingReport() + ")" +
                 " | working on: " + (list.slice(0, 6).join(", ") || "nothing") + (list.length > 6 ? " ..." : "") +
                 wks.materialReport();
         },

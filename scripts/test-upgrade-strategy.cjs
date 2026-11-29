@@ -106,162 +106,6 @@ check(pick(workshop({ dropBasis: { goldH: 3000000 } }), "gstaff", 4) === "scroll
     delete config.workshop.replaceHours.helmet1;
 }
 
-// ---- step 4 (R5): the savings pot - pot money unspent for 24 h, FIFO; only big purchases, first come first served ----
-function savingsWks(opt) {
-    const store = {};
-    globalThis.get = (k) => (k in store ? JSON.parse(JSON.stringify(store[k])) : null);
-    globalThis.set = (k, v) => { store[k] = JSON.parse(JSON.stringify(v)); };
-    globalThis.character = { name: "VizMerch", gold: opt.gold || 1e10 };
-    const logs = [];
-    const wks = { DAY: 86400000, LADDER: "ladder", income: { flow: [], spends: [] }, saveIncome: () => {}, resetMark: () => opt.mark || 0,
-        goalBudget: () => ({ earned: opt.earned !== undefined ? opt.earned : 72000000, hours: 24 }) };
-    const util = { log: (t, m) => logs.push(m), goldAmount: (x) => (typeof x === "number" ? x : 0) };
-    require(path.join(root, "bot", "roles", "workshop", "savings.js"))(wks, { config: config, util: util, comms: {} });
-    return { wks, logs };
-}
-const realNow = Date.now;
-let T = 1800000000000;
-Date.now = () => T;
-const H = 3600000;
-{
-    const { wks } = savingsWks({});
-    wks.income.flow.push({ t: T, in: 100000000, out: 0 });
-    T += H; wks.income.spends.push({ t: T, a: 60000000 }); wks.income.flow[0].out = 60000000; wks.savingsTick();
-    check(wks.savings.balance === 0, "savings: nothing moves before 24 h");
-    T += 24 * H; wks.savingsTick();
-    check(near(wks.savings.balance, 100000000 * 0.95 - 60000000, 1), "savings: 100M in, 60M gear spends -> the unspent " + Math.round(wks.savings.balance / 1e6) + "M (95 % pot share) move in after 24 h");
-}
-{
-    const { wks } = savingsWks({});
-    wks.income.flow.push({ t: T, in: 100000000, out: 10000000 }); // 10M not booked by the workshop: consumables
-    wks.savingsTick(); T += 25 * H; wks.savingsTick();
-    check(near(wks.savings.balance, (100000000 - 10000000) * 0.95, 1), "savings: consumables take the pots' share first (" + Math.round(wks.savings.balance / 1e6) + "M)");
-}
-{
-    const { wks } = savingsWks({ gold: 20000000 });
-    wks.income.flow.push({ t: T, in: 100000000, out: 0 });
-    wks.savingsTick(); T += 25 * H; wks.savingsTick();
-    check(wks.savings.balance === 20000000, "savings: never more than the real gold (20M)");
-}
-{
-    const { wks } = savingsWks({ earned: 72000000 });
-    check(wks.savingsIsBig(480000000) && !wks.savingsIsBig(1600000), "big purchase: a Legendary scroll (480M) yes, a Rare one (1.6M) no (day capacity " + Math.round(wks.savingsDayCapacity() / 1e6) + "M)");
-    const z = savingsWks({ earned: 0 }).wks;
-    check(!z.savingsIsBig(480000000), "no income booked yet: nothing counts as big (it just waits for its pot)");
-    wks.savings.balance = 500000000;
-    check(!wks.savingsCanPay("VizMage|a", 480000000, "scroll3") || true, "first claim registered");
-    check(!wks.savingsCanPay("VizWar|b", 480000000, "scroll3"), "a second waiting purchase does not jump the queue");
-    check(wks.savingsCanPay("VizMage|a", 480000000, "scroll3"), "the first one in line is paid when the pot holds it");
-    wks.savingsPay("VizMage|a", 480000000, "scroll3");
-    check(wks.savings.balance === 20000000 && wks.savings.claims.length === 1 && wks.income.spends.slice(-1)[0].k === "savings", "paid: 20M left, the second claim waits, booked as a savings spend (no pot, no consumable)");
-}
-{
-    // v1.240.14: a running gear-pot extra is part of the day's capacity - 50M granted, a 9.2M Rare compound scroll is no big purchase
-    const b = config.workshop.gearGoals.budget, old = b.extra;
-    b.extra = { amount: 50000000, until: new Date(T + H).toISOString() };
-    const { wks } = savingsWks({ earned: 7200000 });
-    check(!wks.savingsIsBig(9200000), "with a 50M extra running: a 9.2M scroll is paid by the gear pot (day capacity " + Math.round(wks.savingsDayCapacity() / 1e6) + "M)");
-    b.extra = { amount: 50000000, until: new Date(T - H).toISOString() };
-    check(wks.savingsIsBig(9200000), "the extra expired: 9.2M is big again at 7.2M income");
-    b.extra = old;
-}
-{
-    const { wks } = savingsWks({ mark: T + H });
-    wks.income.flow.push({ t: T, in: 100000000, out: 0 });
-    T += 2 * H; wks.savingsTick(); T += 25 * H; wks.savingsTick();
-    check(wks.savings.balance === 0, "savings: pot money from before a pot reset is not saved");
-}
-{
-    // v1.240.31: a pot reset empties the savings pot once (balance and waiting purchases)
-    const { wks } = savingsWks({ mark: T - H });
-    wks.savings.balance = 7000000; wks.savings.claims = [{ k: "x", what: "cscroll2", amount: 9200000, since: T - 2 * H, seen: T }]; wks.savings.since = T - 48 * H;
-    wks.savingsTick();
-    check(wks.savings.balance === 0 && wks.savings.claims.length === 0, "a reset empties the savings pot and its waiting purchases");
-    wks.savings.balance = 3000000; wks.savingsTick();
-    check(wks.savings.balance === 3000000, "only once: money saved after the reset stays");
-}
-Date.now = realNow;
-
-
-// ---- step 5 (R6): Primlings by shadow price, reservation, strict waiting ---------------------------------------------
-function primWks(opt) {
-    const store = {};
-    globalThis.get = (k) => (k in store ? JSON.parse(JSON.stringify(store[k])) : null);
-    globalThis.set = (k, v) => { store[k] = JSON.parse(JSON.stringify(v)); };
-    globalThis.character = { name: "VizMerch", gold: 1e9, items: [] };
-    const wishes = opt.wishes || {};
-    const wks = workshop({ dropTimes: { essenceoffire: 2160 }, dropCosts: { essenceoffire: 2000000 }, dropBasis: { goldH: 3000000 },
-        DAY: 86400000, bankSnapshot: { items: opt.stock ? [{ name: "offeringp", q: opt.stock, level: 0 }] : [] },
-        fighters: () => Object.keys(wishes), wishList: (f) => wishes[f], unlockedCopies: () => [], savingsDayCapacity: () => 50000000, pct: (x) => Math.round(x * 100) + "%" });
-    const util = { log: () => {}, findItemIndex: () => -1, errReason: (e) => (e && e.reason) || String(e) };
-    require(path.join(root, "bot", "roles", "workshop", "primlings.js"))(wks, { config: config, util: util, comms: {} });
-    if (opt.samples) wks.primlings.samples = opt.samples;
-    return wks;
-}
-T = 1800000000000; Date.now = () => T;
-const plan = { VizMage: [{ name: "firestaff", level: 8 }], VizWar: [{ name: "fireblade", level: 8 }, { name: "ololipop", level: 8 }, { name: "helmet", level: 8 }] };
-{
-    const pw = primWks({ wishes: plan, stock: 22 });
-    check(near(pw.primlingChance("firestaff", 7, false, 2, true), 0.15 * 1.2 + 0.01 + 0, 0.08) && pw.primlingChance("firestaff", 7, false, 2, true) > pw.primlingChance("firestaff", 7, false, 2, false),
-        "Fiery Staff +7 -> +8: Rare + Primling " + Math.round(pw.primlingChance("firestaff", 7, false, 2, true) * 100) + "% > Rare " + Math.round(pw.primlingChance("firestaff", 7, false, 2, false) * 100) + "%");
-    check(pw.primlingSaving("firestaff", 7, false) > pw.primlingSaving("helmet", 3, false) * 10, "a Primling saves far more on Fiery Staff +8 than on Helmet +4");
-    const d1 = pw.primlingDecide("VizMage|firestaff", { name: "firestaff", level: 8 }, 7, false);
-    check(d1.use && !d1.wait && d1.path && d1.path.scroll === "scroll2", "22 held: Fiery Staff +7 -> +8 takes Rare + Primling (saving " + Math.round(d1.saving / 1e6) + "M, threshold " + Math.round(d1.threshold / 1e6) + "M)");
-    const d2 = pw.primlingDecide("VizWar|helmet", { name: "helmet", level: 8 }, 2, false);
-    check(!d2.use && !d2.wait, "Helmet +2 -> +3: no Primling (saving " + Math.round((d2.saving || 0) / 1000) + "k below the threshold)");
-}
-{
-    // none held, 4 per day coming in (the horizon is capped at 7 days since v1.240.33): the step claims the next one and
-    // waits; a second step queues behind it
-    const samples = [{ t: T - 3 * 86400000, n: 0, inflow: 0 }, { t: T - 2 * 86400000, n: 4, inflow: 4 }, { t: T - 86400000, n: 8, inflow: 4 }, { t: T - 1000, n: 0, inflow: 4 }];
-    const pw = primWks({ wishes: plan, stock: 0, samples: samples });
-    check(pw.primlingInflow() > 0.9, "inflow measured: " + pw.primlingInflow().toFixed(2) + "/day");
-    const a = pw.primlingDecide("VizMage|firestaff", { name: "firestaff", level: 8 }, 7, false);
-    check(a.wait && /waits for a Primling/.test(a.reason) && pw.primlings.claims.length === 1, "none held: Fiery Staff +8 claims the next Primling and waits (" + a.reason + ")");
-    T += 1000;
-    const b = pw.primlingDecide("VizWar|ololipop", { name: "ololipop", level: 8 }, 7, false);
-    check(b.wait && pw.primlings.claims.length === 2, "Lolipop Mace +8 queues behind it");
-    pw.bankSnapshot.items = [{ name: "offeringp", q: 1, level: 0 }];
-    T += 1000;
-    const b2 = pw.primlingDecide("VizWar|ololipop", { name: "ololipop", level: 8 }, 7, false);
-    const a2 = pw.primlingDecide("VizMage|firestaff", { name: "firestaff", level: 8 }, 7, false);
-    check(b2.wait && a2.use, "one arrives: the first claim gets it, the newer one keeps waiting (first come first served)");
-    pw.primlingNoteUse(a2.id);
-    check(pw.primlings.claims.length === 1 && pw.primlings.used.length === 1, "used: the claim is done, the use is counted");
-}
-{
-    // nothing held, nothing coming in: no new step starts to want one; a step that claimed earlier stays put (R7)
-    const pw = primWks({ wishes: plan, stock: 0 });
-    const c = pw.primlingDecide("VizMage|firestaff", { name: "firestaff", level: 8 }, 7, false);
-    check(!c.use && !c.wait, "no stock, no inflow: a new step goes on without (nothing could ever come)");
-    pw.primlings.claims.push({ id: "VizWar|ololipop|ololipop+8", since: T - 1000, seen: T });
-    const d = pw.primlingDecide("VizWar|ololipop", { name: "ololipop", level: 8 }, 7, false);
-    check(d.wait && /no inflow/.test(d.reason), "a step that claimed earlier stays put (" + d.reason + ")");
-}
-{
-    // a purchase by hand (stock +20 within an hour) is stock, not inflow
-    const pw = primWks({ wishes: plan, stock: 2, samples: [{ t: T - 2 * 86400000, n: 2, inflow: 0 }] });
-    pw.primlingDecide("VizMage|firestaff", { name: "firestaff", level: 8 }, 6, false); // takes a sample (2)
-    pw.bankSnapshot.items = [{ name: "offeringp", q: 22, level: 0 }];
-    T += 2 * 3600000;
-    pw.primlingDecide("VizMage|firestaff", { name: "firestaff", level: 8 }, 6, false);
-    check(pw.primlingInflow() < 0.1 && pw.primlingStock() === 22, "20 bought by hand: stock 22, inflow still " + pw.primlingInflow().toFixed(2) + "/day");
-}
-Date.now = realNow;
-
-
-// ---- v1.240.33: the horizon of future Primlings is capped (after a pot reset the threshold fell to 1M) ----------------
-{
-    const samples = [{ t: T - 4 * 86400000, n: 10, inflow: 0 }, { t: T - 86400000, n: 13, inflow: 3 }, { t: T, n: 15, inflow: 2 }]; // ~1.7/day
-    const normal = primWks({ stock: 6, wishes: plan, samples: samples });
-    const broke = primWks({ stock: 6, wishes: plan, samples: samples.map(x => Object.assign({}, x)) });
-    broke.savingsDayCapacity = () => 0; // right after a pot reset: no income booked
-    const d0 = broke.primlingDemand({ name: "firestaff", level: 8 });
-    check(d0.every(d => isFinite(d.days) && d.days < 1000), "no income booked: the jobs' days stay finite (" + d0.map(d => d.days.toFixed(1)).join(", ") + ")");
-    const thrN = normal.primlingDecide("x", { name: "firestaff", level: 8 }, 6, false).threshold || 0;
-    const thrB = broke.primlingDecide("x", { name: "firestaff", level: 8 }, 6, false).threshold || 0;
-    check(thrB >= thrN * 0.5 && thrB > 5000000, "the threshold does not collapse after a reset (" + Math.round(thrB / 1e6) + "M vs " + Math.round(thrN / 1e6) + "M with income)");
-}
 
 // ---- step 6 (R7): no gold cap per wish ---------------------------------------------------------------------------------
 {
@@ -275,45 +119,30 @@ Date.now = realNow;
     check(bo.budgetFor("VizWar:hpants") === 4000000, "an old budgetPerWish in a config still caps");
 }
 
-// ---- v1.240.9: missing live drop costs make rare steps wait ------------------------------------------------------------
+// ---- v1.240.35: the upgrade plan by item groups (config.gearPlan.upgradePlan) picks scrolls and Primlings --------------
 {
-    const st = { dropTimes: { firestaff: 8696 }, dropBasis: null, farmable: function (n) { return !!this.dropTimes[n] && this.dropTimes[n] <= 1000 * 3600; } };
-    // the live case 2026-11-28: Fiery Staff drop time known, no cost (no measured normal spot), essence "never"
-    let v = workshop(Object.assign({}, st, { dropTimes: { firestaff: 8696, essenceoffire: 17035052024 } }));
-    check(v.valuePending("firestaff") === "firestaff" && v.costAsk.firestaff === true, "Fiery Staff: drop time without a cost - pending, the cost is asked");
-    let threw = null;
-    try { v.needValues("firestaff", "firestaff +8"); } catch (e) { threw = e; }
-    check(threw && threw.reason === "waits for drop costs (firestaff)", "needValues throws a wait: " + (threw && threw.reason));
-    v = workshop(Object.assign({}, st, { dropCosts: { firestaff: 1500000 } }));
-    check(v.valuePending("firestaff") === null, "Fiery Staff with its drop cost: no wait");
-    check(v.valuePending("helmet") === null && v.valuePending("staff") === null, "shop items never wait");
-    v = workshop({ dropBasis: { goldH: 2000000 } });
-    check(v.valuePending("ololipop") === null, "Lolipop Mace (replaceHours) with a gold per hour: no wait");
-    v = workshop();
-    check(v.valuePending("ololipop") === "team gold/h", "Lolipop Mace without any gold per hour: waits");
-    check(v.valuePending("gstaff") === "gstaff", "Blaster, not answered yet: waits for the leader's answer (v1.240.18)");
-    v.noRoute = { gstaff: 1, essenceofgreed: 1 }; // its ingredient answered too
-    check(v.valuePending("gstaff") === null, "the leader answered without a route (Blaster): the old fallback, nothing to wait for");
-    v = workshop({ dropTimes: { essenceoffire: 2160 }, farmable: function (n) { return !!this.dropTimes[n]; } });
-    check(v.valuePending("firestaff") === "firestaff", "a crafted item first waits for the leader's answer on itself (v1.240.18)");
-    v.noRoute = { firestaff: 1 };
-    check(v.valuePending("firestaff") === "essenceoffire", "a crafted item waits for its ingredient's cost when no way is known");
-    v = workshop({ dropTimes: { essenceoffire: 2160, firestaff: 8696 }, dropCosts: { firestaff: 1500000 } });
-    check(v.valuePending("firestaff") === null, "one known way (the drop) is enough: a missing one only raises the value");
+    const w = workshop({ dropBasis: { goldH: 3000000 } });
+    const g = (n, l) => w.gradeAt(n, l);
+    check(w.planFor("fireblade").name === "Fire weapons" && w.planFor("intring").name === "Stat rings", "plan rows found by item (Fire weapons, Stat rings)");
+    check(w.planGrade("fireblade", 3, false) === g("fireblade", 3) && w.planGrade("fireblade", 4, false) === Math.min(g("fireblade", 4) + 1, w.scrollCap("fireblade", 4)),
+        "Fiery Blade: the normal scroll to +3, one above from +4 (" + w.planGrade("fireblade", 4, false) + ")");
+    check(w.planGrade("ololipop", 0, false) === g("ololipop", 0) && w.planGrade("ololipop", 1, false) === g("ololipop", 1) + 1, "Lolipop Mace: normal at +0, one above from +1");
+    check([0, 3, 5, 7].every(l => w.planGrade("helmet1", l, false) === g("helmet1", l)), "Rugged Helmet: always its normal scroll");
+    check(w.planGrade("intring", 0, true) === w.tableGrade("intring", 0, true) + 1 && w.planGrade("intring", 3, true) === Math.min(w.tableGrade("intring", 3, true) + 2, w.scrollCap("intring", 3)),
+        "INT ring compounds: one above from +0, two above from +3 (capped at " + w.scrollCap("intring", 3) + ")");
+    check(!w.planPrimling("intring", 2, true) && w.planPrimling("intring", 3, true), "INT ring: a Primling only on the last step +3 -> +4");
+    check(!w.planPrimling("firestaff", 6, false) && w.planPrimling("firestaff", 7, false), "Fiery Staff: a Primling from +7 -> +8 on");
+    check(!w.planPrimling("helmet", 7, false) && !w.planPrimling("helmet1", 7, false) && !w.planPrimling("starkillers", 7, false), "never a Primling: shop, Rugged, einzigartig");
+    const c4 = w.cheaperScroll("fireblade", 4, false);
+    check(w.cheaperScroll("fireblade", 2, false) === null && c4 && c4.planned && c4.scroll === "scroll" + w.planGrade("fireblade", 4, false), "the planned scroll replaces the normal one where the plan says so (" + (c4 && c4.scroll) + ")");
+    const rows = [].concat.apply([], config.gearPlan.upgradePlan.groups.map(r => r.items));
+    const farmOnly = Object.keys(G.items).find(n => w.rarityOf(n) === "farm" && !rows.includes(n) && G.items[n].upgrade);
+    if (farmOnly) check(w.planFor(farmOnly) === config.gearPlan.upgradePlan.defaults.farm && w.planGrade(farmOnly, 1, false) >= g(farmOnly, 1) + (w.scrollCap(farmOnly, 1) > g(farmOnly, 1) ? 1 : 0),
+        "an item without a row (" + farmOnly + ") follows its tier's default");
+    check(w.planFor("hpamulet") === null && w.planGrade("hpamulet", 2, true) === g("hpamulet", 2), "no tier, no row: the normal scroll");
+    check(["savings.js"].every(n => !fs.existsSync(path.join(root, "bot", "roles", "workshop", n))), "the savings pot is gone");
 }
 
-// ---- v1.240.18: a waiting step asks the leader at once (at most every 2 min per item) ------------------------------
-{
-    const sent = [];
-    const st = { dropTimes: { essenceoffire: 17035052024 }, farmable: function (n) { return !!this.dropTimes[n] && this.dropTimes[n] <= 1000 * 3600; } };
-    const v = workshop(st);
-    const cfgc = JSON.parse(JSON.stringify(config)); cfgc.leader = "VizPri"; cfgc.gearPlan = config.gearPlan;
-    require(path.join(root, "bot", "roles", "workshop", "scrolls.js"))(v, { config: cfgc, util: { log: function () {} }, comms: { send: (to, type, data) => sent.push([to, type, JSON.stringify(data)]) } });
-    let e1 = null; try { v.needValues("fireblade", "fireblade +8"); } catch (e) { e1 = e; }
-    let e2 = null; try { v.needValues("fireblade", "fireblade +8"); } catch (e) { e2 = e; }
-    check(e1 && e2 && e1.reason === "waits for drop costs (fireblade)", "Fiery Blade without a drop time: waits (" + (e1 && e1.reason) + ")");
-    check(sent.length === 1 && sent[0][0] === "VizPri" && sent[0][1] === "timesfor" && sent[0][2] === '{"list":["fireblade"]}', "and asks the leader once right away: " + JSON.stringify(sent));
-}
 
 // ---- v1.240.19: the fire weapons' Phoenix hours (4 % at ~3 kills/h while farming normally) ---------------------------
 {
@@ -321,7 +150,7 @@ Date.now = realNow;
     config.workshop.replaceHours = FIRE_HOURS;
     const v = workshop({ dropTimes: { fireblade: 15740611916, essenceoffire: 17035052024 }, dropCosts: { fireblade: 1022039 }, dropBasis: { goldH: 2393874 },
         farmable: function (n) { return !!this.dropTimes[n] && this.dropTimes[n] <= 1000 * 3600; } });
-    check(v.valuePending("fireblade") === null && v.copyHours("fireblade", 0) === 8.3, "Fiery Blade, the leader's route \"never\": the Phoenix hours, no wait");
+    check(v.copyHours("fireblade", 0) === 8.3, "Fiery Blade, the leader's route \"never\": the Phoenix hours");
     check(pick(v, "fireblade", 3) === "scroll2" && pick(v, "fireblade", 2) === "scroll1", "with 2.39M/h: High to +3, Rare from +3");
 }
 

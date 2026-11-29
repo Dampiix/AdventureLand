@@ -88,20 +88,18 @@ check(list && !list.some((x) => x.name === "feather0"), "nobody wants the gloves
     p = pots(1300000, 26800000, false);
     check(!p.wks.canSpend("_ladder", 1600000), "gear goals busy: no borrowing, the step waits");
 
-    // ---- v1.240.28: a tidy-up auto compound (normal scroll <= compound.tidyMaxCost) never waits for drop costs ----
+    // ---- v1.240.35: no compound step waits for drop costs any more (the upgrade plan replaced the value waits) ----
     globalThis.item_grade = (it) => { const d = G.items[it.name]; const g = d.grades || [9, 10, 11, 12], l = it.level || 0; return l >= g[3] ? 4 : l >= g[2] ? 3 : l >= g[1] ? 2 : l >= g[0] ? 1 : 0; };
     async function step(k, name, level) {
-        const wks = { bankSnapshot: { items: [] }, needValues: () => { throw { reason: "waits for drop costs (" + name + ")" }; } };
+        const wks = { bankSnapshot: { items: [] } };
         globalThis.character = { name: "VizMerch", items: [], esize: 30 };
         require(path.join(root, "bot", "roles", "workshop", "compound.js"))(wks, { config, util: { log: () => {}, errReason: (e) => (e && e.reason) || String(e) } });
         try { await wks.compoundStep(k, name, level); return "ok"; } catch (e) { return e.reason; }
     }
-    let why = await step("auto:stramulet:0", "stramulet", 0);
-    check(!/drop costs/.test(why), "auto compound Strength Amulet +0 -> +1 (normal scroll " + G.items.cscroll0.g + "): no wait for drop costs (" + why + ")");
-    why = await step("VizWar:stramulet:2", "stramulet", 0);
-    check(/drop costs/.test(why), "the same step for a wish still waits (" + why + ")");
-    why = await step("auto:stramulet:3", "stramulet", 3);
-    check(/drop costs/.test(why), "an auto compound with a dear scroll (+3 -> +4, " + G.items["cscroll" + item_grade({ name: "stramulet", level: 3 })].g + ") still waits (" + why + ")");
+    for (const [k, name, level] of [["auto:stramulet:0", "stramulet", 0], ["VizWar:stramulet:2", "stramulet", 0], ["auto:stramulet:3", "stramulet", 3]]) {
+        const why = await step(k, name, level);
+        check(!/drop costs/.test(String(why)), k + " +" + level + ": no wait for drop costs (" + why + ")");
+    }
 
     // ---- v1.240.33: an automatic compound never takes a Primling ----
     {

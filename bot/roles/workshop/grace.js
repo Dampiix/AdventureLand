@@ -224,8 +224,6 @@ module.exports = function install(wks, deps) {
             wks.blockedUntil[k] = Date.now() + cfg.giveUpForMs;
             return false;
         }
-        // No step (and no new base) while the copy value lacks the leader's live drop costs (v1.240.9).
-        wks.needValues(w.name, w.name + " +" + w.level);
 
         // A base copy: best lower copy in the bag, then the bank, then the shop.
         let index = -1;
@@ -323,8 +321,7 @@ module.exports = function install(wks, deps) {
                         await wks.goTo("newupgrade");
                         const better = await preview(wks.bagIndex(pick.scroll, 0));
                         if (better > chance) {
-                            util.log("workshop", w.name + " +" + level + " -> +" + (level + 1) + ": " + pick.scroll + " " + wks.pct(better) + " instead of " + wks.pct(chance) +
-                                " (expected " + Math.round(pick.cost / 1000) + "k vs " + Math.round(pick.normalCost / 1000) + "k)", "white");
+                            util.log("workshop", w.name + " +" + level + " -> +" + (level + 1) + ": " + pick.scroll + " " + wks.pct(better) + " instead of " + wks.pct(chance) + " (plan)", "white");
                             scroll = pick.scroll;
                             chance = better;
                         }
@@ -337,7 +334,7 @@ module.exports = function install(wks, deps) {
                     }
                 }
             }
-            // Primlings (upgrade strategy R6): a step whose saving makes the threshold takes one - or waits for one.
+            // Primlings by the upgrade plan (v1.240.35): the plan's step takes one when one is held, else it goes on without.
             let step = { scroll: scroll, chance: chance };
             if (choose) {
                 step = await wks.primlingForStep(k, w, level, false, step, async function (si, oi) { return (await upgrade(locate(), si, oi, true)).chance; });

@@ -141,47 +141,8 @@ module.exports = function install(wks, deps) {
     }
     function isManual(name) { const rule = rarityRule(name); return !!(rule && rule.manual); }
 
-    // Missing live numbers (v1.240.9, player decision 2026-11-28): the item whose copy value would come from the leader's
-    // drop costs that are not here, or null. A farmable drop whose time is known but whose cost is missing (the leader
-    // had no measured normal spot - the team farmed the Phoenix, an event) fell back to its resale value with no delay
-    // penalty, and the merchant burnt ~9 Fiery Staffs with plain scrolls. Such steps wait (like R4), never a cheaper,
-    // riskier path. Only when no way back is known at all: a missing way can only raise the cheapest one (safe), but none
-    // left means the resale fallback. Shop items need nothing; workshop.replaceHours needs the team's gold per hour;
-    // drops the leader has no route for keep their fallback (nothing to wait for). Crafted items: each ingredient alike.
-    function valuePending(name, depth) {
-        if (!G.items[name] || wks.sellerOf(name)) return null;
-        const rh = (cfg.replaceHours || {})[name];
-        if (typeof rh === "number" && rh > 0) return teamGoldPerHour() > 0 ? null : "team gold/h";
-        if (baseWay(name, depth)) return null;
-        if (wks.farmable(name) && typeof wks.dropCosts[name] !== "number") { wks.costAsk[name] = true; return name; }
-        // Not asked yet, or no answer yet (v1.240.18, player 2026-11-28): the merchant only asks for an item's drop time once
-        // it values it - the Fiery Blade was built at once, at resale value, before the next value report asked. It waits
-        // for the leader's answer; an answer without a time (no route) ends the wait (wks.noRoute).
-        if (!wks.dropTimes[name] && !(wks.noRoute || {})[name]) { wks.costAsk[name] = true; return name; }
-        const recipe = G.craft && G.craft[name];
-        if (recipe && (depth || 0) < 3) {
-            for (const it of recipe.items || []) {
-                const p = valuePending(it[1], (depth || 0) + 1);
-                if (p) return p;
-            }
-        }
-        return null;
-    }
-    // Throws (the step waits) while valuePending finds missing live numbers for name; label names the step in the log.
-    function needValues(name, label) {
-        if (cfg.scrollChoice && cfg.scrollChoice.enabled === false) return;
-        const p = valuePending(name);
-        if (!p) return;
-        // Ask right away (v1.240.18), not only with the next value report (every 15 min) - at most every 2 min per item.
-        const asked = wks.askedAt || (wks.askedAt = {});
-        if (p !== "team gold/h" && config.leader && comms && comms.send && Date.now() - (asked[p] || 0) > 2 * 60 * 1000) {
-            asked[p] = Date.now();
-            comms.send(config.leader, "timesfor", { list: [p] });
-        }
-        const what = p === "team gold/h" ? "no team gold per hour" : !wks.dropTimes[p] ? "no drop time for " + p + " yet - asked" : "no live drop cost for " + p;
-        util.log("workshop", label + " waits for the leader's drop costs (" + what + ")", "orange");
-        throw { reason: "waits for drop costs (" + p + ")" };
-    }
+    // (v1.240.9 - v1.240.34: valuePending / needValues made upgrade steps wait for missing drop costs. Gone with the upgrade
+    // plan in v1.240.35 - the plan needs no live numbers.)
     // Farm hours inside one copy of name +level: the +0 copy's hours, and per step every copy a failure burns
     // (upgrade: hours / p per success, compound: 3 x hours / p) with the scroll the workshop would choose.
     function copyHours(name, level, memo) {
@@ -256,17 +217,41 @@ module.exports = function install(wks, deps) {
         return best || { scroll: prefix + g, grade: g, p: pNormal, cost: Infinity, gold: Infinity };
     }
     // A higher scroll than the normal one pays off for this step: { scroll, p, cost, normalCost } or null.
-    function cheaperScroll(name, level, compound, normalChance) {
-        const g = gradeAt(name, level);
-        const memo = {};
-        const value = copyValue(name, level, memo), hours = copyHours(name, level, memo);
-        const best = bestScroll(name, level, compound, normalChance, value, hours);
-        if (best.grade <= g) return null;
-        const pn = normalChance;
-        const price = scrollPrice(compound ? "cscroll" : "scroll", g);
-        const delay = hours > 0 ? hours * teamGoldPerHour() : 0; // the same delay penalty as bestScroll's
-        const normalCost = compound ? (price + 3 * value + 3 * delay) / pn : (price + (1 - pn) * (value + delay)) / pn;
-        return { scroll: best.scroll, p: best.p, cost: best.cost, normalCost: normalCost };
+    // ---- the upgrade plan (v1.240.35, config.gearPlan.upgradePlan) -------------------------------------------------
+    // The scroll and the Primling per step come from the item's group row (else its tier's default) - no live numbers
+    // (player decision 2026-11-29: the computed choice was nearly as good as a tuned plan, but tipped over whenever a drop
+    // time, a cost or the income was missing). Relative to the step's normal scroll as the simulator counts it (the
+    // compound table grade), never below the item's own grade, never above the rarity frame (scrollCap).
+    function planFor(name) {
+        const up = config.gearPlan && config.gearPlan.upgradePlan;
+        if (!up) return null;
+        const row = (up.groups || []).find(function (g) { return (g.items || []).includes(name); });
+        if (row) return row;
+        const t = rarityOf(name);
+        return t && up.defaults ? up.defaults[t] || null : null;
+    }
+    function planGrade(name, level, compound) {
+        const own = gradeAt(name, level);
+        const p = planFor(name);
+        if (!p) return own;
+        const base = compound ? tableGrade(name, level, true) : own;
+        const at = function (from) { return typeof from === "number" && level >= from ? 1 : 0; };
+        const want = Math.min(base + at(p.up1) + at(p.up2), scrollCap(name, level));
+        return Math.max(own, want);
+    }
+    // Does the plan want a Primling on this step (inside the rarity frame)?
+    function planPrimling(name, level, compound) {
+        const p = planFor(name);
+        return !!(p && typeof p.primling === "number" && level >= p.primling && primlingAllowed(name, level, compound));
+    }
+    // A higher scroll than the normal one by the plan: { scroll, p, planned: true } or null. normalChance: unused (the old
+    // signature, the callers preview the real chance).
+    function cheaperScroll(name, level, compound) {
+        const g = gradeAt(name, level), sg = planGrade(name, level, compound);
+        if (sg <= g) return null;
+        const prefix = compound ? "cscroll" : "scroll";
+        if (!G.items[prefix + sg]) return null;
+        return { scroll: prefix + sg, p: chanceWith(name, level, compound, sg, 0), planned: true };
     }
     // Expected cost of one copy at name +level from the copies we hold (bag and bank).
     function compoundCost(name, level) {
@@ -466,16 +451,17 @@ module.exports = function install(wks, deps) {
         copyValue: copyValue,
         copyHours: copyHours,
         baseWay: baseWay,
-        valuePending: valuePending,
         rarityOf: rarityOf,
         rarityRule: rarityRule,
         primlingAllowed: primlingAllowed,
         scrollCap: scrollCap,
         isManual: isManual,
-        needValues: needValues,
         teamGoldPerHour: teamGoldPerHour,
         bestScroll: bestScroll,
         cheaperScroll: cheaperScroll,
+        planFor: planFor,
+        planGrade: planGrade,
+        planPrimling: planPrimling,
         compoundCost: compoundCost,
         upgradeCost: upgradeCost,
         wishValue: wishValue,
