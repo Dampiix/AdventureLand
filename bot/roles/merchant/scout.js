@@ -130,7 +130,8 @@ module.exports = function createScout(deps) {
     function watched() {
         const out = (ev.search || []).slice();
         (ev.engage || []).forEach(function (n) { if (!out.includes(n)) out.push(n); });
-        return out;
+        // Fought only where the team meets it (events.seenOnly, v1.240.41: the Grinch) - the merchant never calls the team.
+        return out.filter(function (n) { return !(ev.seenOnly || []).includes(n); });
     }
     function spawnSpots(name) {
         const spots = [];

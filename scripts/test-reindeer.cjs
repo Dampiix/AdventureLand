@@ -1,5 +1,6 @@
 // Tests for v1.240.40 (player decision 2026-11-29): Reindeer Rescue - the frozen Reindeer (rudolph) is an "always" event
 // boss; the boss check counts the HP still to heal (attacks heal it), not the HP left to kill.
+// v1.240.41: the Grinch is fought while in sight only (events.engage + seenOnly) - never a live event to travel to.
 // Run: node scripts/test-reindeer.cjs
 const path = require("path");
 const root = path.resolve(__dirname, "..");
@@ -46,6 +47,13 @@ const order = evs.liveEntries().map(e => e.name);
 check(order.join() === "snowman,rudolph", "both live: the Snowman first, the rescue behind it (" + order.join() + ")");
 server.status.rudolph.live = false;
 check(evs.liveEntries().map(e => e.name).join() === "snowman", "rescued (live false): not listed");
+
+server.status.grinch = { live: true, map: "level2s", x: 30, y: 500, hp: 23550810, max_hp: 24000000, target: "homelander" };
+G.monsters.grinch = { name: "Grinch", hp: 24000000, attack: 9, damage_type: "magical", frequency: 0.5, range: 120, cooperative: true, passive: true };
+check(!evs.liveEntries().some(e => e.name === "grinch"), "Grinch live on level2s: no live event (no travel)");
+check(config.events.engage.includes("grinch") && config.events.policy.grinch === "always", "Grinch: engaged when met (engage list, policy always)");
+const gr = evs.assessBoss("grinch", null, { hp: 23550810, max_hp: 24000000 });
+check(gr.ok, "Grinch looks doable (no time limit): " + gr.why);
 
 console.log(failed ? failed + " FAILED" : "all passed");
 process.exit(failed ? 1 : 0);

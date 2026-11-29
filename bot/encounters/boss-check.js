@@ -159,6 +159,7 @@ module.exports = function install(evs, deps) {
             // Seasonal events (e.g. Halloween's Graveyard Rising) only when the policy says "always".
             if (ev && ev.type === "seasonal" && (cfg.policy || {})[name] !== "always") return;
             if (s.live === false || s.active === false) return;
+            if ((cfg.seenOnly || []).includes(name)) return; // fought while in sight only (events.engage), v1.240.41
             list.push({ name: name, join: !!(ev && ev.join), map: s.map, x: s.x, y: s.y, boss: isBoss });
         });
         // A rescue (the Holiday Reindeer, v1.240.40) waits behind every other live event: it stays frozen until helped,

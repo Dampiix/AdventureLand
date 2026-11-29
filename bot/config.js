@@ -21,7 +21,7 @@ function setWishes(name, entry) {
 }
 
 const config = {
-    version: "1.240.40-pilot",
+    version: "1.240.41-pilot",
 
     // One account per player (2026-11-25, docs/architecture/team-config.md). A new character goes into
     // account.characters; who plays together is leader + team. How a character was started decides its mode: the leader
@@ -143,12 +143,19 @@ const config = {
             // (winterland 1175,-1562, server.status.rudolph) - every attack heals it; rewards by healing (4M XP, Candy
             // Canes, Sleighbell Charm 3 %). Back frozen about an hour after each rescue.
             rudolph: "always",
+            // The Grinch (Holiday Season, v1.240.41, player decision 2026-11-29): 24M HP, passive, 9 damage, portals between
+            // players; loot by contribution when it dies (Starlight Scepter 3 %, Ugly Sweater). Fought while in sight only
+            // (engage + seenOnly), never travelled to.
+            grinch: "always",
         },
         // "always" only applies once every fighter has reached this level
         minLevel: { phoenix: 40, goobrawl: 20, snowman: 10, graveyard: 40, mvampire: 50, fvampire: 60, jr: 40, greenjr: 40, skeletor: 60 },
         // search: the whole team searches these; engage: fought when met (searched by the scout or the runner).
         search: ["phoenix"],
-        engage: ["mvampire", "fvampire", "jr", "greenjr", "skeletor"],
+        engage: ["mvampire", "fvampire", "jr", "greenjr", "skeletor", "grinch"],
+        // Bosses with a server.status entry that are fought only while in sight (ours or a member's), never travelled to as
+        // a live event (v1.240.41: the Grinch portals around all the time).
+        seenOnly: ["grinch"],
         // Witch's Cipher: the spots per ingredient (highest HP first).
         witchCipher: {
             spots: {
