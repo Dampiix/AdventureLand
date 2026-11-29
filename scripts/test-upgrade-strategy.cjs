@@ -154,6 +154,15 @@ const H = 3600000;
     T += 2 * H; wks.savingsTick(); T += 25 * H; wks.savingsTick();
     check(wks.savings.balance === 0, "savings: pot money from before a pot reset is not saved");
 }
+{
+    // v1.240.31: a pot reset empties the savings pot once (balance and waiting purchases)
+    const { wks } = savingsWks({ mark: T - H });
+    wks.savings.balance = 7000000; wks.savings.claims = [{ k: "x", what: "cscroll2", amount: 9200000, since: T - 2 * H, seen: T }]; wks.savings.since = T - 48 * H;
+    wks.savingsTick();
+    check(wks.savings.balance === 0 && wks.savings.claims.length === 0, "a reset empties the savings pot and its waiting purchases");
+    wks.savings.balance = 3000000; wks.savingsTick();
+    check(wks.savings.balance === 3000000, "only once: money saved after the reset stays");
+}
 Date.now = realNow;
 
 

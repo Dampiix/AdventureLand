@@ -73,6 +73,12 @@ module.exports = function install(wks, deps) {
         // A pot reset (gearGoals.budget.resetAt): pot money from before it is gone, not saved.
         const mark = wks.resetMark();
         if (mark) s.packets = s.packets.filter(function (p) { return p.t >= mark; });
+        // The reset empties the savings pot too, once (v1.240.31, player 2026-11-29: everything from 0).
+        if (mark && s.resetSeen !== mark) {
+            s.resetSeen = mark;
+            if (!(s.since >= mark)) { s.balance = 0; s.claims = []; }
+            save();
+        }
         let moved = 0;
         while (s.packets.length && now - s.packets[0].t >= wks.DAY) moved += s.packets.shift().a;
         if (moved > 0) {
