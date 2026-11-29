@@ -1103,7 +1103,7 @@ A delivered wish is not fulfilled again for 6 h (rings and earrings excepted).
 
 - **Compounding** (`workshop.compound`):
   - Wished rings, earrings, amulets, belts and books are built from three copies per level.
-  - Without wishes, spare copies are combined up to +3 (`autoUpTo`), jewelry - earrings, rings, amulets, belts - up to +5 (`autoUpToByType`, v1.238.17: a sink for the Phoenix's earrings, a few k per +0 copy), keeping `keep` copies (2 DEX belts +2) and the copies a fighter wishes at exactly that level.
+  - Without wishes, spare copies are combined up to +3 (`autoUpTo`), jewelry - earrings, rings, amulets, belts - up to +5 (`autoUpToByType`, v1.238.17: a sink for the Phoenix's earrings, a few k per +0 copy), keeping `keep` copies (2 DEX belts +2) and the copies a fighter wishes at exactly that level. **Titles** (v1.240.37, player decision 2026-11-29): copies with the cave's "Cave" title (`p: "cavefound"`, +5 magic resistance when worn) count as plain copies, in the bag and the bank alike, and go first so the result keeps the title (the server allows the mix); every other title (shiny, glitched, ...) stays out. Before, the bank counted titled copies the bag then refused ("copies went missing"). Test: `node scripts/test-cave-title.cjs`.
   - Tidy-up (v1.224.2): an auto-compound step costing at most `tidyMaxCost` (50k) never waits for a pot (jewellery up to +2 with the 6.4k scroll). The +2 → +3 step (240k scroll) still pays from the gear pot.
   - Vitality Earrings: at most 6 held at +0 while buyers pay 500k+ (`holdMax`, v1.238.17 - 24 had piled up), 3 kept at +2 (the Clover Studs, and still one compound of three); everything above goes on towards +5.
 - **Exchanges** (`workshop.exchange`):

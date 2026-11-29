@@ -12,18 +12,26 @@ module.exports = function install(wks, deps) {
 
     // ---- compound -----------------------------------------------------------
 
-    // Usable copies (not locked, not shiny) of name at exactly `level`.
+    // Titles that count as plain copies (v1.240.37, player decision 2026-11-29): the cave's "Cave" title (p "cavefound",
+    // +5 magic resistance when worn) - the server compounds it with plain copies and the result keeps it when the titled
+    // copy goes first (game test cave_equipment.test.js). Every other title (shiny, glitched, ...) stays untouched.
+    const PLAIN_TITLES = ["cavefound"];
+    function plainTitle(p) { return !p || PLAIN_TITLES.includes(p); }
+    const titledFirst = function (a, b) { return (b.p ? 1 : 0) - (a.p ? 1 : 0); };
+
+    // Usable copies (not locked, no special title) of name at exactly `level` - a titled one first.
     function bagCopies(name, level) {
         const list = [];
         character.items.forEach(function (item, i) {
-            if (item && item.name === name && (item.level || 0) === level && !item.l && !item.p) list.push(i);
+            if (item && item.name === name && (item.level || 0) === level && !item.l && plainTitle(item.p)) list.push({ i: i, p: item.p });
         });
-        return list;
+        return list.sort(titledFirst).map(function (x) { return x.i; });
     }
 
+    // The same rule in the bank (v1.240.37: it counted every title, the copy fetched could not be used - "copies went missing").
     function bankCopies(name, level) {
         if (!wks.bankSnapshot) return [];
-        return wks.bankSnapshot.items.filter(function (b) { return b.name === name && b.level === level; });
+        return wks.bankSnapshot.items.filter(function (b) { return b.name === name && b.level === level && plainTitle(b.p); }).sort(titledFirst);
     }
 
     // Combine three copies of name +level into one +level+1 at Cue.
@@ -93,7 +101,7 @@ module.exports = function install(wks, deps) {
         const c = bagCopies(name, level);
         await wks.boost("massproduction");
         const result = step.offering ? await compound(c[0], c[1], c[2], wks.bagIndex(scroll, 0), wks.primlingIndex()) : await compound(c[0], c[1], c[2], wks.bagIndex(scroll, 0));
-        if (step.offering) wks.primlingNoteUse(step.id);
+        if (step.offering) wks.primlingNoteUse();
         if (result.success) {
             util.log("workshop", "compounded 3x " + name + " +" + level + " -> +" + (level + 1) + " (" + wks.pct(chance) + ")", "green");
             return true;
@@ -139,6 +147,7 @@ module.exports = function install(wks, deps) {
     Object.assign(wks, {
         bagCopies: bagCopies,
         bankCopies: bankCopies,
+        plainTitle: plainTitle,
         compoundStep: compoundStep,
         developCompound: developCompound,
     });

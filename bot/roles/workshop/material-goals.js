@@ -323,10 +323,13 @@ module.exports = function install(wks, deps) {
         return wks.GOALS;
     }
 
+    // Copies the compound step may use: no title, or one that counts as plain (compound.js plainTitle, v1.240.37).
+    function plain(p) { return wks.plainTitle ? wks.plainTitle(p) : !p; }
+
     function unlockedCopies(name) {
         const list = [];
-        character.items.forEach(function (i) { if (i && i.name === name && !i.l && !i.p) list.push(i.level || 0); });
-        (wks.bankSnapshot ? wks.bankSnapshot.items : []).forEach(function (b) { if (b.name === name) list.push(b.level); });
+        character.items.forEach(function (i) { if (i && i.name === name && !i.l && plain(i.p)) list.push(i.level || 0); });
+        (wks.bankSnapshot ? wks.bankSnapshot.items : []).forEach(function (b) { if (b.name === name && plain(b.p)) list.push(b.level); });
         return list;
     }
 
@@ -419,8 +422,8 @@ module.exports = function install(wks, deps) {
             const id = name + ":" + level;
             counts[id] = (counts[id] || 0) + 1;
         };
-        character.items.forEach(function (i) { if (i && !i.l && !i.p) add(i.name, i.level || 0); });
-        (wks.bankSnapshot ? wks.bankSnapshot.items : []).forEach(function (b) { add(b.name, b.level); });
+        character.items.forEach(function (i) { if (i && !i.l && plain(i.p)) add(i.name, i.level || 0); });
+        (wks.bankSnapshot ? wks.bankSnapshot.items : []).forEach(function (b) { if (plain(b.p)) add(b.name, b.level); });
 
         const now = Date.now();
         // compound.keep (player decision 2026-11-18): copies of "name:level" held back from auto
