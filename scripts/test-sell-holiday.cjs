@@ -6,7 +6,7 @@ const root = path.resolve(__dirname, "..");
 let failed = 0;
 const check = (ok, what) => { console.log((ok ? "ok    " : "FAIL  ") + what); if (!ok) failed++; };
 
-globalThis.G = { items: { ornamentstaff: { type: "weapon" }, candycanesword: { type: "weapon" }, xmace: { type: "weapon" }, merry: { type: "weapon" }, snowflakes: { type: "weapon" }, starlightmace: { type: "weapon" } } };
+globalThis.G = { items: { ornamentstaff: { type: "weapon" }, candycanesword: { type: "weapon" }, xmace: { type: "weapon" }, merry: { type: "weapon" }, snowflakes: { type: "weapon" }, starlightmace: { type: "weapon" }, iceskates: { type: "shoes" }, gcape: { type: "cape" } } };
 globalThis.character = { name: "VizMerch", items: [] };
 const config = JSON.parse(JSON.stringify(require(path.join(root, "bot", "config.js"))));
 let owned = {};
@@ -23,5 +23,10 @@ owned = { ornamentstaff: 3 };
 check(mer.isSellable(it("ornamentstaff")), "three Ornament Staffs: one sold (the rest follow until one is left)");
 check(!mer.isSellable(it("candycanesword", 3)), "a Candy Cane Sword +3 (upgraded by hand): not sold");
 check(!mer.isSellable(it("starlightmace")), "the Starlight Scepter: never on the list");
+// v1.240.50: Grinch drops, one each kept
+owned = { iceskates: 7, gcape: 12 };
+check(mer.isSellable(it("iceskates")) && mer.isSellable(it("gcape")), "7 Ice Skates, 12 Grinch's Capes: sold down");
+owned = { iceskates: 1, gcape: 1 };
+check(!mer.isSellable(it("iceskates")) && !mer.isSellable(it("gcape")), "the last pair of Ice Skates and the last Grinch's Cape: kept");
 console.log(failed ? failed + " FAILED" : "all passed");
 process.exit(failed ? 1 : 0);

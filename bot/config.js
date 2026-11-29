@@ -21,7 +21,7 @@ function setWishes(name, entry) {
 }
 
 const config = {
-    version: "1.240.49-pilot",
+    version: "1.240.50-pilot",
 
     // One account per player (2026-11-25, docs/architecture/team-config.md). A new character goes into
     // account.characters; who plays together is leader + team. How a character was started decides its mode: the leader
@@ -734,6 +734,9 @@ const config = {
             // stays as a Holiday set piece for the priest's luck swap.
             "candycanesword", "xmace", "merry", "snowflakes",
             { name: "ornamentstaff", keep: 1 },
+            // Grinch drops (v1.240.50, player decision 2026-11-29: the bank was full): one pair of Ice Skates (+25 speed in
+            // Winterland) and one Grinch's Cape stay as event pieces, the rest is sold.
+            { name: "iceskates", keep: 1 }, { name: "gcape", keep: 1 },
             { name: "hpamulet", maxLevel: 10 },
             { name: "vitring", maxLevel: 10 },  // STR beats VIT for the warrior too
             { name: "hpbelt", maxLevel: 10 },   // stat belts replace them; a worn copy stays
