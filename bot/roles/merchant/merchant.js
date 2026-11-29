@@ -18,6 +18,7 @@
 //   - walk back to town
 // =====================================================================
 
+const createHolidayTree = require("../../events/holiday-tree.js");
 const PARTS = [
     require("./stand.js"),
     require("./fishing.js"),
@@ -48,6 +49,8 @@ module.exports = function createMerchant(ctx) {
     const workshop = ctx.workshop;
 
     mer.requests = new Map(); // fighter name -> latest pickup request
+    // The New Year Tree (v1.240.43): Holiday Spirit (+20 % XP, gold, luck) renewed once it ran out, + a Fun Token.
+    mer.holidayTree = createHolidayTree({ util: ctx.util }, (config.events || {}).holidayTree);
     let running = false;
     let busy = false;
     let nextChoresAt = 0;     // selling/restocking runs at most every 30 s
@@ -187,6 +190,7 @@ module.exports = function createMerchant(ctx) {
         try {
             if (await mer.pontyRound()) return;
             if (await mer.tradeTrip()) return;
+            if (await mer.holidayTree.step()) return;
             // A (nearly) full bag first sheds its junk in town: otherwise a pickup can't take
             // the loot (send_no_space) and the bag never empties (2026-11-17).
             if (character.esize < 4) {

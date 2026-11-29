@@ -21,7 +21,7 @@ function setWishes(name, entry) {
 }
 
 const config = {
-    version: "1.240.42-pilot",
+    version: "1.240.43-pilot",
 
     // One account per player (2026-11-25, docs/architecture/team-config.md). A new character goes into
     // account.characters; who plays together is leader + team. How a character was started decides its mode: the leader
@@ -156,6 +156,9 @@ const config = {
         // Bosses with a server.status entry that are fought only while in sight (ours or a member's), never travelled to as
         // a live event (v1.240.41: the Grinch portals around all the time).
         seenOnly: ["grinch"],
+        // New Year Tree (Holiday Season, v1.240.43, player decision 2026-11-29): every character renews Holiday Spirit there
+        // once it ran out (+20 % XP, gold, luck for 24 h; a Fun Token with each renewal after it expired).
+        holidayTree: { enabled: true },
         // Witch's Cipher: the spots per ingredient (highest HP first).
         witchCipher: {
             spots: {

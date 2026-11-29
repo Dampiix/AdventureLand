@@ -35,6 +35,7 @@
 const game = require("../lib/game.js");
 const createTravel = require("../travel/travel.js");
 const createRageWalls = require("../travel/rage-walls.js");
+const createHolidayTree = require("../events/holiday-tree.js");
 const PARTS = [
     require("../combat/meters.js"),
     require("../combat/death.js"),
@@ -155,6 +156,17 @@ module.exports = function createFighter(ctx, cls) {
         moveTo: ftr.moveTo, stopOnPurpose: ftr.walks.stopOnPurpose });
     const leaveRageZone = rage.leaveRageZone, keepClearOfZones = rage.keepClearOfZones;
     ftr.holdRingStep = rage.holdRingStep;
+    // The New Year Tree (v1.240.43): Holiday Spirit renewed in town once it ran out - not in an event or under attack.
+    const holidayTree = createHolidayTree({
+        get util() { return ctx.util; },
+        blocked: function () {
+            if (ctx.cave && ctx.cave.active && ctx.cave.active()) return "manual rules";
+            if (ctx.events.current && ctx.events.current()) return "an event";
+            if (ctx.events.bossBusy && ctx.events.bossBusy()) return "a boss fight";
+            if (ctx.util.attackersOnMe && ctx.util.attackersOnMe().length) return "under attack";
+            return "";
+        },
+    }, (ctx.config.events || {}).holidayTree);
     ctx.bus.provide("rageHold", rage.rageHold); // read by the mage's team port (v1.240.36)
 
     // Solo recovery (config.combat.recover): after a fight that left us low, no new pull
@@ -368,6 +380,7 @@ module.exports = function createFighter(ctx, cls) {
         if (ftr.waitForTeam()) return true;
         if (supply.tick() === "busy") return true;
         if (ctx.events.tick() === "busy") return true;
+        if (holidayTree.tick() === "busy") return true;
         // No Daisy trips during events or a boss fight (a paused boss too, 2026-11-21); one on its
         // way is stopped.
         // Nor in the Witch's Cipher gathering window (2026-11-23, player decision).
