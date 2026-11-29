@@ -955,7 +955,7 @@ The merchant ticks every second.
   - outgrown gear-goal copies;
   - spare Rings of Small Joys;
   - finished Rugged copies nobody needs;
-  - `merchantRole.sellList` entries up to their `maxLevel`;
+  - `merchantRole.sellList` entries up to their `maxLevel`, never below their `keep` copies (bag + bank; v1.240.48). The Holiday weapons are on it (Candy Cane Sword, Merry Mace, Bow of the Merry Ranger, Snowflakes; player decision 2026-11-29: weaker than what we wear), and the Ornament Staff with `keep: 1` - one stays as a Holiday set piece for the priest's luck swap. Test: `node scripts/test-sell-holiday.cjs`;
   - outgrown potion sizes;
   - with `sellBuyable`, anything an NPC sells, at +0 (except consumables and scrolls).
 - **Wanderer's pieces** are sold once the priest's Wanderer goals are done (v1.224.0: only the priest runs the set).

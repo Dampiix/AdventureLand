@@ -21,7 +21,7 @@ function setWishes(name, entry) {
 }
 
 const config = {
-    version: "1.240.47-pilot",
+    version: "1.240.48-pilot",
 
     // One account per player (2026-11-25, docs/architecture/team-config.md). A new character goes into
     // account.characters; who plays together is leader + team. How a character was started decides its mode: the leader
@@ -730,6 +730,10 @@ const config = {
             // Wanderer's set: sold only when no ladder keeps the copy (workshop.isLadderStock) and no swap set carries it.
             "wcap", "wshoes", "wattire", "wbreeches", "wgloves",
             "snowball",
+            // Holiday Season weapons (v1.240.48, player decision 2026-11-29): weaker than what we wear; one Ornament Staff
+            // stays as a Holiday set piece for the priest's luck swap.
+            "candycanesword", "xmace", "merry", "snowflakes",
+            { name: "ornamentstaff", keep: 1 },
             { name: "hpamulet", maxLevel: 10 },
             { name: "vitring", maxLevel: 10 },  // STR beats VIT for the warrior too
             { name: "hpbelt", maxLevel: 10 },   // stat belts replace them; a worn copy stays

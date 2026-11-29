@@ -11,13 +11,19 @@ module.exports = function install(mer, deps) {
     const m = config.merchantRole;
     const workshop = deps.workshop;
 
-    // sellList entries: "name" (only +0) or { name, maxLevel }.
+    // sellList entries: "name" (only +0) or { name, maxLevel, keep } - keep: this many copies (bag + bank) are never
+    // sold (v1.240.48: one Ornament Staff stays for the priest's Holiday set).
     function sellRule(name) {
         for (const entry of m.sellList) {
-            if (entry === name) return { maxLevel: 0 };
-            if (entry && entry.name === name) return { maxLevel: entry.maxLevel || 0 };
+            if (entry === name) return { maxLevel: 0, keep: 0 };
+            if (entry && entry.name === name) return { maxLevel: entry.maxLevel || 0, keep: entry.keep || 0 };
         }
         return null;
+    }
+    function aboveKeep(name, keep) {
+        if (!keep) return true;
+        const owned = workshop.ownedCount ? workshop.ownedCount(name) : Infinity;
+        return owned > keep;
     }
 
     // config.merchantRole.sellBuyable: don't store what a shop sells anyway.
@@ -39,7 +45,7 @@ module.exports = function install(mer, deps) {
         if (workshop.isGoalStock(item)) return false;   // a gear-goal copy (worn piece, level 1+)
         if (workshop.isOutgrownGoalCopy(item)) return true; // shop gear below a finished gear goal
         const rule = sellRule(item.name);
-        if (rule && (item.level || 0) <= rule.maxLevel) return true;
+        if (rule && (item.level || 0) <= rule.maxLevel && aboveKeep(item.name, rule.keep)) return true;
         // Leftover grace fodder (any level) has done its job.
         if (config.workshop.grace && item.name === config.workshop.grace.fodder) return true;
         if (isOutgrownPotion(item)) return true;

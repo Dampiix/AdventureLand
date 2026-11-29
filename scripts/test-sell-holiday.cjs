@@ -1,0 +1,27 @@
+// Test for v1.240.48 (player decision 2026-11-29): the Holiday weapons go on the merchant's sell list; one Ornament Staff
+// is kept (sellList entry { name, keep }).
+// Run: node scripts/test-sell-holiday.cjs
+const path = require("path");
+const root = path.resolve(__dirname, "..");
+let failed = 0;
+const check = (ok, what) => { console.log((ok ? "ok    " : "FAIL  ") + what); if (!ok) failed++; };
+
+globalThis.G = { items: { ornamentstaff: { type: "weapon" }, candycanesword: { type: "weapon" }, xmace: { type: "weapon" }, merry: { type: "weapon" }, snowflakes: { type: "weapon" }, starlightmace: { type: "weapon" } } };
+globalThis.character = { name: "VizMerch", items: [] };
+const config = JSON.parse(JSON.stringify(require(path.join(root, "bot", "config.js"))));
+let owned = {};
+const workshop = { isReserved: () => false, isLadderStock: () => false, isLadderSpare: () => false, fillsEmptySlot: () => false,
+    isSpareJoyRing: () => false, isGoalStock: () => false, isOutgrownGoalCopy: () => false, ownedCount: (n) => owned[n] || 0 };
+const mer = { npcSold: new Set(), stocked: new Map(), users: new Map(), startedAt: Date.now() };
+require(path.join(root, "bot", "roles", "merchant", "selling.js"))(mer, { config, util: { log: () => {} }, comms: { on: () => {} }, workshop });
+const it = (name, level) => ({ name, level: level || 0 });
+
+["candycanesword", "xmace", "merry", "snowflakes"].forEach((n) => check(mer.isSellable(it(n)), n + " +0: sold"));
+owned = { ornamentstaff: 1 };
+check(!mer.isSellable(it("ornamentstaff")), "the only Ornament Staff: kept");
+owned = { ornamentstaff: 3 };
+check(mer.isSellable(it("ornamentstaff")), "three Ornament Staffs: one sold (the rest follow until one is left)");
+check(!mer.isSellable(it("candycanesword", 3)), "a Candy Cane Sword +3 (upgraded by hand): not sold");
+check(!mer.isSellable(it("starlightmace")), "the Starlight Scepter: never on the list");
+console.log(failed ? failed + " FAILED" : "all passed");
+process.exit(failed ? 1 : 0);
