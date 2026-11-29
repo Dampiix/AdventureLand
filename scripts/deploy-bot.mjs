@@ -78,6 +78,13 @@ for (const entry of slots) {
         console.log(`FAILED        ${entry.file}: ${e.message}`);
         continue;
     }
+    // bot_main runs as plain CODE, not through require_code: a bundle there has no "module" and stops every bot at load
+    // (2026-11-29: "module is not defined"). It may only load other slots with require_code.
+    if (entry.file === "main.js" && built.files.length > 1) {
+        counts.failed++;
+        console.log(`FAILED        main.js: it may not require files (bundle of ${built.files.length}) - use require_code`);
+        continue;
+    }
     const local = built.code;
     const bundled = built.files.length > 1;
     const label = `${entry.file.padEnd(20)} slot ${String(entry.slot).padStart(3)} ${entry.name}` + (bundled ? ` (bundle of ${built.files.length} files)` : "");

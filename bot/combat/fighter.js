@@ -36,6 +36,7 @@ const game = require("../lib/game.js");
 const createTravel = require("../travel/travel.js");
 const createRageWalls = require("../travel/rage-walls.js");
 const createHolidayTree = require("../events/holiday-tree.js");
+const installBossLoot = require("../events/boss-loot.js");
 const PARTS = [
     require("../combat/meters.js"),
     require("../combat/death.js"),
@@ -167,6 +168,9 @@ module.exports = function createFighter(ctx, cls) {
             return "";
         },
     }, (ctx.config.events || {}).holidayTree);
+    // Boss kill credits and their chests in the journal (v1.240.47): the Grinch may die far away from us. Installed here,
+    // not in main.js: bot_main runs as plain CODE and can't take bundled modules ("module is not defined").
+    installBossLoot({ game: game, get util() { return ctx.util; }, config: ctx.config });
     ctx.bus.provide("rageHold", rage.rageHold); // read by the mage's team port (v1.240.36)
 
     // Solo recovery (config.combat.recover): after a fight that left us low, no new pull

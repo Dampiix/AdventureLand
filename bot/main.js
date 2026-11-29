@@ -297,8 +297,6 @@ function startBot() {
         ctx.supply = require_code("bot_supply")({ config: ctx.config, util: ctx.util, comms: ctx.comms, get gear() { return ctx.gear; }, get cave() { return ctx.cave; } });
         botSupply = ctx.supply;
         botRunner = require_code("bot_fighter")(moduleView(ctx, ["bus", "cave", "comms", "config", "events", "gear", "hunts", "party", "strike", "supply", "targeting", "teamStats", "teamView", "util"]), cls);
-        // Boss kill credits and their chests in the journal (v1.240.47): the Grinch may die far away from us.
-        require("./events/boss-loot.js")({ game: require("./lib/game.js"), util: ctx.util, config: ctx.config });
     }
 
     // The team view (docs/architecture/team-view.md): our entry for the others in this client (created after the modules;

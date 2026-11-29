@@ -62,7 +62,10 @@ function world(sc, calls) {
     const ents = {};
     (sc.monsters || []).forEach(m => { ents[m.id] = JSON.parse(JSON.stringify(m)); });
     (sc.players || []).forEach(p => { ents[p.id] = Object.assign({ type: "character", map: "desertland", in: "desertland", rip: false, s: {}, hp: 1, max_hp: 1 }, p); });
-    g.parent = { entities: ents, socket: { on: (n) => calls.push(["socket.on", n]), off: (n) => calls.push(["socket.off", n]) },
+    // The boss loot journal's listeners (v1.240.47, events/boss-loot.js) are new - not part of the old fighter's behaviour.
+    const NEW_LISTENERS = ["kill_credit", "drop", "chest_opened"];
+    const rec = (kind) => (n) => { if (!NEW_LISTENERS.includes(n)) calls.push([kind, n]); };
+    g.parent = { entities: ents, socket: { on: rec("socket.on"), off: rec("socket.off") },
         distance: (a, b) => Math.max(0, Math.hypot(a.x - b.x, a.y - b.y) - 20), next_skill: {}, S: {}, character: g.character, chests: JSON.parse(JSON.stringify(sc.chests || {})) };
     g.server = { status: {} };
     g.smart = { moving: false };
