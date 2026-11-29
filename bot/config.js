@@ -21,7 +21,7 @@ function setWishes(name, entry) {
 }
 
 const config = {
-    version: "1.240.41-pilot",
+    version: "1.240.42-pilot",
 
     // One account per player (2026-11-25, docs/architecture/team-config.md). A new character goes into
     // account.characters; who plays together is leader + team. How a character was started decides its mode: the leader
@@ -685,7 +685,9 @@ const config = {
             keep: { "dexbelt:2": 2 }, // copies held back from auto compounding ("name:level": count)
         },
         exchange: {
-            items: ["gem0", "gem1", "seashell", "leather"], // seashell only while config.elixirs.exchange asks for it
+            items: ["gem0", "gem1", "seashell", "leather", "xbox"], // seashell only while config.elixirs.exchange asks for it; xbox: Xmas Box at Xyn (v1.240.42)
+            // Crafted as soon as every ingredient is held (v1.240.42, player 2026-11-29): the Xmas Box from the nine Quantum Pieces.
+            craftWhenComplete: ["xbox"],
             // Opened only when a wished item comes out of them.
             onDemand: ["armorbox"],
             // Hoarded, not exchanged or opened (empty the list for a big batch).

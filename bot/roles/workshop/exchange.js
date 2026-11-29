@@ -186,6 +186,30 @@ module.exports = function install(wks, deps) {
         return false;
     }
 
+    // ---- collected crafts (v1.240.42, player decision 2026-11-29) -----------------------------------------------------
+    // A recipe in exchange.craftWhenComplete whose every ingredient we hold (bag + bank) is crafted at once: the Xmas Box
+    // from the nine Quantum Pieces (x0-x8, each 1 in 90,000 from any monster in the Holiday Season). The box then goes to
+    // Xyn like every exchange.items entry (it may hold the Band of Fury or Star Killer's Pants).
+    async function collectCrafts() {
+        const ex = cfg.exchange || {};
+        const now = Date.now();
+        for (const name of ex.craftWhenComplete || []) {
+            const r = G.craft && G.craft[name];
+            if (!r || !G.items[name] || wks.blockedUntil["collect:" + name] > now) continue;
+            const complete = r.items.every(function (it) { return wks.ingredientCount(it[1], it[2] || 0) >= it[0]; });
+            if (!complete) continue;
+            try {
+                const res = await wks.craftItem("_collect", name);
+                if (res && res.ok) return true;
+                wks.blockedUntil["collect:" + name] = now + cfg.giveUpForMs;
+            } catch (e) {
+                util.log("workshop", "crafting " + G.items[name].name + ": " + util.errReason(e), "orange");
+                wks.blockedUntil["collect:" + name] = now + (/budget|bag full/.test(util.errReason(e)) ? (cfg.retryAfterBudgetMs || cfg.giveUpForMs) : cfg.giveUpForMs);
+            }
+        }
+        return false;
+    }
+
     // ---- token shops ---------------------------------------------------------
 
     // Token price of an item (e.g. Concord Mace = 12 Monster Tokens), or null.
@@ -249,6 +273,7 @@ module.exports = function install(wks, deps) {
         teamStatElixirs: teamStatElixirs,
         elixirsShort: elixirsShort,
         autoExchange: autoExchange,
+        collectCrafts: collectCrafts,
         tokenOffer: tokenOffer,
         buyWithTokens: buyWithTokens,
     });

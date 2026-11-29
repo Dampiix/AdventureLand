@@ -608,6 +608,8 @@ module.exports = function createWorkshop(ctx) {
             }
         }
 
+        // A complete set (the Xmas Box from the nine Quantum Pieces, v1.240.42) is crafted at once.
+        if (await wks.collectCrafts()) return;
         // Material goals (config.materialGoals: essence, Bones) every round as well, after the box armor copies.
         if (await wks.workOnMaterialGoals()) return;
         // A tight bank comes first: every compound (3 -> 1) frees two slots, and the armor
