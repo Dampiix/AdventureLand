@@ -36,7 +36,7 @@ Die Raritätsstufe bleibt der Rahmen (höchste Scroll, frühester Primling). Geg
 | Feder-Crafts | farmbar | +6 | – | – | +28.9 % |
 | Dead-Waffen | farmbar | +1 | – | +6 | +0.9 % |
 | Token-Waffen | farmbar | – | – | +8 | +0.0 % |
-| Feuerwaffen | selten | +4 | – | +7 | +6.2 % |
+| Feuerwaffen | selten | +5 (bis v1.240.37: +4) | – | +7 | +6.2 % (bei +4) |
 | Lolipops | selten | +1 | – | +7 | +4.1 % |
 | Boss-/Crypt-Rüstung | selten | – | – | – | +21.3 % |
 | Ether-Crafts | selten | +1 | – | +2 | +26.6 % |

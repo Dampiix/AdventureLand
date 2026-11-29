@@ -124,8 +124,8 @@ check(pick(workshop({ dropBasis: { goldH: 3000000 } }), "gstaff", 4) === "scroll
     const w = workshop({ dropBasis: { goldH: 3000000 } });
     const g = (n, l) => w.gradeAt(n, l);
     check(w.planFor("fireblade").name === "Fire weapons" && w.planFor("intring").name === "Stat rings", "plan rows found by item (Fire weapons, Stat rings)");
-    check(w.planGrade("fireblade", 3, false) === g("fireblade", 3) && w.planGrade("fireblade", 4, false) === Math.min(g("fireblade", 4) + 1, w.scrollCap("fireblade", 4)),
-        "Fiery Blade: the normal scroll to +3, one above from +4 (" + w.planGrade("fireblade", 4, false) + ")");
+    check(w.planGrade("fireblade", 4, false) === g("fireblade", 4) && w.planGrade("fireblade", 5, false) === Math.min(g("fireblade", 5) + 1, w.scrollCap("fireblade", 5)),
+        "Fiery Blade: the normal scroll to +4, one above from +5 (v1.240.38; " + w.planGrade("fireblade", 5, false) + ")");
     check(w.planGrade("ololipop", 0, false) === g("ololipop", 0) && w.planGrade("ololipop", 1, false) === g("ololipop", 1) + 1, "Lolipop Mace: normal at +0, one above from +1");
     check([0, 3, 5, 7].every(l => w.planGrade("helmet1", l, false) === g("helmet1", l)), "Rugged Helmet: always its normal scroll");
     check(w.planGrade("intring", 0, true) === w.tableGrade("intring", 0, true) + 1 && w.planGrade("intring", 3, true) === Math.min(w.tableGrade("intring", 3, true) + 2, w.scrollCap("intring", 3)),
@@ -133,8 +133,8 @@ check(pick(workshop({ dropBasis: { goldH: 3000000 } }), "gstaff", 4) === "scroll
     check(!w.planPrimling("intring", 2, true) && w.planPrimling("intring", 3, true), "INT ring: a Primling only on the last step +3 -> +4");
     check(!w.planPrimling("firestaff", 6, false) && w.planPrimling("firestaff", 7, false), "Fiery Staff: a Primling from +7 -> +8 on");
     check(!w.planPrimling("helmet", 7, false) && !w.planPrimling("helmet1", 7, false) && !w.planPrimling("starkillers", 7, false), "never a Primling: shop, Rugged, einzigartig");
-    const c4 = w.cheaperScroll("fireblade", 4, false);
-    check(w.cheaperScroll("fireblade", 2, false) === null && c4 && c4.planned && c4.scroll === "scroll" + w.planGrade("fireblade", 4, false), "the planned scroll replaces the normal one where the plan says so (" + (c4 && c4.scroll) + ")");
+    const c4 = w.cheaperScroll("fireblade", 5, false);
+    check(w.cheaperScroll("fireblade", 4, false) === null && c4 && c4.planned && c4.scroll === "scroll" + w.planGrade("fireblade", 5, false), "the planned scroll replaces the normal one where the plan says so (" + (c4 && c4.scroll) + ")");
     const rows = [].concat.apply([], config.gearPlan.upgradePlan.groups.map(r => r.items));
     const farmOnly = Object.keys(G.items).find(n => w.rarityOf(n) === "farm" && !rows.includes(n) && G.items[n].upgrade);
     if (farmOnly) check(w.planFor(farmOnly) === config.gearPlan.upgradePlan.defaults.farm && w.planGrade(farmOnly, 1, false) >= g(farmOnly, 1) + (w.scrollCap(farmOnly, 1) > g(farmOnly, 1) ? 1 : 0),

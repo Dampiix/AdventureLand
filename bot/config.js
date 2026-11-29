@@ -21,7 +21,7 @@ function setWishes(name, entry) {
 }
 
 const config = {
-    version: "1.240.37-pilot",
+    version: "1.240.38-pilot",
 
     // One account per player (2026-11-25, docs/architecture/team-config.md). A new character goes into
     // account.characters; who plays together is leader + team. How a character was started decides its mode: the leader
@@ -528,7 +528,7 @@ const config = {
                 { name: "Feather crafts", items: ["wingedboots", "fierygloves"], up1: 6, up2: null, primling: null },
                 { name: "Dead weapons", items: ["swordofthedead", "staffofthedead", "maceofthedead", "daggerofthedead"], up1: 1, up2: null, primling: 6 },
                 { name: "Token weapons", items: ["mmhat", "concordmace", "hbow"], up1: null, up2: null, primling: 8 },
-                { name: "Fire weapons", items: ["fireblade", "firestaff", "firebow"], up1: 4, up2: null, primling: 7 },
+                { name: "Fire weapons", items: ["fireblade", "firestaff", "firebow"], up1: 5, up2: null, primling: 7 }, // Rare from +5 (v1.240.38, player 2026-11-29; was +4: the Fiery Blade emptied both pots)
                 { name: "Lolipops", items: ["ololipop", "glolipop"], up1: 1, up2: null, primling: 7 },
                 { name: "Boss/crypt armor", items: ["mcape", "vattire", "cyber"], up1: null, up2: null, primling: null },
                 { name: "Ether crafts", items: ["moonshardearring", "scribeorb", "windbelt", "thundergrips"], up1: 1, up2: null, primling: 2 },
