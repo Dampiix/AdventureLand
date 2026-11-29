@@ -22,7 +22,8 @@ function setup(held, craftResult) {
 const all = {}; for (let i = 0; i < 9; i++) all["x" + i] = 1;
 
 (async () => {
-    check(config.workshop.exchange.craftWhenComplete.includes("xbox") && config.workshop.exchange.items.includes("xbox"), "config: the Xmas Box is crafted when complete and opened at Xyn");
+    check(config.workshop.exchange.craftWhenComplete.includes("xbox") && config.workshop.exchange.items.includes("xbox"), "config: the Xmas Box is crafted when complete and listed for Xyn");
+    check(config.workshop.exchange.hold.includes("xbox"), "v1.240.49: the Xmas Box is held (opened by hand for now)");
     let s = setup({ x7: 1 }, { ok: true });
     check(await s.wks.collectCrafts() === false && !s.crafted.length, "one piece (x7): nothing crafted");
     const eight = Object.assign({}, all); delete eight.x3;

@@ -21,7 +21,7 @@ function setWishes(name, entry) {
 }
 
 const config = {
-    version: "1.240.48-pilot",
+    version: "1.240.49-pilot",
 
     // One account per player (2026-11-25, docs/architecture/team-config.md). A new character goes into
     // account.characters; who plays together is leader + team. How a character was started decides its mode: the leader
@@ -702,7 +702,7 @@ const config = {
             // Opened only when a wished item comes out of them.
             onDemand: ["armorbox"],
             // Hoarded, not exchanged or opened (empty the list for a big batch).
-            hold: ["gem0", "gem1", "marketparcel", "armorbox"], // + Merrit's parcels
+            hold: ["gem0", "gem1", "marketparcel", "armorbox", "xbox"], // + Merrit's parcels; xbox: crafted, opened by hand for now (v1.240.49, player 2026-11-29)
         },
     },
 
