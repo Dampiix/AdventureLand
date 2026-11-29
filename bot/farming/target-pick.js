@@ -216,7 +216,25 @@ module.exports = function install(tgt, deps) {
     // courage check, player decision 2026-11-21): no new free monster while the attackers of its damage
     // type on us already reach our courage for it - fear would cut our attack to 60/40/20 %. Monsters
     // already on us or a member are fought as usual. Last, a boss held for the team (holdBoss).
+    // Bosses every fighter attacks whenever one is in sight, before anything else - adds, a current target, another boss
+    // (events.targetFirst, v1.240.46, player decision 2026-11-29: the Grinch stays 10-20 s per player; Boo Boos, Dracul or
+    // the Phoenix are tanked and healed meanwhile). Not under the manual rules (cave).
+    let lastFirstId = null;
+    function targetFirst() {
+        for (const name of ((config.events || {}).targetFirst || [])) {
+            const m = get_nearest_monster({ type: name });
+            if (!isValid(m)) continue;
+            if (m.id !== lastFirstId) { lastFirstId = m.id; util.log("target", name + " in sight - on him first", "yellow"); }
+            return m;
+        }
+        return null;
+    }
     function pick(farmTarget) {
+        // targetFirst bosses skip the pull guards (mobbing, fear): they hit for nothing and leave in seconds.
+        if (!(farmTarget && farmTarget.cave)) {
+            const first = targetFirst();
+            if (first) return first;
+        }
         const t = pickInner(farmTarget);
         if (t && tgt.mobGuard(t)) {
             util.status("mobbing: no new pull", "white");
@@ -343,5 +361,6 @@ module.exports = function install(tgt, deps) {
         rareTarget: rareTarget,
         pick: pick,
         pickInner: pickInner,
+        targetFirst: targetFirst,
     });
 };

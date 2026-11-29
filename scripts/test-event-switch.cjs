@@ -13,7 +13,7 @@ const CONFIG = require(path.join(root, "bot", "config.js"));
 g.get = () => null; g.set = () => {};
 g.parent = { entities: {} };
 g.G = { monsters: { rudolph: { cooperative: true, passive: true }, grinch: { cooperative: true, passive: true }, bat: {}, mvampire: { cooperative: false } } };
-const util = { log: () => {}, errReason: (e) => String(e), tooSpiky: () => false, foreignOnlyBlocks: () => false, distanceTo: () => 100 };
+const util = { log: () => {}, errReason: (e) => String(e), tooSpiky: () => false, foreignOnlyBlocks: () => false, distanceTo: () => 100, wouldScare: () => false, status: () => {} };
 const mon = (id, mtype, target) => ({ id, type: "monster", mtype, visible: true, dead: false, hp: 1000, target: target || null });
 let world = {};
 g.get_targeted_monster = () => world.current || null;
@@ -22,7 +22,7 @@ g.get_monster = (id) => (world.all || {})[id] || null;
 g.is_in_range = () => true;
 const tgt = { skipDoomed: () => false, checkOccupied: () => {}, isCoop: (t) => !!(G.monsters[t.mtype] || {}).cooperative, aggressive: () => false,
     mobGuard: () => false, holdBoss: () => false, spotGate: () => false };
-require(path.join(root, "bot", "farming", "target-pick.js"))(tgt, { config: CONFIG, util,
+require(path.join(root, "bot", "farming", "target-pick.js"))(tgt, { config: CONFIG, util, cave: { mayFight: () => true },
     party: { isMember: false, enabled: true, memberNames: () => ["VizPri", "VizMage"], inParty: (n) => ["VizPri", "VizMage"].includes(n), leaderInfo: () => null, detached: () => false } });
 tgt.rareTarget = () => null;
 
@@ -38,5 +38,18 @@ world = { current: bat, all: { b1: bat, d1: drac } };
 check(tgt.pickInner({ monster: "mvampire", source: "event mvampire" }) === bat, "a bat on the priest during Dracul: stays the target (adds first, as before)");
 world = { current: rudolph, all: { r1: rudolph, g1: grinch } };
 check(tgt.pickInner({ monster: "booboo", source: "guide" }) === rudolph, "no event farm: the current target stays");
+// ---- v1.240.46: the Grinch (events.targetFirst) before everything while in sight ----
+const booboo = mon("bb1", "booboo", "VizPri");
+G.monsters.booboo = {};
+g.parent.entities = {};
+world = { current: booboo, all: { bb1: booboo, g1: grinch } };
+check(CONFIG.events.targetFirst.includes("grinch"), "config: the Grinch is targeted first");
+check(tgt.pick({ monster: "booboo", source: "guide" }) === grinch, "farming Boo Boos, one on the priest, the Grinch in sight: the Grinch");
+world = { current: drac, all: { d1: drac, b1: bat, g1: grinch } };
+check(tgt.pick({ monster: "mvampire", source: "event mvampire" }) === grinch, "fighting Dracul (and a bat on the priest): the Grinch first");
+world = { current: booboo, all: { bb1: booboo } };
+check(tgt.pick({ monster: "booboo", source: "guide" }) === booboo, "the Grinch gone: back to the Boo Boo");
+world = { current: booboo, all: { bb1: booboo, g1: grinch } };
+check(tgt.pick({ monster: null, any: true, cave: true, source: "cave" }) !== grinch, "manual rules (cave): no Grinch rule");
 console.log(failed ? failed + " FAILED" : "all passed");
 process.exit(failed ? 1 : 0);
