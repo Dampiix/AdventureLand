@@ -78,7 +78,9 @@ module.exports = function install(wks, deps) {
             const mat = it[1];
             if (G.items[name] && G.items[name].type !== "weapon") {
                 const m = wks.allMaterials().find(function (x) { return x.mat === mat; });
-                if (m && m.goalState().all.length) return mat + " goes to the weapon goals first";
+                // Above the material's holdReserve (v1.240.39) the rest may go to other recipes meanwhile.
+                const free = m && typeof m.holdReserve === "number" && ingredientCount(mat, 0) - (it[0] || 1) >= m.holdReserve;
+                if (m && !free && m.goalState().all.length) return mat + " goes to the weapon goals first" + (m && typeof m.holdReserve === "number" ? " (keeping " + m.holdReserve + ")" : "");
             }
             const order = (cfg.materialOrder || {})[mat];
             const at = order ? order.indexOf(name) : -1;

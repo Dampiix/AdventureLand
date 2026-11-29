@@ -130,14 +130,25 @@ module.exports = function install(wks, deps) {
         if (String(k).indexOf("auto:") === 0) return cur;
         if (cfg.primlings && cfg.primlings.enabled === false) return cur;
         if (!(wks.planPrimling && wks.planPrimling(job.name, level, compound))) return cur;
+        // A plan row with waitPrimling (fire weapons +7 -> +8, v1.240.39): no Primling, no step - the copy is parked.
+        const waitAt = wks.planWaitLevel ? wks.planWaitLevel(job.name) : null;
+        const mustWait = waitAt !== null && level >= waitAt;
         sampleStock();
-        if (stock() <= 0) return cur;
-        if (await fetch() === -1) return cur;
+        if (stock() <= 0) { if (mustWait) throw { reason: "waits for a Primling" }; return cur; }
+        if (await fetch() === -1) { if (mustWait) throw { reason: "waits for a Primling (none in reach)" }; return cur; }
         await wks.goTo("newupgrade");
         const withP = await previewWith(wks.bagIndex(cur.scroll, 0), util.findItemIndex(function (x) { return x.name === OFF && !x.l; }));
         if (!(withP > cur.chance)) return cur; // the real preview gains nothing: as without
         util.log("workshop", job.name + " +" + level + " -> +" + (level + 1) + ": " + cur.scroll + " + Primling " + wks.pct(withP) + " instead of " + wks.pct(cur.chance) + " (plan)", "white");
         return { scroll: cur.scroll, chance: withP, offering: true };
+    }
+    // The level whose step waits for a Primling while none is held (v1.240.39), or null: develop builds other copies up
+    // to it meanwhile, at most the row's parkMax copies parked there.
+    function parkLevel(name) {
+        const at = wks.planWaitLevel ? wks.planWaitLevel(name) : null;
+        if (at === null) return null;
+        sampleStock();
+        return stock() > 0 ? null : at;
     }
     function offeringIndex() { return util.findItemIndex(function (x) { return x.name === OFF && !x.l; }); }
     function report() {
@@ -153,6 +164,7 @@ module.exports = function install(wks, deps) {
         primlingFetch: fetch,
         primlingForStep: forStep,
         primlingIndex: offeringIndex,
+        primlingParkLevel: parkLevel,
         primlingStock: stock,
         primlingInflow: inflowPerDay,
         primlingReport: report,

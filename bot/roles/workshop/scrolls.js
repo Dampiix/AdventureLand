@@ -240,6 +240,11 @@ module.exports = function install(wks, deps) {
         return Math.max(own, want);
     }
     // Does the plan want a Primling on this step (inside the rarity frame)?
+    // The level from which a step waits for a Primling instead of going without (plan row waitPrimling, v1.240.39), or null.
+    function planWaitLevel(name) {
+        const p = planFor(name);
+        return p && p.waitPrimling && typeof p.primling === "number" ? p.primling : null;
+    }
     function planPrimling(name, level, compound) {
         const p = planFor(name);
         return !!(p && typeof p.primling === "number" && level >= p.primling && primlingAllowed(name, level, compound));
@@ -462,6 +467,7 @@ module.exports = function install(wks, deps) {
         planFor: planFor,
         planGrade: planGrade,
         planPrimling: planPrimling,
+        planWaitLevel: planWaitLevel,
         compoundCost: compoundCost,
         upgradeCost: upgradeCost,
         wishValue: wishValue,

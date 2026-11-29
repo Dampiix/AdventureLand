@@ -21,7 +21,7 @@ function setWishes(name, entry) {
 }
 
 const config = {
-    version: "1.240.38-pilot",
+    version: "1.240.39-pilot",
 
     // One account per player (2026-11-25, docs/architecture/team-config.md). A new character goes into
     // account.characters; who plays together is leader + team. How a character was started decides its mode: the leader
@@ -104,7 +104,9 @@ const config = {
             // upTo 8 (v1.240.18, player 2026-11-28): steps wait for the leader's drop costs (v1.240.9) and, since v1.240.18,
             // for its answer on items it was never asked about (the Fiery Blade burnt one copy at +3 in v1.240.16). Paused at 7 in v1.240.8: at +8 (v1.240.6) the copy values had no live drop costs (no
             // measured normal spot while the team farmed the Phoenix), fell back to resale and burnt ~9 Fiery Staffs.
-            essenceoffire: { upTo: 8, budget: "ladder", deliver: "better", buyCopies: false, extra: [] },
+            // holdReserve (v1.240.39, player 2026-11-29): recipes that are no weapon (Ember Seal, Fiery Gloves) may take essence
+            // while the weapon goals are open, as long as this many stay for the fire weapons.
+            essenceoffire: { upTo: 8, budget: "ladder", deliver: "better", buyCopies: false, extra: [], holdReserve: 300 },
             mbones: {
                 upTo: 7, budget: "goals", deliver: "better", buyCopies: true,
                 sources: ["maceofthedead", "staffofthedead", "bowofthedead", "daggerofthedead"], // not the Sword of the Dead: kept, never Bones
@@ -528,7 +530,7 @@ const config = {
                 { name: "Feather crafts", items: ["wingedboots", "fierygloves"], up1: 6, up2: null, primling: null },
                 { name: "Dead weapons", items: ["swordofthedead", "staffofthedead", "maceofthedead", "daggerofthedead"], up1: 1, up2: null, primling: 6 },
                 { name: "Token weapons", items: ["mmhat", "concordmace", "hbow"], up1: null, up2: null, primling: 8 },
-                { name: "Fire weapons", items: ["fireblade", "firestaff", "firebow"], up1: 5, up2: null, primling: 7 }, // Rare from +5 (v1.240.38, player 2026-11-29; was +4: the Fiery Blade emptied both pots)
+                { name: "Fire weapons", items: ["fireblade", "firestaff", "firebow"], up1: 5, up2: null, primling: 7, waitPrimling: true, parkMax: 2 }, // Rare from +5 (v1.240.38, player 2026-11-29; was +4: the Fiery Blade emptied both pots); +7 -> +8 waits for a Primling, up to 2 copies parked at +7 (v1.240.39)
                 { name: "Lolipops", items: ["ololipop", "glolipop"], up1: 1, up2: null, primling: 7 },
                 { name: "Boss/crypt armor", items: ["mcape", "vattire", "cyber"], up1: null, up2: null, primling: null },
                 { name: "Ether crafts", items: ["moonshardearring", "scribeorb", "windbelt", "thundergrips"], up1: 1, up2: null, primling: 2 },

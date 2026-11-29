@@ -225,14 +225,24 @@ module.exports = function install(wks, deps) {
             return false;
         }
 
+        // Parked copies (v1.240.39, player decision 2026-11-29): a plan row with waitPrimling (fire weapons +7 -> +8) waits
+        // for a Primling while none is held - copies at that level stay parked, others are built up to it meanwhile, at
+        // most parkMax parked; then the job waits.
+        const park = wks.primlingParkLevel ? wks.primlingParkLevel(w.name) : null;
+        const usable = function (l) { return l < w.level && !(park !== null && park < w.level && l >= park); };
+        if (park !== null && park < w.level) {
+            const row = wks.planFor ? wks.planFor(w.name) : null;
+            const parked = wks.totalCopies ? wks.totalCopies(w.name, function (l) { return l >= park && l < w.level; }) : 0;
+            if (parked >= ((row && row.parkMax) || 1)) throw { reason: "waits for a Primling (" + parked + "x +" + park + " parked)" };
+        }
         // A base copy: best lower copy in the bag, then the bank, then the shop.
         let index = -1;
         character.items.forEach(function (item, i) {
-            if (item && item.name === w.name && (item.level || 0) < w.level && !item.l &&
+            if (item && item.name === w.name && usable(item.level || 0) && !item.l &&
                 (index === -1 || (item.level || 0) > (character.items[index].level || 0))) index = i;
         });
         if (index === -1) {
-            const banked = wks.bankFind(w.name, function (l) { return l < w.level; });
+            const banked = wks.bankFind(w.name, usable);
             if (banked) {
                 await wks.retrieve(banked);
                 index = wks.bagIndex(w.name, banked.level);

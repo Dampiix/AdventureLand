@@ -244,7 +244,8 @@ module.exports = function install(wks, deps) {
             return out;
         }
         return { mat: mat, items: items, goalState: goalState, deferred: deferred, protects: protects, wantsOffer: wantsOffer, stepLevel: stepLevel, candidates: candidates,
-            deliver: deliver, work: work, report: report, forget: forget, buysCopies: !!mc.buyCopies };
+            deliver: deliver, work: work, report: report, forget: forget, buysCopies: !!mc.buyCopies,
+            holdReserve: typeof mc.holdReserve === "number" ? mc.holdReserve : null };
     }
     function allMaterials() {
         if (!mgOn()) return [];
