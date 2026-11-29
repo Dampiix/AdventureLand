@@ -102,6 +102,16 @@ check(list && !list.some((x) => x.name === "feather0"), "nobody wants the gloves
     check(/drop costs/.test(why), "the same step for a wish still waits (" + why + ")");
     why = await step("auto:stramulet:3", "stramulet", 3);
     check(/drop costs/.test(why), "an auto compound with a dear scroll (+3 -> +4, " + G.items["cscroll" + item_grade({ name: "stramulet", level: 3 })].g + ") still waits (" + why + ")");
+
+    // ---- v1.240.33: an automatic compound never takes a Primling ----
+    {
+        const wks = { DAY: 86400000, bankSnapshot: { items: [{ name: "offeringp", q: 6, level: 0 }] } };
+        globalThis.character = { name: "VizMerch", items: [] };
+        require(path.join(root, "bot", "roles", "workshop", "primlings.js"))(wks, { config, util: { log: () => {}, findItemIndex: () => -1 }, comms: {} });
+        const cur = { scroll: "cscroll0", chance: 0.83 };
+        const res = await wks.primlingForStep("auto:intamulet:1", { name: "intamulet", level: 2 }, 1, true, cur, async () => 1);
+        check(res === cur, "auto compound INT amulet +1 -> +2: keeps cscroll0 at 83 %, no Primling");
+    }
     console.log(failed ? failed + " FAILED" : "all passed");
 })();
 

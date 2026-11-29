@@ -134,8 +134,10 @@ module.exports = function install(wks, deps) {
             need = k * tries - (L === from && !compound ? 1 : 0); // the copy we hold covers one at its level
             if (need <= 0.001) break;
         }
-        const day = Math.max(1, wks.savingsDayCapacity ? wks.savingsDayCapacity() : 0);
-        return { list: list, days: gold / day + wks.copyHours(name, to, memo) / 24 };
+        // Without a known day of the gear pot (right after a pot reset: no income booked) the scroll gold adds no days
+        // (v1.240.33) - gold / 1 made every job last forever.
+        const day = wks.savingsDayCapacity ? wks.savingsDayCapacity() : 0;
+        return { list: list, days: (day > 0 ? gold / day : 0) + wks.copyHours(name, to, memo) / 24 };
     }
     function demand(extra) {
         const jobs = [], seen = {};
@@ -164,7 +166,10 @@ module.exports = function install(wks, deps) {
         const have = stock(), inflow = inflowPerDay();
         let claim = s.claims.find(function (c) { return c.id === id; });
         const jobs = demand(job);
-        const supply = have + inflow * jobs.reduce(function (t, d) { return t + d.days; }, 0);
+        // Future Primlings count for at most INFLOW_DAYS (v1.240.33, player 2026-11-29): after the pot reset the jobs'
+        // days ran to infinity, the expected inflow with them, and the threshold fell to 1M - a Primling went into an
+        // automatic INT amulet compound.
+        const supply = have + inflow * Math.min(INFLOW_DAYS, jobs.reduce(function (t, d) { return t + d.days; }, 0));
         // No Primling can come at all (none held, no inflow): a new step does not start to want one - only steps that
         // claimed one earlier keep waiting (R7's hard stop); otherwise the single best step would wait forever.
         const thr = supply > 0 ? threshold(jobs, supply) : Infinity;
@@ -200,6 +205,9 @@ module.exports = function install(wks, deps) {
     // offeringIndex) -> the server's preview. Returns the step's { scroll, chance, offering, id }; throws when the step
     // waits (for a Primling, or - R4 - for the scroll that goes with it).
     async function forStep(k, job, level, compound, cur, previewWith) {
+        // Automatic compounds (bank tidy-ups, key "auto:...") never take a Primling (v1.240.33, player 2026-11-29: waste) -
+        // they go to wishes, material goals and ladder rungs.
+        if (String(k).indexOf("auto:") === 0) return cur;
         const pd = decide(k, job, level, compound);
         const at = job.name + " +" + level + " -> +" + (level + 1);
         if (pd.wait) {

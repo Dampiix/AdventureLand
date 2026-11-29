@@ -194,8 +194,9 @@ const plan = { VizMage: [{ name: "firestaff", level: 8 }], VizWar: [{ name: "fir
     check(!d2.use && !d2.wait, "Helmet +2 -> +3: no Primling (saving " + Math.round((d2.saving || 0) / 1000) + "k below the threshold)");
 }
 {
-    // none held, 1 per day coming in: the step claims the next one and waits; a second step queues behind it
-    const samples = [{ t: T - 3 * 86400000, n: 0, inflow: 0 }, { t: T - 2 * 86400000, n: 1, inflow: 1 }, { t: T - 86400000, n: 2, inflow: 1 }, { t: T - 1000, n: 0, inflow: 1 }];
+    // none held, 4 per day coming in (the horizon is capped at 7 days since v1.240.33): the step claims the next one and
+    // waits; a second step queues behind it
+    const samples = [{ t: T - 3 * 86400000, n: 0, inflow: 0 }, { t: T - 2 * 86400000, n: 4, inflow: 4 }, { t: T - 86400000, n: 8, inflow: 4 }, { t: T - 1000, n: 0, inflow: 4 }];
     const pw = primWks({ wishes: plan, stock: 0, samples: samples });
     check(pw.primlingInflow() > 0.9, "inflow measured: " + pw.primlingInflow().toFixed(2) + "/day");
     const a = pw.primlingDecide("VizMage|firestaff", { name: "firestaff", level: 8 }, 7, false);
@@ -231,6 +232,19 @@ const plan = { VizMage: [{ name: "firestaff", level: 8 }], VizWar: [{ name: "fir
 }
 Date.now = realNow;
 
+
+// ---- v1.240.33: the horizon of future Primlings is capped (after a pot reset the threshold fell to 1M) ----------------
+{
+    const samples = [{ t: T - 4 * 86400000, n: 10, inflow: 0 }, { t: T - 86400000, n: 13, inflow: 3 }, { t: T, n: 15, inflow: 2 }]; // ~1.7/day
+    const normal = primWks({ stock: 6, wishes: plan, samples: samples });
+    const broke = primWks({ stock: 6, wishes: plan, samples: samples.map(x => Object.assign({}, x)) });
+    broke.savingsDayCapacity = () => 0; // right after a pot reset: no income booked
+    const d0 = broke.primlingDemand({ name: "firestaff", level: 8 });
+    check(d0.every(d => isFinite(d.days) && d.days < 1000), "no income booked: the jobs' days stay finite (" + d0.map(d => d.days.toFixed(1)).join(", ") + ")");
+    const thrN = normal.primlingDecide("x", { name: "firestaff", level: 8 }, 6, false).threshold || 0;
+    const thrB = broke.primlingDecide("x", { name: "firestaff", level: 8 }, 6, false).threshold || 0;
+    check(thrB >= thrN * 0.5 && thrB > 5000000, "the threshold does not collapse after a reset (" + Math.round(thrB / 1e6) + "M vs " + Math.round(thrN / 1e6) + "M with income)");
+}
 
 // ---- step 6 (R7): no gold cap per wish ---------------------------------------------------------------------------------
 {
