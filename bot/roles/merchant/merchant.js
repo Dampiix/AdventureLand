@@ -190,7 +190,7 @@ module.exports = function createMerchant(ctx) {
         try {
             if (await mer.pontyRound()) return;
             if (await mer.tradeTrip()) return;
-            if (await mer.holidayTree.step()) return;
+            if (mer.holidayTree.due() && await mer.holidayTree.step()) return; // no await unless due (the loop's timing stays)
             // A (nearly) full bag first sheds its junk in town: otherwise a pickup can't take
             // the loot (send_no_space) and the bag never empties (2026-11-17).
             if (character.esize < 4) {
