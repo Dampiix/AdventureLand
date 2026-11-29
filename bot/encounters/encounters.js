@@ -47,7 +47,14 @@ module.exports = function install(evs, deps) {
         const list = evs.liveEntries();
         evs.observe(list);
 
-        const live = list.find(function (e) { return evs.policy(e.name) === "always"; });
+        // Bosses that beat every live event while one of us sees them (events.firstWhenSeen, v1.240.44, player decision
+        // 2026-11-29: the Grinch came by while the team healed the Reindeer) - the roaming part below takes them.
+        // In sight first, the policy (and its boss check) only then.
+        const firstSeen = (cfg.firstWhenSeen || []).find(function (n) {
+            const m = get_nearest_monster({ type: n });
+            return (!!(m && !m.dead) || !!evs.memberSighting(n)) && evs.policy(n) === "always";
+        });
+        const live = firstSeen ? null : list.find(function (e) { return evs.policy(e.name) === "always"; });
         if (live) {
             if (live.join) return { name: live.name, join: true };
             const dest = live.map ? { map: live.map, x: live.x, y: live.y } : live.name;
