@@ -274,6 +274,8 @@ module.exports = function install(wks, deps) {
             if (!item || item.name !== w.name) throw { reason: "working copy lost track" };
             const level = item.level || 0;
             if (level >= w.level) return true;
+            // Unique items (rarity tier "unique", v1.240.34): upgraded by hand only - the copy is kept as it is.
+            if (wks.isManual && wks.isManual(w.name)) throw { reason: w.name + " is upgraded by hand only (unique)" };
 
             // A wished stat goes on while the scroll is cheap: before the step into the
             // next grade (e.g. +6 -> +7: 1 stat scroll instead of 10).

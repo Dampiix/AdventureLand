@@ -89,6 +89,23 @@ check(wg.copyHours("gstaff", 0) >= 1000 && pick(wg, "gstaff", 4) === "scroll3", 
 check(pick(workshop({ dropBasis: { goldH: 3000000 } }), "gstaff", 4) === "scroll2", "the same Blaster valued without hours: Rare");
 
 
+// ---- v1.240.34: rarity tiers frame the strategy (config.gearPlan.rarity) ----------------------------------------------
+{
+    const w = workshop({ dropBasis: { goldH: 3000000 } });
+    check(!w.primlingAllowed("firestaff", 3, false) && w.primlingAllowed("firestaff", 4, false), "selten (Fiery Staff): Primlings from +4 -> +5 on");
+    check(!w.primlingAllowed("wingedboots", 5, false) && w.primlingAllowed("wingedboots", 6, false), "farmbar (Winged Boots): from +6 -> +7 on");
+    check(!w.primlingAllowed("intring", 2, true) && w.primlingAllowed("intring", 3, true), "stat jewelry: only the last step +3 -> +4");
+    check(!w.primlingAllowed("helmet", 7, false) && !w.primlingAllowed("hpamulet", 3, true) && !w.primlingAllowed("starkillers", 7, false),
+        "never: gewöhnlich (Helmet), items without a tier (HP amulet), einzigartig (Star Killer's Pants)");
+    check(w.scrollCap("helmet", 3) === 1 && w.scrollCap("helmet1", 7) === 2 && w.scrollCap("strring", 1) === 2 && w.scrollCap("fireblade", 7) === 3,
+        "highest scroll: gewöhnlich the normal one (High over plain; Rugged +7 Rare by its grade), farmbar Rare, selten Legendary");
+    check(w.isManual("starkillers") && w.isManual("gstaff") && !w.isManual("fireblade"), "einzigartig: by hand only");
+    const hi = workshop({ dropBasis: { goldH: 3000000 } });
+    config.workshop.replaceHours.helmet1 = 5000; // a Rugged Helmet valued absurdly high still gets no higher scroll
+    check(hi.bestScroll("helmet1", 7, false, null).grade === Math.max(hi.gradeAt("helmet1", 7), 1), "gewöhnlich (Rugged Helmet, 5000 h per copy): only its normal scroll, never Legendary (" + hi.bestScroll("helmet1", 7, false, null).scroll + ")");
+    delete config.workshop.replaceHours.helmet1;
+}
+
 // ---- step 4 (R5): the savings pot - pot money unspent for 24 h, FIFO; only big purchases, first come first served ----
 function savingsWks(opt) {
     const store = {};

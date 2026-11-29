@@ -107,6 +107,40 @@ module.exports = function install(wks, deps) {
         ways.sort(function (a, b) { return (a.gold + a.hours * gh) - (b.gold + b.hours * gh); });
         return ways[0];
     }
+    // ---- rarity tiers (v1.240.34, config.gearPlan.rarity) ------------------------------------------------------------
+    // The frame around the computed strategy: whether and from which step a Primling may be used, the highest scroll,
+    // and items done by hand only. Without a rarity block everything stays as before.
+    function rarityCfg() { return config.gearPlan && config.gearPlan.rarity; }
+    function rarityOf(name) {
+        const r = rarityCfg();
+        if (!r || !r.items) return null;
+        return Object.keys(r.items).find(function (t) { return (r.items[t] || []).includes(name); }) || null;
+    }
+    function rarityRule(name) {
+        const r = rarityCfg(), t = rarityOf(name);
+        return t && r.tiers && r.tiers[t] ? Object.assign({ tier: t }, r.tiers[t]) : null;
+    }
+    // May the step name +level -> +level+1 take a Primling? An item without a tier: never.
+    function primlingAllowed(name, level, compound) {
+        const r = rarityCfg();
+        if (!r) return true;
+        const rule = rarityRule(name);
+        if (!rule || rule.manual || !rule.primlingFrom) return false;
+        const own = (r.primlingFrom || {})[name];
+        const from = typeof own === "number" ? own : rule.primlingFrom[compound ? "compound" : "upgrade"];
+        return typeof from === "number" && level >= from;
+    }
+    // Highest scroll grade for the step from name +level: risk.maxScrollGrade, capped by the tier ("normal": the step's
+    // normal scroll, High where that is the plain one).
+    function scrollCap(name, level) {
+        const global = (cfg.risk && cfg.risk.maxScrollGrade) || 2;
+        const rule = rarityRule(name);
+        if (!rule || rule.maxScroll === undefined || rule.maxScroll === null) return global;
+        const cap = rule.maxScroll === "normal" ? Math.max(gradeAt(name, level), 1) : rule.maxScroll;
+        return Math.min(global, cap);
+    }
+    function isManual(name) { const rule = rarityRule(name); return !!(rule && rule.manual); }
+
     // Missing live numbers (v1.240.9, player decision 2026-11-28): the item whose copy value would come from the leader's
     // drop costs that are not here, or null. A farmable drop whose time is known but whose cost is missing (the leader
     // had no measured normal spot - the team farmed the Phoenix, an event) fell back to its resale value with no delay
@@ -207,7 +241,7 @@ module.exports = function install(wks, deps) {
         const pNormal = chanceWith(name, level, compound, g, 0);
         // The preview's surplus over the plain formula is the grace term (same for every scroll).
         const extra = typeof normalChance === "number" && normalChance > 0 ? Math.max(0, normalChance - pNormal) : 0;
-        const maxG = (cfg.risk && cfg.risk.maxScrollGrade) || 2;
+        const maxG = scrollCap(name, level); // risk.maxScrollGrade, capped by the rarity tier (v1.240.34)
         let best = null;
         for (let sg = g; sg <= maxG; sg++) {
             if (!G.items[prefix + sg]) continue;
@@ -433,6 +467,11 @@ module.exports = function install(wks, deps) {
         copyHours: copyHours,
         baseWay: baseWay,
         valuePending: valuePending,
+        rarityOf: rarityOf,
+        rarityRule: rarityRule,
+        primlingAllowed: primlingAllowed,
+        scrollCap: scrollCap,
+        isManual: isManual,
         needValues: needValues,
         teamGoldPerHour: teamGoldPerHour,
         bestScroll: bestScroll,

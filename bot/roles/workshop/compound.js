@@ -29,6 +29,8 @@ module.exports = function install(wks, deps) {
     // Combine three copies of name +level into one +level+1 at Cue.
     // Returns true on success, false on a failed roll, throws when it cannot try.
     async function compoundStep(k, name, level) {
+        // Unique items (rarity tier "unique", v1.240.34): compounded by hand only.
+        if (wks.isManual && wks.isManual(name)) throw { reason: name + " is compounded by hand only (unique)" };
         // No roll while the copy value lacks the leader's live drop costs (v1.240.9) - except a tidy-up auto compound
         // (v1.240.28, player 2026-11-28): one whose normal scroll costs at most compound.tidyMaxCost keeps the bank free and
         // never waits; it takes the fallback values (cheap jewelry).

@@ -93,7 +93,7 @@ module.exports = function install(wks, deps) {
         const prefix = compound ? "cscroll" : "scroll";
         const value = wks.copyValue(name, level, memo), hours = wks.copyHours(name, level, memo);
         const delay = hours > 0 ? hours * wks.teamGoldPerHour() : 0;
-        const g = wks.gradeAt(name, level), maxG = (cfg.risk && cfg.risk.maxScrollGrade) || 2;
+        const g = wks.gradeAt(name, level), maxG = wks.scrollCap ? wks.scrollCap(name, level) : ((cfg.risk && cfg.risk.maxScrollGrade) || 2);
         let best = null;
         for (let sg = g; sg <= maxG; sg++) {
             if (!G.items[prefix + sg]) continue;
@@ -107,6 +107,8 @@ module.exports = function install(wks, deps) {
     }
     // Gold-equivalent saved per Primling on this step: (cost without - cost with) x chance with (0: it does not help).
     function saving(name, level, compound, memo) {
+        // The rarity tier decides whether this step may take one at all (v1.240.34): not allowed, no saving - and no demand.
+        if (wks.primlingAllowed && !wks.primlingAllowed(name, level, compound)) return 0;
         const a = bestPath(name, level, compound, false, memo), b = bestPath(name, level, compound, true, memo);
         if (!a || !b || b.cost >= a.cost) return 0;
         return (a.cost - b.cost) * b.p;

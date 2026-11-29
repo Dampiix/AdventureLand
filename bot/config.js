@@ -21,7 +21,7 @@ function setWishes(name, entry) {
 }
 
 const config = {
-    version: "1.240.33-pilot",
+    version: "1.240.34-pilot",
 
     // One account per player (2026-11-25, docs/architecture/team-config.md). A new character goes into
     // account.characters; who plays together is leader + team. How a character was started decides its mode: the leader
@@ -472,6 +472,39 @@ const config = {
                     { for: ["warrior", "priest", "mage", "paladin"], ladder: [["{stat}belt", 4]] },
                 ],
             },
+        },
+        // Rarity tiers (v1.240.34, player decisions 2026-11-29, docs/architecture/rarity-tiers-draft.md): a frame around the
+        // computed strategy (copy values, scroll choice, Primling threshold). The tier decides WHETHER and FROM WHICH STEP a
+        // Primling may be used and the HIGHEST scroll; inside the frame the bot decides as before. An item without a tier
+        // never gets a Primling. No automatic floor for copy values (player 2026-11-29).
+        //   primlingFrom: the copy's level from which a step may take a Primling (upgrade / compound); null = never.
+        //   maxScroll: "normal" = the step's normal scroll only (High where the normal one is the plain scroll - a Rugged
+        //   +7 -> +8 is Rare by its grade, never Legendary), or a scroll grade (2 Rare, 3 Legendary).
+        //   manual: no automatic upgrade or compound at all.
+        rarity: {
+            tiers: {
+                common: { primlingFrom: null, maxScroll: "normal" },
+                farm: { primlingFrom: { upgrade: 6, compound: 2 }, maxScroll: 2 },
+                rare: { primlingFrom: { upgrade: 4, compound: 1 }, maxScroll: 3 },
+                unique: { primlingFrom: null, manual: true },
+            },
+            items: {
+                common: ["blade", "bow", "mace", "staff", "helmet", "coat", "pants", "gloves", "shoes", "wshield",
+                    "helmet1", "coat1", "pants1", "gloves1", "shoes1", // Rugged: Armor Boxes and Ponty
+                    "wcap", "wattire", "wbreeches", "wgloves", "wshoes", "cape", "orbg", "quiver", "stinger", "pouchbow", "knifebelt"],
+                farm: ["strring", "intring", "dexring", "stramulet", "intamulet", "dexamulet", "strbelt", "intbelt", "dexbelt",
+                    "strearring", "intearring", "dexearring", // only from bosses, but often
+                    "wingedboots", "fierygloves", "wbook0", "swordofthedead", "staffofthedead", "maceofthedead", "daggerofthedead",
+                    "hbow", "mmhat", "concordmace", "emberseal", "glacierseal", "cloverstud"],
+                rare: ["fireblade", "firestaff", "firebow", "ololipop", "glolipop", "mcape", "vattire", "cyber",
+                    "cave_loaded_die", "cave_counterweight", "moonshardearring", "scribeorb", "windbelt", "thundergrips",
+                    "rabbitsfoot", "mshield", // scarce Fun Tokens
+                    "orbofint", "orbofstr", "orbofdex", "t2quiver", "crossbow", "alloyquiver", "sparkstaff", "lmace", "suckerpunch",
+                    "vdagger", "vhammer"],
+                unique: ["gstaff", "exoarm", "laughingbook", "starkillers", "fury", "fallen"],
+            },
+            // Per item: Primlings only from this level (stat jewelry: the last step +3 -> +4 only).
+            primlingFrom: { strring: 3, intring: 3, dexring: 3, stramulet: 3, intamulet: 3, dexamulet: 3, strbelt: 3, intbelt: 3, dexbelt: 3 },
         },
         // Documentation only - the bot follows config.elixirs.
         elixirs: { off: true, note: "Superseded by config.elixirs (2026-11-23): Liquid Luck for the priest, main stat tier 0 for the others.", options: [{ item: "pumpkinspice", for: "physical" }, { item: "elixirluck", for: "priest" }] },
