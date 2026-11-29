@@ -97,6 +97,9 @@ module.exports = function install(mer, deps) {
             }
         }
         if (taken) util.log("merchant", "took " + taken + " junk stacks out of the bank to sell", "green");
+        // The workshop counts the bank from its snapshot: read it again, or a sell rule's "keep" counts the copies just
+        // taken out twice (bag + stale bank) and sells the kept one too (v1.240.51, 2026-11-29: Ice Skates).
+        if (taken && workshop.refreshBank) workshop.refreshBank();
         // Market sell items (config.market.sell) above "keep": into the bag for the stand. Only the surplus
         // (2026-11-22 review): a retrieve only moves a stack from bank to bag, so the owned count never drops -
         // the kept copies came out too and went back on the next bank trip. Counted down here instead.
