@@ -107,6 +107,9 @@ module.exports = function install(tgt, deps) {
         if (!m || m.dead) return false;
         if (doomed(m)) return true;
         const def = G.monsters[m.mtype] || {};
+        // A "1hp" monster (the Snowman, the Giga Crab's guard phase) takes 1 damage per hit, like doomed() counts it
+        // (v1.240.52, 2026-11-29: the mage swapped its luck gear on and off every 3 s at the Snowman).
+        if (def["1hp"]) return (m.hp || 0) <= (hits || 1);
         const team = deps.teamStats ? deps.teamStats.teamStats() : [util.combatStats()];
         let best = 0;
         team.forEach(function (f) {
