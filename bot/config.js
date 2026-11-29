@@ -21,7 +21,7 @@ function setWishes(name, entry) {
 }
 
 const config = {
-    version: "1.240.39-pilot",
+    version: "1.240.40-pilot",
 
     // One account per player (2026-11-25, docs/architecture/team-config.md). A new character goes into
     // account.characters; who plays together is leader + team. How a character was started decides its mode: the leader
@@ -139,6 +139,10 @@ const config = {
             franky: "never", icegolem: "never",
             horseman: "never", abtesting: "never",
             graveyard: "always",          // Halloween: zombies/ghouls in Spooky Town's graveyard - Bones
+            // Reindeer Rescue (Holiday Season, v1.240.40, player decision 2026-11-29): the frozen Reindeer at Santa's camp
+            // (winterland 1175,-1562, server.status.rudolph) - every attack heals it; rewards by healing (4M XP, Candy
+            // Canes, Sleighbell Charm 3 %). Back frozen about an hour after each rescue.
+            rudolph: "always",
         },
         // "always" only applies once every fighter has reached this level
         minLevel: { phoenix: 40, goobrawl: 20, snowman: 10, graveyard: 40, mvampire: 50, fvampire: 60, jr: 40, greenjr: 40, skeletor: 60 },

@@ -75,9 +75,15 @@ module.exports = function install(evs, deps) {
             const share = f.ctype === "priest" ? (bcfg.priestDamageShare || 0.3) : 1;
             return sum + (f.attack || 0) * (f.frequency || 1) * util.damageMultiplier(def) * hitChance * share;
         }, 0);
-        const minutes = m.hp / Math.max(1, dps) / 60;
+        // A rescue monster (G.monsters[name].rescue, the Holiday Reindeer, v1.240.40): attacks heal it - the time is for
+        // the HP still to heal, from its live HP (or the rescue start share) up to max_hp.
+        const rescue = base.rescue;
+        const maxHp = (live && live.max_hp) || base.hp;
+        const work = rescue ? Math.max(0, maxHp - (live && typeof live.hp === "number" ? live.hp : maxHp * (rescue.start || 0))) : m.hp;
+        const minutes = work / Math.max(1, dps) / 60;
         const max = bcfg.maxFightMinutes; // null: no time limit
         if (max && minutes > max) return { ok: false, why: "the team needs ~" + Math.round(minutes) + " min to kill it (max " + max + ")" };
+        if (rescue) return { ok: true, minutes: minutes, why: "a rescue - ~" + Math.round(minutes) + " min to heal it (alone)" };
         return { ok: true, minutes: minutes, why: "~" + Math.round(minutes) + " min, " + (kites ? "kiting it" : Math.round(incoming) + " damage/s vs " + Math.round(healing) + " healing/s") };
     }
 
@@ -155,7 +161,10 @@ module.exports = function install(evs, deps) {
             if (s.live === false || s.active === false) return;
             list.push({ name: name, join: !!(ev && ev.join), map: s.map, x: s.x, y: s.y, boss: isBoss });
         });
-        return list;
+        // A rescue (the Holiday Reindeer, v1.240.40) waits behind every other live event: it stays frozen until helped,
+        // the Snowman next to it is gone in seconds.
+        const rescue = function (e) { return e.boss && G.monsters[e.name] && G.monsters[e.name].rescue ? 1 : 0; };
+        return list.sort(function (a, b) { return rescue(a) - rescue(b); });
     }
 
     function observe(list) {
