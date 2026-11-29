@@ -252,6 +252,14 @@ module.exports = function install(tgt, deps) {
         const rare = rareTarget();
         if (rare) return rare;
         const current = get_targeted_monster();
+        // The event's boss in sight goes before a current target of another kind that attacks nobody (v1.240.45, player
+        // report 2026-11-29: the team kept healing the Reindeer - it never dies, so it stayed the target - while the Grinch
+        // stood next to it for his 10-20 s). A current target on one of us (a boss's adds) stays as before.
+        if (isValid(current) && !current.target && farmTarget && farmTarget.monster && current.mtype !== farmTarget.monster &&
+            String(farmTarget.source || "").indexOf("event ") === 0) {
+            const boss = get_nearest_monster({ type: farmTarget.monster });
+            if (isValid(boss)) return boss;
+        }
         // A lone pull we are still walking up to must stay alone until it is engaged: the
         // White Wolf wandered deeper into the pack while the priest followed it (2026-11-17).
         // Dropped, we hold (waitForLone) until it – or another one – stands alone again.
