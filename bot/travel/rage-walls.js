@@ -248,6 +248,10 @@ module.exports = function createRageWalls(deps) {
     // route; waypoints keep us off the worst maps) - a walk that ends in the zone is stopped, and a member's walk into
     // a failing zone is stopped on its map. Members too (no exception for the leader's farm spawn).
     let rageLogged = 0;
+    // Where a member last stopped in front of a failing zone to wait for the leader (v1.240.36): { at, map, x, y }. The
+    // mage's team port counts this as being at the goal and pulls the leader there (classes/mage/team-port.js).
+    let rageHold = null;
+    function rageHoldInfo() { return rageHold; }
     function leaveRageZone() {
         const targeting = deps.targeting, party = deps.party, character = game.me();
         if (!targeting.rageZoneHere) return false;
@@ -258,6 +262,7 @@ module.exports = function createRageWalls(deps) {
             targeting.failingZoneAt && targeting.failingZoneAt({ x: smart.x, y: smart.y })) {
             deps.stopOnPurpose();
             try { game.stopAction("smart"); } catch (e) { /* not walking */ }
+            rageHold = { at: Date.now(), map: character.map, x: character.real_x, y: character.real_y };
             if (Date.now() - rageLogged > 30 * 1000) { rageLogged = Date.now(); util.log("rage", "not walking into a rage zone the team can't take - waiting for " + config.leader, "orange"); }
             return false; // the follow logic decides the next step
         }
@@ -298,6 +303,7 @@ module.exports = function createRageWalls(deps) {
         leaveRageZone: leaveRageZone,
         keepClearOfZones: keepClearOfZones,
         holdRingStep: holdRingStep,
+        rageHold: rageHoldInfo,
         // for tests: the walls the path search sees on a map, and the leaveVia leg of a goal
         wallsOn: blocked,
         leaveLeg: leaveLeg,

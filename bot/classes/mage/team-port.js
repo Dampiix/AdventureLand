@@ -5,6 +5,8 @@
 // each, only while keepMp of our MP stays; at most `tries` per member and goal, retryMs apart.
 //   there: a farm spot or Daisy - as the members' "there" (atGoal); a boss - in our sight within bossRange px for
 //          graceMs (map changes and entities settle first).
+//   at the rage edge (v1.240.36): a farm spot goal on our map, and we stopped in front of its rage zone to wait for the
+//          leader (rage-walls rageHold, within holdMs and holdDist px) - we pull the team to us, complete it can go in.
 //   never: under the manual rules, without a goal, during a boss search (a find becomes the leader's boss goal).
 // A member we saw within minDist px while we were at the goal has been there: not pulled again for this goal. Party
 // positions lag behind: a member we can see counts by its live position, one we can't see by its live position from the
@@ -12,6 +14,7 @@
 // The journal (tag party) says why we don't pull someone on another map, at most every 30 s.
 // Interface: createTeamPort(deps, options) -> { tick() }
 //   deps: game, log, errReason, distanceTo, partyEnabled(), members(), teamGoal(), atGoal(goal), goalLabel(goal),
+//         rageHold() -> { at, map, x, y } where we last stopped in front of a failing rage zone, or null (optional),
 //         manual(), searchActive() -> our own boss search runs, fighters() -> team fighter names, tankClasses(),
 //         memberPos(name) -> { map, x, y, rip, type } live from the team view, or null (optional)
 //   options: see DEFAULTS
@@ -26,6 +29,8 @@ const DEFAULTS = {
     graceMs: 4000,    // ... for this long
     tries: 3,         // per member and goal
     retryMs: 8000,    // between two tries
+    holdMs: 90000,    // a stop at the rage edge counts this long ...
+    holdDist: 150,    // ... while we stand this close to it
 };
 
 module.exports = function createTeamPort(deps, options) {
@@ -34,6 +39,16 @@ module.exports = function createTeamPort(deps, options) {
     const portTries = {};  // member -> { goal, n, at }
     const portSeen = {};   // goal id -> { member: true } - members seen at the goal with us
     let portBusy = false, portBoss = null, portWhyAt = 0, portLowAt = 0; // portBoss: { id, since } - the boss in our sight
+
+    // Waiting in front of the goal's rage zone for the leader counts as there (v1.240.36, player report 2026-11-29: mage
+    // and warrior waited at the Spooky Town entrance for the priest, the mage never pulled it - "not at the spot yet").
+    function atRageEdge(g, me) {
+        if (g.kind !== "spot" || !deps.rageHold) return false;
+        if (g.map && g.map !== me.map) return false;
+        const h = deps.rageHold();
+        if (!h || h.map !== me.map || Date.now() - h.at > (mpc.holdMs || 90000)) return false;
+        return Math.hypot(me.real_x - h.x, me.real_y - h.y) <= (mpc.holdDist || 150);
+    }
 
     function tick() {
         const me = game.me(), G = game.data();
@@ -56,13 +71,15 @@ module.exports = function createTeamPort(deps, options) {
             deps.log("party", "magiport to " + label + " for " + away.join(", ") + " waits: " + r, "white");
         };
         // Are we there?
+        let edge = false;
         if (g.kind === "boss") {
             const boss = game.nearestMonster({ type: g.name });
             if (!boss || boss.dead || deps.distanceTo(boss) > (mpc.bossRange || 800)) { portBoss = null; return why("the " + g.name + " not in my sight yet"); }
             if (!portBoss || portBoss.id !== boss.id) portBoss = { id: boss.id, since: Date.now() };
             if (Date.now() - portBoss.since < (mpc.graceMs || 4000)) return;
         } else if (!deps.atGoal(g)) {
-            return why("not at " + label + " yet");
+            if (!atRageEdge(g, me)) return why("not at " + label + " yet");
+            edge = true;
         }
         const now = Date.now();
         const seen = portSeen[g.id] || (portSeen[g.id] = {});
@@ -105,7 +122,7 @@ module.exports = function createTeamPort(deps, options) {
         portTries[who] = { goal: g.id, n: prev && prev.goal === g.id ? prev.n + 1 : 1, at: now };
         portBusy = true;
         const lv = game.player(who);
-        deps.log("party", "magiport " + who + " to " + label + " (" + (lv ? Math.round(deps.distanceTo(lv)) + " px away" : "on " + (((deps.memberPos && deps.memberPos(who)) || info[who]).map)) + ", try " + portTries[who].n + ")", "yellow");
+        deps.log("party", "magiport " + who + " to " + label + (edge ? " - at its rage edge" : "") + " (" + (lv ? Math.round(deps.distanceTo(lv)) + " px away" : "on " + (((deps.memberPos && deps.memberPos(who)) || info[who]).map)) + ", try " + portTries[who].n + ")", "yellow");
         Promise.resolve(game.useSkill("magiport", who))
             .catch(function (e) { deps.log("party", "magiport " + who + ": " + deps.errReason(e), "orange"); })
             .finally(function () { portBusy = false; });

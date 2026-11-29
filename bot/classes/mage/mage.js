@@ -77,6 +77,7 @@ module.exports = function createMage(ctx) {
         members: members,
         teamGoal: function () { return ctx.party.teamGoal(); },
         atGoal: function (g) { return ctx.party.atGoal(g); },
+        rageHold: function () { return ctx.bus ? ctx.bus.get("rageHold") : null; },
         goalLabel: function (g) { return ctx.party.goalLabel(g); },
         manual: manual,
         searchActive: function () { return !!(ctx.events && ctx.events.searchJob && ctx.events.searchJob()); },

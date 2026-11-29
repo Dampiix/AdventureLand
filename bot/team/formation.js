@@ -73,6 +73,10 @@ module.exports = function install(ftr, deps) {
             if (ownTargets(n)) return false;
             const info = (get_party() || {})[n] || {};
             if (character.map !== (spot && spot.map) && atSpot(info)) return false; // ahead of us, at the spot
+            // ...nor one already on the spot's map while we are not (v1.240.36, player report 2026-11-29): mage and warrior
+            // waited at the Spooky Town entrance in front of the Boo Boo rage zone for us, we waited for the mage before
+            // every map change on the way - it is ahead of us and waits there anyway.
+            if (spot && spot.map && character.map !== spot.map && info.map === spot.map) return false;
             if (atNext(info)) return false; // ahead of us, at our next goal
             if (ftr.lastFarm && ftr.lastFarm.monster && util.tooSpiky(config, ftr.lastFarm.monster, info.type)) return false; // farms on its own
             const p = get_player(n);

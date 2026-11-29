@@ -155,6 +155,7 @@ module.exports = function createFighter(ctx, cls) {
         moveTo: ftr.moveTo, stopOnPurpose: ftr.walks.stopOnPurpose });
     const leaveRageZone = rage.leaveRageZone, keepClearOfZones = rage.keepClearOfZones;
     ftr.holdRingStep = rage.holdRingStep;
+    ctx.bus.provide("rageHold", rage.rageHold); // read by the mage's team port (v1.240.36)
 
     // Solo recovery (config.combat.recover): after a fight that left us low, no new pull
     // until the potions brought HP and MP back up. Monsters already on us are fought.

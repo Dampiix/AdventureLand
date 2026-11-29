@@ -18,7 +18,7 @@ module.exports = {
             // Team Magiport at the team goal: pulls fighters farther than minDist px (tank first) while keepMp stays; a boss
             // goal counts once it is in sight within bossRange px for graceMs; tries per member and goal, retryMs apart.
             // team/team-port.js (in bot_events) reads enabled for the members' consent.
-            magiport: { enabled: true, keepMp: 0.3, minDist: 600, bossRange: 800, graceMs: 4000, tries: 3, retryMs: 8000 },
+            magiport: { enabled: true, keepMp: 0.3, minDist: 600, bossRange: 800, graceMs: 4000, tries: 3, retryMs: 8000, holdMs: 90000, holdDist: 150 },
             // Blink on routes: jump to the farthest step on this map at least minDist px away, keeping keepMp of our MP.
             blinkTravel: { enabled: true, minDist: 400, keepMp: 0.4 },
             // Pickup port (v1.238.16): magiport the merchant to us when it sets out for our pickup - not in a boss fight,
