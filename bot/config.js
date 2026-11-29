@@ -21,7 +21,7 @@ function setWishes(name, entry) {
 }
 
 const config = {
-    version: "1.240.46-pilot",
+    version: "1.240.47-pilot",
 
     // One account per player (2026-11-25, docs/architecture/team-config.md). A new character goes into
     // account.characters; who plays together is leader + team. How a character was started decides its mode: the leader
@@ -162,6 +162,8 @@ const config = {
         // Bosses every fighter attacks whenever one is in sight, before adds, a current target or another boss (v1.240.46,
         // player decision 2026-11-29: the Grinch is gone again in 10-20 s; the rest is tanked and healed meanwhile).
         targetFirst: ["grinch"],
+        // Kill credits of these bosses and what their chests gave go into the journal (v1.240.47, player request 2026-11-29).
+        lootLog: ["grinch", "rudolph", "snowman"],
         // New Year Tree (Holiday Season, v1.240.43, player decision 2026-11-29): every character renews Holiday Spirit there
         // once it ran out (+20 % XP, gold, luck for 24 h; a Fun Token with each renewal after it expired).
         holidayTree: { enabled: true },
