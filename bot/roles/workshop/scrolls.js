@@ -395,11 +395,18 @@ module.exports = function install(wks, deps) {
         // The leader answers 15 items per question (v1.240.23): the least recently asked go first, so every item gets its
         // turn. The list kept its order before - the fire weapons sat behind the first 15 and their boss times never came.
         const asked = wks.askedAt || (wks.askedAt = {});
-        // Up to three questions per report (45 items).
-        const order = ask.map(function (n, i) { return { n: n, i: i }; })
-            .sort(function (a, b) { return (asked[a.n] || 0) - (asked[b.n] || 0) || a.i - b.i; })
-            .slice(0, 45).map(function (x) { return x.n; });
         const now = Date.now();
+        // Known times are asked again too, behind the missing ones, once older than 2 h (v1.240.32, player 2026-11-29): an
+        // answer once stored was never refreshed - the Rugged Helmet kept 2.2 h from before the exchange-chain fix
+        // (v1.240.29), the Fiery Staff "never" from a scorpion spot, while the leader's routes had changed.
+        const missing = ask.slice();
+        Object.keys(wks.dropTimes || {}).forEach(function (n) {
+            if (G.items[n] && !missing.includes(n) && now - (asked[n] || 0) > 2 * 60 * 60 * 1000) ask.push(n);
+        });
+        // Up to three questions per report (45 items): the missing ones first, each group least recently asked first.
+        const order = ask.map(function (n, i) { return { n: n, i: i, miss: missing.includes(n) ? 0 : 1 }; })
+            .sort(function (a, b) { return a.miss - b.miss || (asked[a.n] || 0) - (asked[b.n] || 0) || a.i - b.i; })
+            .slice(0, 45).map(function (x) { return x.n; });
         order.forEach(function (n) { asked[n] = now; });
         for (let b = 0; b < order.length && config.leader; b += 15) comms.send(config.leader, "timesfor", { list: order.slice(b, b + 15) });
         const goldOnly = rows.filter(function (r) { return r.farmH === 0 && !r.unknown.length && r.gold > 0 && r.gain > 0; });

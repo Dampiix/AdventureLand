@@ -312,6 +312,23 @@ Date.now = realNow;
     check(second.slice(0, 15).join() === names.slice(45).join(), "the next report asks the 15 not asked yet first: " + second.slice(0, 3).join(", ") + " ...");
 }
 
+// ---- v1.240.32: known drop times are asked again (behind the missing ones) once older than 2 h ------------------------
+{
+    const sent = [];
+    const v = workshop({ bankSnapshot: { at: 1, items: [] }, nextValueAt: 0, fighters: () => [], fighterValues: {}, valueCache: {},
+        goalBudget: () => ({ hours: 24, fighters: 0, earned: 0 }), dropTimes: { helmet1: 7942, starkillers: 7942 } });
+    const cfgc = JSON.parse(JSON.stringify(config)); cfgc.leader = "VizPri"; cfgc.gearPlan = config.gearPlan;
+    cfgc.workshop.valueReport = { enabled: true, everyMs: 1 };
+    require(path.join(root, "bot", "roles", "workshop", "scrolls.js"))(v, { config: cfgc, util: { log: function () {} }, comms: { send: (to, type, data) => { if (type === "timesfor") sent.push(data.list); } } });
+    v.costAsk.fireblade = true;
+    v.valueReport();
+    const first = [].concat.apply([], sent);
+    check(first.join() === "fireblade,helmet1,starkillers", "the missing time first, then the known ones for a refresh: " + first.join());
+    sent.length = 0; v.nextValueAt = 0; v.valueReport();
+    const second = [].concat.apply([], sent);
+    check(second.join() === "fireblade", "asked again within 2 h: only the still missing one (" + second.join() + ")");
+}
+
 // ---- v1.240.24: ladder hunts in the value report - the leader weighs their drops with the hunt's gain ----------------
 {
     const msgs = [];
