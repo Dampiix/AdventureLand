@@ -91,7 +91,7 @@ In one sentence: caracAL downloads the official headless game page's scripts and
 
 | # | Item | Where in `bot/` | Effort |
 |---|---|---|---|
-| 1 | **Module loading:** one bundle per character in `CODE/` with a local `require_code(name)` registry (extend `scripts/bundle.mjs`), or check whether `require_code` really fails. `bot_config` edited in the game no longer reaches the bot without a redeploy. | `main.js:14-53`, all slots | S–M |
+| 1 | **Module loading** (corrected 2026-11-30 by a live test: slots load from the server fine; only `require_code`'s `eval` scope breaks - a 10-line replacement with `new Function` fixes it, no bundle needed): one bundle per character in `CODE/` with a local `require_code(name)` registry (extend `scripts/bundle.mjs`), or check whether `require_code` really fails. `bot_config` edited in the game no longer reaches the bot without a redeploy. | `main.js:14-53`, all slots | S–M |
 | 2 | **`send_cm(...).catch` throws**, because caracAL's `send_cm` returns `undefined`. Wrap it in `Promise.resolve`. | `lib/comms.js:54` | S |
 | 3 | **Starting teammates:** list all four characters in `config.js` and skip `start_character` when `parent.caracAL` exists | `main.js:83, 320` | S |
 | 4 | **Merchant hop, watchdog, leader rescue:** replace iframe reopen, `stop_character_runner` and `api_call("load_code")` with `caracAL.deploy(name, realm)`. Map "EU III" to "EUIII". Without this the watchdog sees "window gone" and "restarts" into jsdom. | `main.js:336-480` | M |

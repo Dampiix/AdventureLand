@@ -28,6 +28,13 @@ character process 129-133 MB private memory, ~0.2 % of the PC's CPU (~3 % of one
 59, coordinator 70, three log processes ~130). Stopping `pnpm start` from a shell left the six node processes running -
 stop them too.
 
+**require_code under caracAL, tested live 2026-11-30:** our CODE slots load normally from the server (`/code.js?...&xrequire=1`,
+HTTP 200 with caracAL's session; `get_code_file` returns null outside Electron). Only the game's `require_code` fails
+("module is not defined") because caracAL replaces `eval` with a global-scope `vm.runInContext`. A 10-line replacement that
+fetches the slot the same way and runs it with `new Function("module", "exports", "require_code", code)` loaded
+`bot_config` (1.240.59) and `bot_util` (62 exports). So no single bundle: a small local entry file sets the replacement and
+loads `bot_main`; deploy and in-game config edits keep working. (Each slot fetch took ~0.8 s.)
+
 What the player does: the session key (phase 0), taking characters out of the Steam client for tests (1, 3, 4), buying
 the box and installing Linux once (5, with help).
 
