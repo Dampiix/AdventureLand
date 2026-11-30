@@ -141,7 +141,7 @@ platform-independent.
 |---|---|---|
 | **A Package** ✅ 2026-11-30 | `headless/run.mjs` (start/stop/status/foreground, `headless.json`, process tree), `caracal.mjs` and the `.bat` files on top of it, plus a first web page (the report, live) so both start as one from the start; PowerShell only where Windows needs it (leftover clean-up, memory) | start/stop/status work on the PC; the same files run under Linux (tested on the box) |
 | **B Live data** ✅ 2026-11-30 | `lib/live.js` in the bots (under caracAL), drop log | `live/*.json` correct for all four |
-| **C Web app: watching** | server + Overview, Character, Drops pages, report data | the player watches the team from the phone in the WLAN |
+| **C Web app: watching** ✅ 2026-11-30 | server + Overview, Character, Drops pages, report data | the player watches the team from the phone in the WLAN |
 | **D Live settings** | `bot_live_settings`, the overlay in `config.js`, `set`/`clear` commands, the whitelist; Control page | a farm target set in the web app applies at once and survives a restart |
 | **E Monsters and items** | the model values per monster, the Monsters and Items pages, `drops.wish` | farm target from the monster page; an item as farm goal |
 | **F Box** | autostart (systemd or Task Scheduler), move from the PC | the box runs a week by itself |
@@ -167,3 +167,9 @@ again. Measured: 18 processes, ~1.7 GB private memory with supervisor and web se
 every 5 s; the web server serves the files as `/api/live`. Drops get their monster from the fighter's target notes
 (`__botLastTarget`, the death event comes after the client removed the monster) and the chest that drops within 1.5 s.
 Tests: `node scripts/test-live.cjs`, `/api/live` in `scripts/test-headless-run.mjs`.
+
+**Phase C, 2026-11-30:** `headless/web/app.js` + `style.css` (index.html is only the frame): Overview, character page
+(`#/c/<name>`), Drops (filter by character and item / monster), Run (the report). The server serves its files from a
+fixed list and the display names from caracAL's newest game data (`/api/names`, read once per version). v1.240.67's
+`live.js` got a cap: no level-up time over 30 days. Checked in the browser at desktop and phone width (no horizontal
+scroll). Tests: `scripts/test-headless-run.mjs` (files, names).

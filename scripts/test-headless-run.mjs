@@ -48,7 +48,7 @@ const base = "http://127.0.0.1:" + server.address().port;
 const get = async (p, opts) => { const r = await fetch(base + p, opts); return { status: r.status, type: r.headers.get("content-type") || "", text: await r.text() }; };
 
 const page = await get("/");
-check(page.status === 200 && /text\/html/.test(page.type) && /Viz Headless/.test(page.text) && /\/api\/report/.test(page.text), "GET / : the page, which loads /api/report");
+check(page.status === 200 && /text\/html/.test(page.type) && /Viz Headless/.test(page.text) && /\/app\.js/.test(page.text) && /\/style\.css/.test(page.text), "GET / : the page, which loads app.js and style.css");
 const rep = await get("/api/report");
 let data = null;
 try { data = JSON.parse(rep.text); } catch (e) { /* checked below */ }
@@ -69,6 +69,21 @@ const liveData = JSON.parse((await get("/api/live")).text);
 check(liveData.characters.map((c) => c.name).join() === "VizPri,VizWar", "GET /api/live: the state files sorted by name; temp and unreadable files skipped");
 check((await get("/nope")).status === 404, "unknown path: 404");
 check((await get("/api/report", { method: "POST" })).status === 405, "POST: refused (read only in phase A)");
+
+// phase C: the page's files from a fixed list, display names from caracAL's game data
+const js = await get("/app.js"), css = await get("/style.css");
+check(js.status === 200 && /javascript/.test(js.type) && /api\/live/.test(js.text), "GET /app.js");
+check(css.status === 200 && /text\/css/.test(css.type), "GET /style.css");
+check((await get("/server.mjs")).status === 404 && (await get("/../run.mjs")).status === 404 && (await get("/%2e%2e/run.mjs")).status === 404, "nothing else from the disk (server.mjs, ../run.mjs)");
+const noNames = JSON.parse((await get("/api/names")).text);
+check(noNames.version === null && Object.keys(noNames.items).length === 0, "GET /api/names without game files: empty (the page shows keys)");
+mkdirSync(path.join(dir, "game_files", "18300"), { recursive: true });
+mkdirSync(path.join(dir, "game_files", "18327"), { recursive: true });
+writeFileSync(path.join(dir, "game_files", "18300", "data.js"), "var G = { items: { gem0: { name: 'Old Name' } }, monsters: {}, maps: {} };");
+writeFileSync(path.join(dir, "game_files", "18327", "data.js"), "var G = { items: { gem0: { name: 'Raw Emerald' }, x: {} }, monsters: { arcticbee: { name: 'Arctic Bee' } }, maps: { winterland: { name: 'Winterland' } } };");
+const nm = JSON.parse((await get("/api/names")).text);
+check(nm.version === "18327" && nm.items.gem0 === "Raw Emerald" && nm.monsters.arcticbee === "Arctic Bee" && nm.maps.winterland === "Winterland" && !("x" in nm.items),
+    "GET /api/names: the newest game version's names (an entry without a name is left out)");
 
 // a request from outside the home network (the handler sees the socket's address)
 const handler = server.listeners("request")[0];

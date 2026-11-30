@@ -1,9 +1,10 @@
 // =====================================================================
 // The web app's server (docs/headless/WEBAPP.md, phase A, 2026-11-30): started by headless/run.mjs next to caracAL.
 // Only Node's own modules - nothing to install. Answers the home network only (private addresses), never the internet.
-//   GET /             the page (headless/web/index.html)
+//   GET /             the pages (headless/web/index.html, app.js, style.css - a fixed list)
 //   GET /api/report   the run as data (scripts/caracal-report.mjs collect)
 //   GET /api/live     the bots' state files (bot/lib/live.js: level, XP/h, gear, bag, drops, journal - phase B)
+//   GET /api/names    item, monster and map names from caracAL's game data (phase C)
 //   GET /api/health   { ok, now }
 // Phase A only watches; steering (with the password from headless.json) comes in phase D.
 // =====================================================================
@@ -27,6 +28,25 @@ export function readLive(dir) {
     }).filter(Boolean).sort((a, b) => String(a.name).localeCompare(String(b.name)));
 }
 
+// Display names from caracAL's copy of the game data (game_files/<newest version>/data.js), read once per version:
+// item, monster and map keys -> their names (never invented names: an unknown key stays as it is).
+let namesCache = null;
+export function gameNames(dir) {
+    const gf = path.join(dir, "game_files");
+    if (!existsSync(gf)) return { version: null, items: {}, monsters: {}, maps: {} };
+    const versions = readdirSync(gf).filter((v) => /^\d+$/.test(v) && existsSync(path.join(gf, v, "data.js"))).sort((a, b) => Number(b) - Number(a));
+    if (!versions.length) return { version: null, items: {}, monsters: {}, maps: {} };
+    if (namesCache && namesCache.dir === dir && namesCache.version === versions[0]) return namesCache.names;
+    const G = new Function(readFileSync(path.join(gf, versions[0], "data.js"), "utf8") + "\n;return G;")();
+    const pick = (o) => { const out = {}; Object.keys(o || {}).forEach((k) => { if (o[k] && o[k].name) out[k] = o[k].name; }); return out; };
+    const names = { version: versions[0], items: pick(G.items), monsters: pick(G.monsters), maps: pick(G.maps) };
+    namesCache = { dir: dir, version: versions[0], names: names };
+    return names;
+}
+
+// The page's own files - a fixed list, nothing else from the disk.
+const STATIC = { "/": ["index.html", "text/html"], "/index.html": ["index.html", "text/html"], "/app.js": ["app.js", "text/javascript"], "/style.css": ["style.css", "text/css"] };
+
 export function createServer(dir) {
     dir = dir || DIR;
     return http.createServer((req, res) => {
@@ -38,7 +58,9 @@ export function createServer(dir) {
         if (req.method !== "GET") return send(405, "text/plain; charset=utf-8", "read only");
         const url = new URL(req.url, "http://x");
         try {
-            if (url.pathname === "/" || url.pathname === "/index.html") return send(200, "text/html; charset=utf-8", readFileSync(path.join(HERE, "index.html")));
+            const file = STATIC[url.pathname];
+            if (file) return send(200, file[1] + "; charset=utf-8", readFileSync(path.join(HERE, file[0])));
+            if (url.pathname === "/api/names") return send(200, "application/json; charset=utf-8", JSON.stringify(gameNames(dir)));
             if (url.pathname === "/api/report") return send(200, "application/json; charset=utf-8", JSON.stringify(collect(dir)));
             if (url.pathname === "/api/live") return send(200, "application/json; charset=utf-8", JSON.stringify({ now: Date.now(), characters: readLive(dir) }));
             if (url.pathname === "/api/health") return send(200, "application/json; charset=utf-8", JSON.stringify({ ok: true, now: Date.now() }));
