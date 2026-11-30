@@ -567,6 +567,9 @@ module.exports = function createDrops(deps) {
         });
         const xpTotal = kXp * ref;
         const current = lastPick ? spots[lastPick.split("@")[1]] : null;
+        // Stay on the current drop spot unless another one is worth dropSwitch x as much (v1.240.59, 2026-11-30: the team
+        // walked between the Hawks and the Pom Poms, nearly equal values, for minutes).
+        if (current && best && best !== current && best.total < current.total * (cfg.dropSwitch || 1.1)) best = current;
         const need = current && best && current.monster === best.monster ? 1 : (cfg.valueSwitch || 1.2);
         const go = best && best.gearValue > 0 && best.total > xpTotal * need;
         const r2 = function (x) { return Math.round(x * 100) / 100; };

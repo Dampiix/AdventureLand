@@ -26,6 +26,9 @@ module.exports = {
         // Drop spots vs the XP spot by value per hour; a switch needs valueSwitch x the current choice's value.
         byValue: true,
         valueSwitch: 1.2,
+        // Between two drop spots (v1.240.59, player decision 2026-11-30): another drop spot replaces the current one only
+        // when it is worth dropSwitch x as much - Hawk and Pom Pom (0.08-0.10 %/h) swapped every few seconds.
+        dropSwitch: 1.1,
         // Own loot gold per farm target over windowH hours (after minMinutes, fighters within togetherRange px).
         spotGold: { enabled: true, windowH: 3, minMinutes: 10, togetherRange: 500 },
     },
