@@ -1,0 +1,153 @@
+# Headless package and web app – plan
+
+Status: **plan, 2026-11-30, agreed in outline with the player – nothing built yet.** It extends the caracAL path in
+[PLAN.md](PLAN.md) (phases 4–5): the headless team runs, now it gets one portable package, autostart on the box and a web
+app to watch and steer it.
+
+## 1. What the player asked for (2026-11-30)
+
+- **One package.** caracAL, the bot and the web app work as one unit and run the same on the player's PC (Windows 11) and
+  later on the Beelink. Nothing may depend on this PC: no fixed paths like `D:\…`, no PowerShell-only parts.
+- **Autostart on the box.** When the box powers on (also after a power cut), the bot and the web app start by themselves.
+- **Home network only.** The web app is reachable from the PC, phone or laptop in the home network – never from the internet.
+- **See at a glance what the account does:** live stats per character (level, XP, time to level-up, gold, gear, what it
+  does now), a log of the latest drops, overviews.
+- **Steer without a restart:** everything we steer through `config.js` today, in a graphical interface – pick the farm
+  target from a list or from a page with all monsters, set an item as the farm goal, switches for bosses, events and
+  Daisy's hunts.
+- Bigger rebuilds with many restarts are still done in the Steam client; the package is for the long runs in between.
+
+## 2. The package
+
+```
+repo (D:\AdventureLand or ~/AdventureLand)        caracAL folder (next to it, its own git clone)
+├── headless/                                      ├── config.js          session key + characters (player's, never in git)
+│   ├── run.mjs        the launcher                ├── headless.json      our settings (see below; never in git)
+│   ├── caracal/bot.js the caracAL entry           ├── CODE/viz/bot.js    copied from the repo by run.mjs
+│   └── web/           server + pages              ├── live/              the bots' state files (written by the bots)
+├── headless-start.bat / headless-stop.bat         ├── commands/          command files (written by the web app / scripts)
+└── scripts/caracal.mjs (CLI, uses run.mjs)        └── localStorage/, logs/   caracAL's storage and log
+```
+
+**The launcher `node headless/run.mjs`** replaces today's PowerShell parts of `scripts/caracal.mjs`:
+
+- reads `headless.json` in the caracAL folder (path from `CARACAL_DIR`, else next to the repo): web port, the web app's
+  password, which interface to listen on;
+- copies the entry, starts caracAL (`pnpm start` in its folder) and the web server as **its own child processes**, writes
+  their process ids to `run.pid`, restarts the web server if it dies;
+- **stop** ends exactly that process tree – `taskkill /T` on Windows, the process group on Linux – no search by name, so
+  it works the same everywhere;
+- `run.mjs start | stop | status | foreground` – `foreground` is what a service runs (the service manager restarts it).
+
+`scripts/caracal.mjs` keeps its commands (`report`, `team`, `cmd`, `release`, `take`) and calls the launcher for
+start / stop / status. The `.bat` files become one-liners around it.
+
+**Moving to the box** (either system): install Node 24 and pnpm, clone the repo and caracAL, `pnpm install` in caracAL,
+the player enters the session key in caracAL's `config.js`, copy `headless.json`, set up the autostart (§6). The bot code
+itself needs nothing: it still loads from the CODE slots (`deploy-bot.mjs` stays the way to ship code).
+
+## 3. Data from the bots to the web app
+
+Under caracAL only (the Steam client can't write files), a small module `lib/live.js` in each bot writes
+`live/<name>.json` every ~5 s (written to a temp file and renamed, so the server never reads half a file):
+
+| Field | Content |
+|---|---|
+| basics | name, class, level, xp, max_xp, gold, hp/mp, map/x/y, server, rip, speed |
+| doing | the bot's status line, farm target and goal, event, manual mode, party, the merchant's current job |
+| gear | worn slots (name, level, stat type), inventory (name, level, q), bag free slots |
+| drops | the last ~50 loot entries: time, item, level, from which monster / chest, who looted |
+| gold/kills | gold and kills per hour from the chests (the counters the bot already keeps; no `tracker` emit – it opens the monster log) |
+| journal | the last ~30 decision lines (`bot_journal`) |
+| version | bot version, started at |
+
+The web server also reads what exists already: caracAL's storage (heartbeats, team stats, XP/h, the workshop's income,
+the Ponty round log) and its log (restarts by cause, deaths, errors, warnings – the code of `scripts/caracal-report.mjs`).
+
+Time to level-up = (max_xp − xp) / XP per hour, from the server's own XP samples of the last hour.
+
+## 4. Steering: live settings
+
+Today a farm target is `targeting.farm` in `config.js` – a change needs a deploy and a restart, and an in-game change of
+the running config was lost on the next restart. New: a **live settings layer**.
+
+- The web app sends a command (the existing `commands/` channel, `lib/caracal.js`): `set <key> <value>` or `clear <key>`.
+- Only keys on a **whitelist** are accepted (§4.1). The bot checks the value (e.g. the monster exists in `G.monsters`),
+  applies it **at once** and stores it under `bot_live_settings` in the shared storage.
+- At every start, `config.js` lays the stored live settings over its own values (after its defaults) – so a change from
+  the web app survives restarts and deploys, until it is cleared in the web app. The web app shows which settings are
+  live and what `config.js` would say without them.
+- Under caracAL the storage is caracAL's own, so live settings apply to the headless team only; the Steam client keeps
+  using `config.js` (and the chat commands).
+
+### 4.1 First whitelist (from README §3 "Config switches you will use")
+
+| Setting | In the web app |
+|---|---|
+| `targeting.farm` | farm target for the team: a monster, a list, or "bot decides" |
+| `team.farm.<name>` | farm target for one character |
+| `events.policy.<boss>` | per boss / event: always / never / default |
+| `events.search`, `events.splitSearch`, `events.runner.enabled`, `events.farmBosses` | boss search switches |
+| `hunts.enabled` | Daisy's Monster Hunts on/off |
+| `drops.wish` (new) | an item as farm goal: the drop module picks the spot for it (§5, items page) |
+| `merchantRole.pontyRound.enabled` | Ponty round on/off, plus "round now" (`/ponty`) |
+| `classes.warrior.agitate` mode | the `/agitate` modes |
+| `/manual`, `release` / `take` | buttons (commands, not settings) |
+
+More keys are added one by one when we need them (each needs a check that the module reads it live).
+
+## 5. The web app
+
+Plain HTML + JavaScript, no framework and no build step (like the rest of the project); the server uses only Node's own
+modules (`node:http`, server-sent events for live updates), so `pnpm install` in caracAL is the only install.
+
+| Page | Content |
+|---|---|
+| **Overview** | one card per character: level, XP bar with time to level-up, gold, HP/MP, where, what it does, heartbeat age; team gold/h, kills/h; restarts, deaths and errors since the start (the report) |
+| **Character** | worn gear with levels, inventory, elixirs, the last journal lines |
+| **Drops** | the latest drops of the whole team, filterable by character / item / monster |
+| **Monsters** | every monster from the game data with our model values (gold/h, XP/h, safety verdict, abilities, where it lives); "set as farm target" for the team or one character |
+| **Items** | pick an item → where it drops, our current wish list → "farm this" (`drops.wish`) |
+| **Control** | the whitelisted switches (§4.1), live settings with "back to config", buttons for `/manual`, Ponty now, release / take |
+
+The game data for the pages comes from caracAL's copy of the game files (`game_files/<version>/data.js`).
+
+## 6. Autostart on the box
+
+Both ways run `node headless/run.mjs foreground`; the launcher itself is the same.
+
+- **Linux (recommended for a 24/7 box):** a systemd service (`Restart=always`, starts at boot without anyone logging in,
+  restarted after a crash). Updates when we choose; ~0.3–0.5 GB RAM for the system instead of ~3–4 GB; a bit less power.
+  Set up once by SSH from the PC (with help).
+- **Windows 11 (as shipped):** a Task Scheduler task "at system startup", run whether a user is logged on or not,
+  restart on failure; Windows Update with active hours / a fixed restart window so it doesn't restart the box mid-run.
+
+The player decides when the box is there; until then everything is built and tested on the PC (Windows) and kept
+platform-independent.
+
+## 7. Network and safety
+
+- The web server listens on the home network (`headless.json`: `listen` address, default all interfaces, port 925) and
+  answers **only private addresses** (192.168.x, 10.x, 172.16–31.x, localhost) – nothing is opened on the router.
+- Watching needs no login; **steering needs the password** from `headless.json` (a cookie after the first login), so
+  nobody else in the WLAN sets farm targets by accident.
+- The session key never leaves caracAL's `config.js`: the server doesn't read that file, the pages never show it, log
+  lines are masked (as in the report).
+- On the PC Windows asks once for the firewall rule (private networks only).
+
+## 8. Phases
+
+| Phase | Content | Done when |
+|---|---|---|
+| **A Package** | `headless/run.mjs` (start/stop/status/foreground, `headless.json`, process tree), `caracal.mjs` and the `.bat` files on top of it; no PowerShell left | start/stop/status work on the PC; the same files run under Linux (tested in WSL or on the box) |
+| **B Live data** | `lib/live.js` in the bots (under caracAL), drop log | `live/*.json` correct for all four |
+| **C Web app: watching** | server + Overview, Character, Drops pages, report data | the player watches the team from the phone in the WLAN |
+| **D Live settings** | `bot_live_settings`, the overlay in `config.js`, `set`/`clear` commands, the whitelist; Control page | a farm target set in the web app applies at once and survives a restart |
+| **E Monsters and items** | the model values per monster, the Monsters and Items pages, `drops.wish` | farm target from the monster page; an item as farm goal |
+| **F Box** | autostart (systemd or Task Scheduler), move from the PC | the box runs a week by itself |
+
+## 9. Open questions
+
+1. Which switches does the player use most besides the farm target? (shapes §4.1)
+2. Port and password – defaults 925 and one set by the player in `headless.json`.
+3. The box's system – decided when it arrives (§6).

@@ -15,7 +15,7 @@ The fighters farm, hunt bosses and level up; the merchant supplies them, sells, 
 | [`docs/gear-catalog/`](docs/gear-catalog/) | Item data for the gear catalog |
 | [`docs/snapshots/`](docs/snapshots/) | Account snapshots (levels, gear, gold) and stats pictures over time |
 | [`docs/research/`](docs/research/) | Comparisons with other bots |
-| [`docs/headless/`](docs/headless/) | Headless plan (caracAL path) and studies |
+| [`docs/headless/`](docs/headless/) | Headless plan (caracAL path), the package and web app plan (`WEBAPP.md`), studies |
 | [`headless/caracal/`](headless/caracal/) | caracAL entry file (`bot.js`), started by `scripts/caracal.mjs` |
 | [`docs/architecture/`](docs/architecture/) | The modular rebuild: module plan (`module-plan.md`), one document per stage (`stage-*.md`), the team view (`team-view.md`), the upgrade strategy plan (`upgrade-strategy.md`, draft) and the interactive module map (`module-map.html`) |
 
