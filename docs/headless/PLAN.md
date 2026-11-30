@@ -35,6 +35,8 @@ fetches the slot the same way and runs it with `new Function("module", "exports"
 `bot_config` (1.240.59) and `bot_util` (62 exports). So no single bundle: a small local entry file sets the replacement and
 loads `bot_main`; deploy and in-game config edits keep working. (Each slot fetch took ~0.8 s.)
 
+**Stored data under caracAL (player 2026-11-30):** starts fresh - budget pots, income history, journal and timers are not carried over from the browser; the Steam client keeps its own copy.
+
 What the player does: the session key (phase 0), taking characters out of the Steam client for tests (1, 3, 4), buying
 the box and installing Linux once (5, with help).
 
