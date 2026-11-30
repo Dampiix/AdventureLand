@@ -80,16 +80,21 @@ module.exports = function install(wks, deps) {
     // overwrites the old stat (server.js), so a STR piece can become DEX for 1-10 scrolls.
     // Once the slot is filled the usual selling rules apply again. A fighter we know nothing
     // about yet counts as all empty.
+    // v1.240.53 (2026-11-30): only as many copies as there are empty slots are protected - VizRng's empty cape slot
+    // kept all 12 Grinch's Capes off the sell list (keep 1) overnight. Copies above that follow the selling rules.
     function fillsEmptySlot(item) {
         const def = item && G.items[item.name];
         const slots = def && wks.SLOTS_BY_TYPE[def.type];
         if (!slots) return false;
-        return config.team.fighters.some(function (f) {
+        let empty = 0;
+        config.team.fighters.forEach(function (f) {
             const cls = wks.fighterClass(f);
-            if (!cls || !usableBy(def, cls)) return false;
+            if (!cls || !usableBy(def, cls)) return;
             const eq = wks.worn[f] || {};
-            return slots.some(function (s) { return !eq[s]; });
+            slots.forEach(function (s) { if (!eq[s]) empty++; });
         });
+        if (!empty) return false;
+        return !wks.ownedCount || wks.ownedCount(item.name) <= empty;
     }
     function usableBy(def, ctype) {
         if (wks.NO_EQUIP.has(def)) return false; // config.gear.noEquip: never handed out to wear

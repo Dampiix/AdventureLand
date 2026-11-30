@@ -947,7 +947,7 @@ The merchant ticks every second.
 **Selling to NPCs.** Rules are checked in this order:
 - **Never sold:**
   - shiny, locked, wished or earmarked items;
-  - a piece that fills a fighter's empty slot;
+  - a piece that fills a fighter's empty slot - only as many copies as there are empty slots (v1.240.53, 2026-11-30: VizRng's empty cape slot kept all 12 Grinch's Capes from the keep-1 sale; test: `node scripts/test-empty-slot-count.cjs`);
   - level-1+ copies of gear-goal items;
   - Phoenix and event items.
 - **Sold:**

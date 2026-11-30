@@ -1,0 +1,58 @@
+{
+  "account": "viz",
+  "taken": "2026-11-30T07:19:15Z",
+  "purpose": "Morning after the first Holiday Season night; compare with 2026-11-29-2254-viz-night-start.json (8 h 25 min).",
+  "bot": "all 1.240.52-pilot (branch upgrade-strategy, not merged)",
+  "server": "EU IV",
+  "farm": "bat (cave) / drop bwing at the moment of the snapshot; warrior on the aoe set (Lolipop Mace +7 x2, Fiery Blades +7 in the bag)",
+  "events": {
+    "rudolph": "tracker 2 -> 9 (7 rescues overnight); next 2026-11-30T08:18:22Z",
+    "snowman": "tracker 11 -> 18 (7 overnight); next 2026-11-30T07:32:47Z",
+    "grinch": "next 2026-11-30T10:25:36Z"
+  },
+  "tracker_kills_VizPri": {
+    "goo": 6850, "bee": 14271, "squigtoad": 110, "osnake": 304, "snake": 18660, "gscorpion": 18553, "croc": 3402, "poisio": 238,
+    "phoenix": 523, "iceroamer": 2101, "armadillo": 2474, "squig": 509, "arcticbee": 13343, "bat": 7755, "snowman": 18, "cgoo": 2749,
+    "mvampire": 261, "bgoo": 130, "rgoo": 6, "prat": 24, "xscorpion": 49, "booboo": 4103, "porcupine": 225, "jr": 15, "bigbird": 4469,
+    "minimush": 1549, "skeletor": 224, "fireroamer": 17, "stoneworm": 948, "boar": 11, "crab": 22, "ghost": 158, "fvampire": 154,
+    "frog": 5, "tortoise": 90, "mole": 6, "sparkbot": 4, "targetron": 4, "greenjr": 8, "wolfie": 339, "cave_spider": 195, "cave_rat": 158,
+    "cave_bat": 197, "cave_broodmother": 10, "cave_crab": 98, "cave_guard": 159, "cave_wolf": 76, "cave_lockbreaker": 7, "cave_snake": 55,
+    "cave_scorpion": 37, "bbpompom": 425, "mummy": 561, "scorpion": 201, "spider": 96, "crabx": 35, "crabxx": 1, "pppompom": 59,
+    "cave_npc": 4, "cave_sentinel": 3, "cave_mothkeeper": 1, "rudolph": 9, "grinch": 1
+  },
+  "tracker_delta_overnight": {
+    "bat": 3979, "booboo": 2024, "gscorpion": 41, "phoenix": 29, "mvampire": 17, "skeletor": 16, "fvampire": 13,
+    "snowman": 7, "rudolph": 7, "jr": 1, "croc": 1
+  },
+  "VizPri": { "level": 72, "xp": "127814145 / 420000000 (30.4 %)", "xp_delta": 44896912, "gold": 21117,
+    "gear_change": "offhand Book of Knowledge +3 (was +2)", "bag": "luck swap Wanderer's shoes/attire +8, mistletoe 1, bwing 1" },
+  "VizWar": { "level": 74, "xp": "597244953 / 620000000 (96.3 %)", "xp_delta": 49947130, "gold": 21117,
+    "gear": "aoe set at bats: Lolipop Mace +7 x2; Fiery Blade +7 x2 in the bag" },
+  "VizMage": { "level": 74, "xp": "395713516 / 620000000 (63.8 %)", "xp_delta": 48213070, "gold": 15704 },
+  "VizMerch": {
+    "gold": 57026277, "gold_delta": 2189209,
+    "budget": "gear pot 2572k, ladder pot 4298k; 24 h: in 193623k (fighters 14667k, sales/other 178956k), consumables 3765k, gear spent 130328k",
+    "primlings": "0 (inflow 0.7/day)",
+    "essenceoffire": "595 left (+7)",
+    "working_on": "nothing"
+  },
+  "bank": {
+    "source": "merchant's bank snapshot 2026-11-30T07:18:55Z (live counts, matches the account bank)",
+    "slots": "212 used, 40 free (-10)",
+    "essenceoffire": 595, "embercore": 172, "stormfeather": 10342, "gem0": 216, "gem1": 1825, "seashell": 7201, "beewings": 3085,
+    "monstertoken": 134, "marketparcel": 133, "cave_amber": 23, "armorbox": 36, "weaponbox": 20, "voidthread": 141,
+    "essenceofether": 47, "bwing": 13, "feather0": 10, "frostcore": 34, "ijx": 7, "shadowstone": 24
+  },
+  "event_items": {
+    "candycane": "302 (bank) - was 111 -> +191",
+    "mistletoe": "362 (bank 360, priest 1, warrior 1) - was 72 -> +290",
+    "ornament": "142 (bank) - was 34 -> +108",
+    "hotchocolate": "17 - was 5 -> +12",
+    "quantum_pieces": "8 of 9 kinds: x0 1, x1 3, x3 6, x4 3, x5 1, x6 4, x7 2, x8 2 - only x2 missing",
+    "book_of_cheer": "bank +0, +1, +2 (one each, unchanged)",
+    "grinch_cape": "12 in the bank - NOT sold down overnight (keep 1 rule)",
+    "ice_skates": 1,
+    "red_nose": "2 (+1)"
+  },
+  "lolipops": { "bank": "Lolipop Mace +0 x12, +6 x1; green Lolipop +7 x1", "warrior": "Lolipop Mace +7 x2 (worn)", "paladin_storage": "42 (not read)" }
+}

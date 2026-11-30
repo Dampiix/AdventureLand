@@ -1,0 +1,66 @@
+{
+  "account": "viz",
+  "taken": "2026-11-29T22:54:00Z",
+  "purpose": "Night start, first night of the Holiday Season update (2026-11-29). Team farms in party; the reindeer, the Snowman and the Grinch are built in (v1.240.40-52).",
+  "bot": "fighters 1.240.52-pilot, merchant 1.240.51-pilot (branch upgrade-strategy, not merged)",
+  "server": "EU IV",
+  "farm": "booboo (spookytown) at the moment of the snapshot",
+  "events": {
+    "rudolph": "rescued twice today (20:49Z, 22:10Z); back 2026-11-29T22:59:14Z",
+    "snowman": "next 2026-11-29T23:45:21Z (hourly in the Holiday Season)",
+    "grinch": "killed 2026-11-29T22:25:36Z (our first, ~950k gold + 11 Book of Cheer, 8 Grinch's Cape, 6 Ice Skates); next 2026-11-30T10:25:36Z"
+  },
+  "tracker_kills_VizPri": {
+    "gscorpion": 18512, "booboo": 2079, "snake": 18660, "bee": 14271, "croc": 3401, "bat": 3776, "cgoo": 2749,
+    "mummy": 561, "phoenix": 494, "bbpompom": 425, "mvampire": 244, "skeletor": 208, "ghost": 158, "fvampire": 141,
+    "xscorpion": 49, "fireroamer": 17, "jr": 14, "snowman": 11, "greenjr": 8, "targetron": 4, "rudolph": 2, "grinch": 1
+  },
+  "VizPri": {
+    "level": 72, "xp": "82917233 / 420000000 (19.7 %)", "gold": 45770, "luckm": 1.54, "goldm": 1.3, "xpm": 1.46,
+    "conditions": "mluck, mlifesteal, halloween2, holidayspirit, monsterhunt",
+    "gear": "Staff of the Dead +7, Book of Knowledge +2, Wanderer's cap/breeches/gloves +8, Rugged Coat +8, Winged Boots +7, INT jewelry (rings +3/+2, earrings +3/+3, amulet +3, belt +3), Orb of Beginnings +1, cape +0 (Festive)",
+    "bag": "luck swap: Wanderer's shoes +8, attire +8; Quantum Piece x8; candy cane 7, mistletoe 2, monster token 1"
+  },
+  "VizWar": {
+    "level": 74, "xp": "547297823 / 620000000 (88.3 %)", "gold": 11887, "luckm": 1.38,
+    "gear": "Fiery Blade +7 x2, Rugged helmet/pants/gloves +8, Dracul's Attire +7, Winged Boots +7, Ember Seal +1, STR ring +3, STR earrings +3/+3, STR amulet +4, STR belt +3, Loaded Die +1, cape +0 (Festive)",
+    "bag": "Lolipop Mace +7 x2"
+  },
+  "VizMage": {
+    "level": 74, "xp": "347500446 / 620000000 (56.0 %)", "gold": 11887, "luckm": 1.38,
+    "gear": "Fiery Staff +8, Book of Knowledge +2, shop helmet/coat/pants/gloves +8, Winged Boots +7, INT rings +2/+2, earrings +4/+3, amulet +3, belt +3, Loaded Die +1, cape +0 (Festive)",
+    "bag": "luck swap: Wanderer's set (cap +1, breeches +2, attire/shoes/gloves +0); Blaster +3"
+  },
+  "VizMerch": {
+    "gold": 54837068,
+    "budget": "gear pot 2916k, ladder pot 2187k; 24 h: in 183067k (fighters 8559k, sales/other 174507k - the token and Cave Amber sales), consumables 1653k, gear spent 124073k",
+    "primlings": "0 (inflow 0.9/day)",
+    "essenceoffire": "588 left; Fiery Blade +8 goal: 169 used, Fiery Staff +8 goal: 43 used",
+    "bag": "Book of Cheer +2 and +1, Loaded Die +1 and 3x +0, ornament 4, mistletoe 7, scroll2 1, scroll1 3, elixirs (dex 50, str 34, int 39, luck 15)"
+  },
+  "bank": {
+    "source": "merchant's bank snapshot 22:46:47Z (free/used) + account bank (MCP get_bank, observed time unknown) for the item counts",
+    "slots": "202 used, 50 free (after 42 Lolipop Maces moved to the new paladin and the Ice Skates/Grinch's Cape sales)",
+    "essenceoffire": 588, "embercore": 172, "stormfeather": "9999 + 210", "gem0": 206, "gem1": 1809, "seashell": 7194, "beewings": 3081,
+    "monstertoken": 131, "marketparcel": 126, "cave_amber": 23, "armorbox": 35, "weaponbox": 19, "voidthread": 143,
+    "essenceofether": 34, "bwing": 16, "feather0": 10, "frostcore": 34, "ijx": 7, "shadowstone": 24, "offeringp": 0
+  },
+  "event_items": {
+    "candycane": "111 (bank 104, priest 7)",
+    "mistletoe": "72 (bank 63, merchant 7, priest 2)",
+    "ornament": "34 (bank 30, merchant 4)",
+    "hotchocolate": 5,
+    "quantum_pieces": "5 of 9 kinds: x3 1, x4 3, x5 1, x7 2 (bank), x8 1 (priest) - missing x0, x1, x2, x6",
+    "book_of_cheer": "bank +0 x1, merchant +2 x1 and +1 x1 (compounded from the 11 of the Grinch kill)",
+    "grinch_cape": "being sold down to 1 (bank still showed ~13 in the account snapshot)",
+    "ice_skates": "1 (kept; 5 sold)",
+    "red_nose": 2,
+    "not_yet": "Sleighbell Charm, Ring of Holidays, Starlight Scepter, Super Sweater, Super Mittens, Santa's Belt, Ornament Staff"
+  },
+  "lolipops": {
+    "bank": "Lolipop Mace +0 x11, +6 x1; green Lolipop +7 x1",
+    "warrior_bag": "Lolipop Mace +7 x2",
+    "paladin_storage": "42 Lolipop Mace +0 on the new paladin character (not read - offline, moved by the player)"
+  },
+  "note": "Overnight the team farms as the bot decides (Boo Boos / scorpions), heals the reindeer every hour, takes the hourly Snowman, and attacks the Grinch whenever in sight (next 10:25Z). Compare tomorrow: tracker kills, XP, merchant gold and pots, event item counts, Quantum Piece kinds."
+}
