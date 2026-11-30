@@ -57,6 +57,12 @@ the merchant's boss search found phoenix and mvampire, pickups requested. Measur
 (characters 205-283 MB each, ~260 MB fixed), CPU 36 % of one core (2.3 % of the 16-thread PC). Open: a 24 h run; the
 merchant's walk cave -> halloween got stuck twice (also in Steam? unchecked).
 
+**Later the same evening (v1.240.64):** the stuck walks were `smart_move`'s path search - ~6000 steps/s under caracAL, long
+routes from the stand needed over 20 s and our walk guard stopped them as "no progress"; a running search now gets up to
+60 s. The first Ponty round under caracAL ran through all 12 servers by the merchant's own hops (`caracAL.deploy`, ~5 s per
+server from EU I on, bought 1 on EU III, back home on EU IV). ASIA I / II took 1-2 extra starts: the login there takes
+over caracAL's 14 s limit, caracAL simply starts again.
+
 What the player does: the session key (phase 0), taking characters out of the Steam client for tests (1, 3, 4), buying
 the box and installing Linux once (5, with help).
 
