@@ -15,8 +15,8 @@ module.exports = function install(mer, deps) {
     // sold (v1.240.48: one Ornament Staff stays for the priest's Holiday set).
     function sellRule(name) {
         for (const entry of m.sellList) {
-            if (entry === name) return { maxLevel: 0, keep: 0 };
-            if (entry && entry.name === name) return { maxLevel: entry.maxLevel || 0, keep: entry.keep || 0 };
+            if (entry === name) return { maxLevel: 0, keep: 0, titles: [] };
+            if (entry && entry.name === name) return { maxLevel: entry.maxLevel || 0, keep: entry.keep || 0, titles: entry.titles || [] };
         }
         return null;
     }
@@ -36,7 +36,9 @@ module.exports = function install(mer, deps) {
     }
 
     function isSellable(item) {
-        if (item.p || item.l) return false;            // shiny / locked never
+        if (item.l) return false;                      // locked never
+        // Shiny / titled never - unless its sell entry lists that title (v1.240.54: "cavefound" Reed Scythes, Locktooth).
+        if (item.p) { const r = sellRule(item.name); if (!r || !r.titles.includes(item.p)) return false; }
         if (workshop.isReserved(item)) return false;    // a fighter wishes for it
         if (workshop.isLadderStock && workshop.isLadderStock(item)) return false; // a base for a later ladder step (gear plan v3)
         if (workshop.isLadderSpare && workshop.isLadderSpare(item)) return true;  // armor on a ladder no fighter needs any more

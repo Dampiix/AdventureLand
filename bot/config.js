@@ -21,7 +21,7 @@ function setWishes(name, entry) {
 }
 
 const config = {
-    version: "1.240.53-pilot",
+    version: "1.240.54-pilot",
 
     // One account per player (2026-11-25, docs/architecture/team-config.md). A new character goes into
     // account.characters; who plays together is leader + team. How a character was started decides its mode: the leader
@@ -737,6 +737,9 @@ const config = {
             // Grinch drops (v1.240.50, player decision 2026-11-29: the bank was full): one pair of Ice Skates (+25 speed in
             // Winterland) and one Grinch's Cape stay as event pieces, the rest is sold.
             { name: "iceskates", keep: 1 }, { name: "gcape", keep: 1 },
+            // Cave of Many Dreams weapons (v1.240.54, player decision 2026-11-30): Reed Scythe and Locktooth are sold, also
+            // with the "cavefound" title (titles: a titled copy is sold too; other titles and shiny stay).
+            { name: "cave_reedscythe", titles: ["cavefound"] }, { name: "cave_locktooth", titles: ["cavefound"] },
             { name: "hpamulet", maxLevel: 10 },
             { name: "vitring", maxLevel: 10 },  // STR beats VIT for the warrior too
             { name: "hpbelt", maxLevel: 10 },   // stat belts replace them; a worn copy stays
@@ -748,9 +751,10 @@ const config = {
             { name: "quiver", maxLevel: 2 },
             // Materials without a plan.
             "rattail", "smush",
-            // Full bank (player decision 2026-11-25): Crab Claw and Reed Scythe weapons +0; the green Lolipop Maces +0 only
-            // while no fighter wishes them (the warrior holds the orange ones, which stand above the green - isReserved).
-            "cclaw", "cave_reedscythe", "glolipop",
+            // Full bank (player decision 2026-11-25): Crab Claw weapons +0 (the Reed Scythe: see the cave weapons above); the
+            // green Lolipop Maces +0 only while no fighter wishes them (the warrior holds the orange ones, which stand above
+            // the green - isReserved).
+            "cclaw", "glolipop",
             "dawnwardaegis", // Skeletor drop, paladin-only shield
             "vitscroll", "lspores", // VIT stat scrolls (we use STR/INT/DEX; the shop sells them), Large Spores
         ],
