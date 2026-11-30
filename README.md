@@ -144,6 +144,8 @@ Since v1.240.60 the bot can also run headless under [caracAL](https://github.com
 - The market query uses the full address and the auth cookie; caracAL keeps its own storage (apart from Steam); without a leader heartbeat the team's home server is the one caracAL logged in to (v1.240.61), not `pontyRound.home` (EU IV).
 - The team view has one registry per process there, so every reader falls back to messages (as for characters in different clients).
 
+By double-click in the repo root: [`headless-stop.bat`](headless-stop.bat) stops the headless team and shows that nothing runs any more (then log in through Steam); [`headless-start.bat`](headless-start.bat) starts it again - close the Steam client first - and shows the report after 30 s. The team keeps running when the window is closed. The same from any terminal:
+
 ```powershell
 node scripts/caracal.mjs start
 node scripts/caracal.mjs status
