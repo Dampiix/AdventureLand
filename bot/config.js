@@ -21,7 +21,7 @@ function setWishes(name, entry) {
 }
 
 const config = {
-    version: "1.240.57-pilot",
+    version: "1.240.58-pilot",
 
     // One account per player (2026-11-25, docs/architecture/team-config.md). A new character goes into
     // account.characters; who plays together is leader + team. How a character was started decides its mode: the leader
@@ -219,7 +219,12 @@ const config = {
     classes: {
         priest: {
             // Luck swap: these pieces go on with the luck catch; a piece listed twice fills both slots (two Clover Studs).
-            luckSwap: { items: ["mshield", "rabbitsfoot"].concat(setItems("wanderers"), ["cloverstud", "cloverstud"]) },
+            // Holiday set (v1.240.58, player decision 2026-11-30): +0 pieces, all of them (no cap - the player's choice: not
+            // dependent on finding the right four; note the server gives the set bonus, luck +6, only at exactly 4 pieces).
+            // Mistletoe Earrings (luck 8) before the Clover Studs (6), which fill the earring slots meanwhile; the book stays
+            // off (Shield M in the offhand).
+            luckSwap: { items: ["mshield", "rabbitsfoot"].concat(setItems("wanderers"), ["mearring", "mearring", "cloverstud", "cloverstud",
+                "ringhs", "ringhs", "ornamentstaff", "santasbelt", "jinglebell"]) },
         },
         warrior: {
             swordSwap: { names: ["swordofthedead"] }, // Swords of the Dead on targets that die in a few hits
@@ -403,6 +408,12 @@ const config = {
             { slot: "orb", item: "rabbitsfoot", to: 0, carry: true, for: "priest", how: "120 Fun Tokens" },
             { slot: "offhand", item: "mshield", to: 7, carry: true, for: "priest", how: "10 Fun Tokens (after the Rabbit's Foot: workshop.tokenOrder)" },
             { slot: "earring", item: "cloverstud", to: 0, carry: true, count: 2, for: "priest", how: "craft: vit earring +2 + verdant core + 40 ash leaf + 40 spores + 5 green slime (x2, one per earring slot)" },
+            // Holiday set pieces for the priest's luck swap (v1.240.58, player decision 2026-11-30): +0, only for the 4-piece bonus.
+            { slot: "earring", item: "mearring", to: 0, carry: true, count: 2, for: "priest", how: "Mistletoe exchange (Faith), very rare" },
+            { slot: "ring", item: "ringhs", to: 0, carry: true, count: 2, for: "priest", how: "Grinch drop" },
+            { slot: "mainhand", item: "ornamentstaff", to: 0, carry: true, for: "priest", how: "Candy Cane / Mistletoe / Ornament exchange" },
+            { slot: "belt", item: "santasbelt", to: 0, carry: true, for: "priest", how: "Candy Cane / Mistletoe / Ornament exchange" },
+            { slot: "amulet", item: "jinglebell", to: 0, carry: true, for: "priest", how: "Grinch drop" },
             // Priest: the Wanderer's set as a swap set too - its worn / carried +8 pieces count, so this only wishes a
             // missing piece (+0).
             ...setWishes("wanderers", { to: 0, carry: true, for: "priest", how: "Ponty / craft (the worn +8 pieces count)" }),
@@ -706,13 +717,13 @@ const config = {
             keep: { "dexbelt:2": 2 }, // copies held back from auto compounding ("name:level": count)
         },
         exchange: {
-            items: ["gem0", "gem1", "seashell", "leather", "xbox"], // seashell only while config.elixirs.exchange asks for it; xbox: Xmas Box at Xyn (v1.240.42)
+            items: ["gem0", "gem1", "seashell", "leather", "xbox", "candycane", "mistletoe", "ornament"], // seashell only while config.elixirs.exchange asks for it; xbox: Xmas Box at Xyn (v1.240.42); Holiday exchanges at Santa / Faith / Jayson (v1.240.58)
             // Crafted as soon as every ingredient is held (v1.240.42, player 2026-11-29): the Xmas Box from the nine Quantum Pieces.
             craftWhenComplete: ["xbox"],
             // Opened only when a wished item comes out of them.
             onDemand: ["armorbox"],
             // Hoarded, not exchanged or opened (empty the list for a big batch).
-            hold: ["gem0", "gem1", "marketparcel", "armorbox", "xbox"], // + Merrit's parcels; xbox: crafted, opened by hand for now (v1.240.49, player 2026-11-29)
+            hold: ["gem0", "gem1", "marketparcel", "armorbox", "xbox", "candycane", "mistletoe", "ornament"], // + Merrit's parcels; xbox: crafted, opened by hand for now (v1.240.49, player 2026-11-29); Holiday exchangeables collected first (v1.240.58, player 2026-11-30)
         },
     },
 

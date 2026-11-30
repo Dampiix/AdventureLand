@@ -209,6 +209,31 @@ const swaps = calls => calls.filter(c => c[0] === "equip_batch");
     trig.length = 0; mageWith({ dies: true, hp: 1000 }).fight({ id: "p3", mtype: "phoenix", hp: 500, max_hp: 160000 });
     check(trig.length === 0, "below minHp (0.6): no swap - the armor would come off");
 
+    // ---- v1.240.58 (player decision 2026-11-30): the Holiday pieces in the priest's luck swap, all of them, +0 ----
+    if (!G.items.jinglebell) G.items.jinglebell = { name: "Sleighbell Charm", type: "amulet", set: "holidays", vit: 6, speed: 4 };
+    {
+        const cfgP = require(path.join(root, "bot", "config.js")).classes.priest.luckSwap.items;
+        check(["mearring", "ringhs", "ornamentstaff", "santasbelt", "jinglebell"].every(n => cfgP.includes(n)) && cfgP.indexOf("mearring") < cfgP.indexOf("cloverstud"),
+            "config: Holiday pieces in the priest's luck swap, Mistletoe Earrings before the Clover Studs");
+        const wSlots = { helmet: item("wcap", 8), chest: item("wattire", 8), pants: item("wbreeches", 8), gloves: item("wgloves", 8), shoes: item("wshoes", 8),
+            mainhand: item("staffofthedead", 7), offhand: item("wbook0", 3), ring1: item("intring", 3), ring2: item("intring", 2), earring1: item("intearring", 3),
+            earring2: item("intearring", 3), belt: item("intbelt", 3), amulet: item("intamulet", 3) };
+        w = world("priest", "VizPri", [item("mearring"), item("mearring"), item("cloverstud"), item("cloverstud"), item("ringhs"), item("ringhs"),
+            item("ornamentstaff"), item("santasbelt"), item("jinglebell")], Object.assign({}, wSlots));
+        w.gear.luckOn(null, ["h1"]); await settle();
+        const on = Object.keys(character.slots).map(k => k + ":" + (character.slots[k] && character.slots[k].name)).join(",");
+        check(["earring1:mearring", "earring2:mearring", "ring1:ringhs", "ring2:ringhs", "mainhand:ornamentstaff", "belt:santasbelt", "amulet:jinglebell"].every(x => on.includes(x)),
+            "priest: every Holiday piece goes on, Mistletoe Earrings in both earring slots (" + on + ")");
+        w = world("priest", "VizPri", [item("mearring"), item("cloverstud"), item("cloverstud")], Object.assign({}, wSlots));
+        w.gear.luckOn(null, ["h2"]); await settle();
+        const e = [character.slots.earring1, character.slots.earring2].map(x => x && x.name).sort().join(",");
+        check(e === "cloverstud,mearring", "one Mistletoe Earring: it and a Clover Stud (" + e + ")");
+        w = world("priest", "VizPri", [], Object.assign({}, wSlots));
+        NOW += 600000; w.gear.tick(); await settle();
+        const hw = ((w.calls.find(c => c[0] === "wishes") || [])[1] || "").split(",");
+        check(["santasbelt+0", "ornamentstaff+0", "ringhs+0", "mearring+0", "jinglebell+0"].every(n => hw.includes(n)), "priest wishes the Holiday pieces at +0, Santa's Belt too (" + hw.join(",") + ")");
+    }
+
     console.log(failed ? failed + " FAILED" : "all passed");
     process.exit(failed ? 1 : 0);
 })();

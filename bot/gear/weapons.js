@@ -17,7 +17,8 @@ module.exports = function install(gr, deps) {
         if (gr.NO_EQUIP.has(def)) return false;
         const cls = G.classes[character.ctype] || {};
         if (def.class && !def.class.includes(character.ctype)) return false;
-        if (gr.offStat(def)) return false;
+        // A luck swap piece counts whatever its stat (v1.240.58: Santa's Belt, DEX, in the priest's Holiday set).
+        if (gr.offStat(def) && !(gr.luckNames && gr.luckNames().some(function (n) { return G.items[n] === def; }))) return false;
         if (def.type === "weapon") return !!((cls.mainhand || {})[def.wtype] || (cls.doublehand || {})[def.wtype]);
         if (["shield", "source", "quiver", "misc_offhand"].includes(def.type)) return !!(cls.offhand || {})[def.type];
         return true;
