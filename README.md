@@ -3,7 +3,7 @@
 One bot for a whole Adventure Land team: up to three fighters and one merchant, all running the same code.
 The fighters farm, hunt bosses and level up; the merchant supplies them, sells, banks, trades with other players and upgrades their gear.
 
-> **Version:** `1.240.63-pilot` (`bot/config.js` → `version`) · **Teams:** `Dmpx…` (main account) and `Viz…` (second account) · **Code:** `bot/` → in-game CODE slots 20–44
+> **Version:** `1.240.64-pilot` (`bot/config.js` → `version`) · **Teams:** `Dmpx…` (main account) and `Viz…` (second account) · **Code:** `bot/` → in-game CODE slots 20–44
 
 ## Repository
 
@@ -1001,7 +1001,7 @@ The merchant ticks every second.
 **Trade trips** (`market.sellTo`, every 20 min). The merchant scans every stand on every server:
 - **Sell:** into the best buy order at `minPrice` or more for anything above `keep`:
   - Vitality Earrings +0 500k+ / +2 8M+.
-  - Players on instance maps (crypt, tomb, dungeons ...: `G.maps[map].instance`) are skipped, buyers and sellers alike (v1.238.18): the buyer Buffett stood in the Crypt behind a key door and the merchant repeated "Lost the path" in front of it on EU PVP. Every merchant walk (`util.walk`) has a watchdog since then: no progress (40 px) in 20 s on the same map stops the walk and rejects with `stuck`; the trip treats it like a trader who was not there.
+  - Players on instance maps (crypt, tomb, dungeons ...: `G.maps[map].instance`) are skipped, buyers and sellers alike (v1.238.18): the buyer Buffett stood in the Crypt behind a key door and the merchant repeated "Lost the path" in front of it on EU PVP. Every merchant walk (`util.walk`) has a watchdog since then: no progress (40 px) in 20 s on the same map stops the walk and rejects with `stuck`; the trip treats it like a trader who was not there. A running path search of `smart_move` is no standstill (v1.240.64): it gets up to 60 s, then the walk stops too (under caracAL the search runs ~6000 steps/s and long routes from the stand took over 20 s).
 - **Buy** (`buyFromPlayers`): what Ponty would buy, under the same price rules.
 - **Trip:** take the items out of the bank → hop to that server → walk to the stand and trade → hop home.
   - The game limits trades to the buyer's gold; the merchant halves the quantity until it fits.

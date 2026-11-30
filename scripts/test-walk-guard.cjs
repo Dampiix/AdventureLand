@@ -51,6 +51,41 @@ const run = (n, moveEach) => { for (let i = 0; i < n && tick; i++) { NOW += 1000
     await new Promise(r => setImmediate(r));
     check(result === null, "15 s still, a map change, 15 s still: not stuck yet");
 
+    // v1.240.64: a running path search is no standstill - up to 60 s, then the 20 s rule again
+    g.smart = { moving: true, searching: true, found: false };
+    stopped = 0; result = null;
+    p = walking.walk({ map: "main", x: -997, y: 1703 });
+    p.then(() => { result = "done"; }, (e) => { result = e.reason; });
+    await new Promise(r => setImmediate(r));
+    run(45);
+    await new Promise(r => setImmediate(r));
+    check(result === null && stopped === 0, "45 s of path search without a move: still walking (was stopped after 20 s)");
+    smart.found = true; smart.searching = false; // the path is found
+    run(15, 50);
+    walkResolve({ success: true });
+    await new Promise(r => setImmediate(r));
+    check(result === "done" && stopped === 0, "search found the path after 45 s, then walking: resolves normally");
+    smart.found = false; smart.searching = true;
+    stopped = 0; result = null;
+    p = walking.walk({ map: "main", x: -997, y: 1703 });
+    p.then(() => { result = "done"; }, (e) => { result = e.reason; });
+    await new Promise(r => setImmediate(r));
+    run(59);
+    await new Promise(r => setImmediate(r));
+    check(result === null, "59 s of path search: still waiting");
+    run(3);
+    await new Promise(r => setImmediate(r));
+    check(result === "stuck" && stopped === 1, "a path search over 60 s: stopped, rejects \"stuck\"");
+    smart.found = true; smart.searching = false;
+    stopped = 0; result = null;
+    p = walking.walk({ map: "main", x: 0, y: 0 });
+    p.then(() => { result = "done"; }, (e) => { result = e.reason; });
+    await new Promise(r => setImmediate(r));
+    run(21);
+    await new Promise(r => setImmediate(r));
+    check(result === "stuck" && stopped === 1, "path found but no move for 20 s (the key door): still stopped after 20 s");
+    delete g.smart;
+
     // sell-to: instance maps are skipped (the function is internal; check the game data rule it uses)
     const src = require("fs").readFileSync(path.join(root, "bot", "roles", "merchant", "sell-to.js"), "utf8");
     check(/unreachable\(c\.map\)/.test(src) && /unreachable\(o\.char\.map\)/.test(src), "sell and buy scans skip players on instance maps");

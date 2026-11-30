@@ -32,21 +32,35 @@ async function walk(dest) {
 // Walk watchdog (v1.238.18, 2026-11-26): smart_move that makes no progress (less than STUCK_PX in STUCK_MS on the same
 // map) is stopped and rejects with reason "stuck" - the merchant repeated "Lost the path" in front of a key door it
 // could not open, forever. The callers treat it like any failed walk.
-const STUCK_MS = 20000, STUCK_PX = 40;
+// A running path search is no standstill (v1.240.64, player decision 2026-11-30): smart_move's search may take longer
+// than STUCK_MS on a long route - under caracAL ~6000 steps/s, so the merchant's walks from its stand to far spots were cut
+// off while still searching. It gets up to SEARCH_MS; once it found the path (or gave up), the 20 s rule applies again.
+const STUCK_MS = 20000, STUCK_PX = 40, SEARCH_MS = 60000;
+function pathSearching() {
+    try { return typeof smart !== "undefined" && !!smart && !!smart.moving && !!smart.searching && !smart.found; } catch (e) { return false; }
+}
 function guardedMove(dest) {
     const walking = smart_move(dest);
     let timer = null;
     let last = { map: character.map, x: character.x, y: character.y, at: Date.now() };
+    let searchFrom = 0; // since when the path search runs without a move
     const guard = new Promise(function (resolve, reject) {
         timer = setInterval(function () {
             if (character.map !== last.map || Math.hypot(character.x - last.x, character.y - last.y) > STUCK_PX) {
                 last = { map: character.map, x: character.x, y: character.y, at: Date.now() };
+                searchFrom = 0;
                 return;
             }
-            if (Date.now() - last.at < STUCK_MS) return;
+            const searching = pathSearching();
+            if (searching) {
+                if (!searchFrom) searchFrom = Date.now();
+                if (Date.now() - searchFrom < SEARCH_MS) { last.at = Date.now(); return; } // searching counts as progress
+            } else searchFrom = 0;
+            if (!searching && Date.now() - last.at < STUCK_MS) return;
             clearInterval(timer);
             try { stop("smart"); } catch (e) { /* not walking */ }
-            try { game_log("[walk] no progress for " + Math.round(STUCK_MS / 1000) + " s at " + character.map + " " + Math.round(character.x) + "," + Math.round(character.y) + " - walk stopped", "orange"); } catch (e) { /* log only */ }
+            const why = searching ? "path search without a result for " + Math.round(SEARCH_MS / 1000) + " s" : "no progress for " + Math.round(STUCK_MS / 1000) + " s";
+            try { game_log("[walk] " + why + " at " + character.map + " " + Math.round(character.x) + "," + Math.round(character.y) + " - walk stopped", "orange"); } catch (e) { /* log only */ }
             reject({ reason: "stuck", place: "walk" });
         }, 1000);
     });
