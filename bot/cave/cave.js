@@ -280,6 +280,26 @@ module.exports = function createCave(deps) {
         } catch (e) { /* next round */ }
     }, 500);
 
+    // Manual rules just switched on (v1.240.65, player report 2026-11-30): our own /manual, the leader's broadcast or the
+    // cave - every walk under way ends at once. The rules only kept new walks from starting, so the priest walked his
+    // Phoenix search on to the spot first ("search stopped - manual mode" only once there). Once per switch: walks the
+    // player starts afterwards are his.
+    let manualWas = false;
+    function stopWalks(why) {
+        try { if (typeof smart !== "undefined" && smart && smart.moving) util.log("cave", why + " - walk stopped", "yellow"); } catch (e) { /* log only */ }
+        try { stop(); } catch (e) { /* not walking */ }
+        try { if (util.townChannel && util.townChannel()) stop("town"); } catch (e) { /* no channel */ }
+    }
+    function manualEdge() {
+        const now = active();
+        if (now && !manualWas) stopWalks(manual ? "manual mode ON" : caveManual() ? "in the cave" : "the leader's manual mode");
+        manualWas = now;
+    }
+    manualWas = active(); // a code load under /manual: the walks of the new code are kept from starting anyway
+    setInterval(function () { try { manualEdge(); } catch (e) { /* next round */ } }, 500);
+    const setManualOnly = setManual;
+    setManual = function (on) { setManualOnly(on); manualEdge(); }; // /manual: at once, not up to 0.5 s later
+
     // On the bus for the party (stage 4a): manual rules on, and our own /manual (the leader broadcasts it).
     if (deps.bus) {
         deps.bus.provide("manual", active);
