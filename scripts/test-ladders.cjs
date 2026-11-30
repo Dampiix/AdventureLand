@@ -51,7 +51,9 @@ check(names(mage.orb) === "orbg+1 orbofint+3 cave_loaded_die+3!", "mage orb: orb
 check(names(warrior.orb) === "orbg+1 orbofstr+3 cave_loaded_die+3!", "warrior orb: {stat} = str");
 check(names(paladin.orb).endsWith("cave_loaded_die+3!"), "paladin orb ends with the Loaded Die");
 check(names(priest.orb) === "orbg+1 orbofint+3", "priest orb: no Loaded Die rung");
-check(names(priest.gloves) === "gloves+8 wgloves+8! fierygloves+8", "priest gloves: Wanderer's gloves a stop rung, the Fiery Gloves only when better (2026-11-27)");
+check(names(priest.gloves) === "gloves+8 wgloves+8! fierygloves+8 supermittens+8", "priest gloves: Wanderer's gloves a stop rung, the Fiery Gloves only when better (2026-11-27), Super Mittens last, no Mittens (v1.240.55)");
+{ const r = require(require("path").join(__dirname, "..", "bot", "config.js")).gearPlan.rarity; check(r.items.unique.includes("supermittens") && r.items.rare.includes("mittens"), "rarity: Super Mittens unique (by hand only), Mittens rare (v1.240.55)"); }
+check(names(warrior.gloves) === "gloves+8 gloves1+8 fierygloves+8 mittens+8 supermittens+8", "warrior gloves: Rugged, Fiery, then Mittens +8 and Super Mittens (v1.240.55)");
 check(names(warrior.ring) === "strring+4 emberseal+2" && names(priest.ring) === "intring+4 glacierseal+2" && names(priest.earring) === "intearring+4 moonshardearring+2" &&
     names(priest.shoes) === "shoes+8 wshoes+8! wingedboots+7", "seals, Moonshard, Winged Boots: no stop rungs (2026-11-27)");
 check(["helmet", "chest", "pants", "shoes"].every((s) => priest[s].rungs.some((r) => r.name[0] === "w" && r.stop)), "priest: every Wanderer's piece is a stop rung");
@@ -68,7 +70,7 @@ check(names(warrior.helmet) === "helmet+8 helmet1+8 fury+8" && names(warrior.pan
 check(names(priest.helmet) === "helmet+8 wcap+8! helmet1+8 cyber+8" && names(priest.chest) === "coat+8 wattire+8! coat1+8" && names(priest.pants) === "pants+8 wbreeches+8! pants1+8",
     "priest: Rugged after the Wanderer's pieces (no Heavy), Cybernetic Implants last on the helmet");
 check(names(mage.helmet) === "helmet+8 mmhat+8" && names(mage.pants) === "pants+8 starkillers+8" &&
-    names(mage.chest) === "coat+8" && names(mage.gloves) === "gloves+8 fierygloves+8", "mage: no Heavy, Hunter Mage Hat, Star Killer's, Fiery Gloves");
+    names(mage.chest) === "coat+8" && names(mage.gloves) === "gloves+8 fierygloves+8 mittens+8 supermittens+8", "mage: no Heavy, Hunter Mage Hat, Star Killer's, Fiery Gloves (kept: no build on event items), Mittens, Super Mittens");
 check(names(mage.cape) === "cape+0" && names(mage.amulet) === "intamulet+4", "every class: cape +0, amulet of its stat +4");
 
 // checkLadders finds broken entries

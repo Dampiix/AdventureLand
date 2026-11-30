@@ -21,7 +21,7 @@ function setWishes(name, entry) {
 }
 
 const config = {
-    version: "1.240.54-pilot",
+    version: "1.240.55-pilot",
 
     // One account per player (2026-11-25, docs/architecture/team-config.md). A new character goes into
     // account.characters; who plays together is leader + team. How a character was started decides its mode: the leader
@@ -447,13 +447,16 @@ const config = {
                     { for: ["ranger", "rogue"], ladder: [["pants", 8]] },
                 ],
                 gloves: [
-                    { for: "warrior", ladder: [["gloves", 8], ["gloves1", 8], ["fierygloves", 8]] },
-                    { for: "paladin", ladder: [["gloves", 8], ["gloves1", 8]] },
+                    // Holiday gloves (v1.240.55, player decision 2026-11-30): Super Mittens are every class's end goal, Mittens +8
+                    // the step before for the damage classes (piercing; live: warrior +3.5 %, mage +3.8 % at +8, better than
+                    // Fiery Gloves +8). Event items only on top - the non-event rungs before them stay (the season ends 2027-01-04).
+                    { for: "warrior", ladder: [["gloves", 8], ["gloves1", 8], ["fierygloves", 8], ["mittens", 8], ["supermittens", 8]] },
+                    { for: "paladin", ladder: [["gloves", 8], ["gloves1", 8], ["mittens", 8], ["supermittens", 8]] },
                     // Priest: Wanderer's pieces are stop rungs; one replaced by a later rung stays as its luck swap piece.
-                    { for: "priest", ladder: [["gloves", 8], ["wgloves", 8, true], ["fierygloves", 8]] },
-                    { for: "ranger", ladder: [["gloves", 8], ["thundergrips", 8, true]] },
-                    { for: "mage", ladder: [["gloves", 8], ["fierygloves", 8]] }, // +2.9 % from +4 (2026-11-27)
-                    { for: "rogue", ladder: [["gloves", 8]] },
+                    { for: "priest", ladder: [["gloves", 8], ["wgloves", 8, true], ["fierygloves", 8], ["supermittens", 8]] }, // no Mittens: piercing doesn't heal
+                    { for: "ranger", ladder: [["gloves", 8], ["thundergrips", 8, true], ["mittens", 8], ["supermittens", 8]] },
+                    { for: "mage", ladder: [["gloves", 8], ["fierygloves", 8], ["mittens", 8], ["supermittens", 8]] }, // Fiery: +2.9 % from +4 (2026-11-27)
+                    { for: "rogue", ladder: [["gloves", 8], ["mittens", 8], ["supermittens", 8]] },
                 ],
                 shoes: [
                     // Winged Boots +7 (+8 is grade 2, decision 2026-11-26); for tanks the evaluation decides vs Rugged +8.
@@ -522,10 +525,11 @@ const config = {
                     "hbow", "mmhat", "concordmace", "emberseal", "glacierseal", "cloverstud"],
                 rare: ["fireblade", "firestaff", "firebow", "ololipop", "glolipop", "mcape", "vattire", "cyber",
                     "cave_loaded_die", "cave_counterweight", "moonshardearring", "scribeorb", "windbelt", "thundergrips",
+                    "mittens", // Holiday exchange only (v1.240.55): few copies after the season
                     "rabbitsfoot", "mshield", // scarce Fun Tokens
                     "orbofint", "orbofstr", "orbofdex", "t2quiver", "crossbow", "alloyquiver", "sparkstaff", "lmace", "suckerpunch",
                     "vdagger", "vhammer"],
-                unique: ["gstaff", "exoarm", "laughingbook", "starkillers", "fury", "fallen"],
+                unique: ["gstaff", "exoarm", "laughingbook", "starkillers", "fury", "fallen", "supermittens"], // Super Mittens: v1.240.55
             },
             // Per item: Primlings only from this level (stat jewelry: the last step +3 -> +4 only).
             primlingFrom: { strring: 3, intring: 3, dexring: 3, stramulet: 3, intamulet: 3, dexamulet: 3, strbelt: 3, intbelt: 3, dexbelt: 3 },
@@ -550,6 +554,7 @@ const config = {
                 { name: "Book", items: ["wbook0"], up1: 1, up2: null, primling: 3 },
                 { name: "Seals", items: ["emberseal", "glacierseal"], up1: 0, up2: 1, primling: null },
                 { name: "Feather crafts", items: ["wingedboots", "fierygloves"], up1: 6, up2: null, primling: null },
+                { name: "Holiday gloves", items: ["mittens"], up1: 6, up2: null, primling: null }, // v1.240.55: like the Fiery Gloves; Super Mittens are unique (by hand)
                 { name: "Dead weapons", items: ["swordofthedead", "staffofthedead", "maceofthedead", "daggerofthedead"], up1: 1, up2: null, primling: 6 },
                 { name: "Token weapons", items: ["mmhat", "concordmace", "hbow"], up1: null, up2: null, primling: 8 },
                 { name: "Fire weapons", items: ["fireblade", "firestaff", "firebow"], up1: 5, up2: null, primling: 7, waitPrimling: true, parkMax: 2 }, // Rare from +5 (v1.240.38, player 2026-11-29; was +4: the Fiery Blade emptied both pots); +7 -> +8 waits for a Primling, up to 2 copies parked at +7 (v1.240.39)
