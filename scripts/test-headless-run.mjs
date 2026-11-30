@@ -80,10 +80,25 @@ check(noNames.version === null && Object.keys(noNames.items).length === 0, "GET 
 mkdirSync(path.join(dir, "game_files", "18300"), { recursive: true });
 mkdirSync(path.join(dir, "game_files", "18327"), { recursive: true });
 writeFileSync(path.join(dir, "game_files", "18300", "data.js"), "var G = { items: { gem0: { name: 'Old Name' } }, monsters: {}, maps: {} };");
-writeFileSync(path.join(dir, "game_files", "18327", "data.js"), "var G = { items: { gem0: { name: 'Raw Emerald' }, x: {} }, monsters: { arcticbee: { name: 'Arctic Bee' } }, maps: { winterland: { name: 'Winterland' } } };");
+writeFileSync(path.join(dir, "game_files", "18327", "data.js"), "var G = { items: { gem0: { name: 'Raw Emerald' }, x: {}, fireblade: { name: 'Fiery Blade', upgrade: {} }, emberseal: { name: 'Ember Seal', skin: 'emberseal', compound: {} } }, " +
+    "monsters: { arcticbee: { name: 'Arctic Bee' } }, maps: { winterland: { name: 'Winterland' } }, " +
+    "positions: { gem0: ['', 13, 25], fireblade: ['', 1, 8], emberseal: ['items40', 3, 1], shade_helmet: ['', 0, 31], other: ['', 1, 1] }, " +
+    "imagesets: { pack_20: { size: 20, rows: 64, columns: 16, file: '/images/tiles/items/pack_20vt8.png' }, items40: { size: 20, rows: 4, columns: 10, file: '/images/tiles/items/items_40_remastered.png?v=2' } } };");
 const nm = JSON.parse((await get("/api/names")).text);
 check(nm.version === "18327" && nm.items.gem0 === "Raw Emerald" && nm.monsters.arcticbee === "Arctic Bee" && nm.maps.winterland === "Winterland" && !("x" in nm.items),
     "GET /api/names: the newest game version's names (an entry without a name is left out)");
+const ic = nm.icons;
+check(ic && ic.skins.fireblade === "fireblade" && ic.skins.emberseal === "emberseal" && JSON.stringify(ic.positions.emberseal) === JSON.stringify(["items40", 3, 1]) &&
+    ic.positions.shade_helmet && !ic.positions.other && ic.kinds.fireblade === "u" && ic.kinds.emberseal === "c",
+    "icons: each item's skin and place, the empty-slot shades, upgrade / compound kind (nothing else)");
+check(ic.sets.pack_20.url === "/img/pack_20.png" && ic.sets.items40.size === 20 && !/adventure\.land/.test(JSON.stringify(ic)), "icon sheets point to our own /img/, not to adventure.land");
+// sprite sheets: from the cache folder (no internet in the test), only names from the game data
+mkdirSync(path.join(dir, "web-cache"));
+writeFileSync(path.join(dir, "web-cache", "18327-pack_20.png"), Buffer.from([137, 80, 78, 71]));
+const png = await fetch(base + "/img/pack_20.png");
+const pngBuf = Buffer.from(await png.arrayBuffer());
+check(png.status === 200 && png.headers.get("content-type") === "image/png" && pngBuf[1] === 80, "GET /img/pack_20.png: the cached sheet");
+check((await get("/img/nosuchset.png")).status === 404 && (await get("/img/..%2Fx.png")).status === 404, "an unknown sheet or a path: 404, nothing fetched");
 
 // a request from outside the home network (the handler sees the socket's address)
 const handler = server.listeners("request")[0];

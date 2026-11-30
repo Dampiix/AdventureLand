@@ -52,3 +52,23 @@ table.gear td:first-child { color: var(--muted); width: 32%; }
 .filters select, .filters input { font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--text); }
 .filters input { flex: 1; min-width: 160px; }
 #error { display: none; margin: 10px 16px 0; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--bad); color: var(--bad); }
+
+/* Gear and bag like the game (html.js item_container / render_inventory): black boxes, gray 2px borders, pixel sprites. */
+.sheet { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; }
+.gamebox { background: #000; border: 5px solid #7d7d7d; padding: 10px; color: #fff; display: inline-block; }
+.boxtitle { font-size: 13px; margin: 0 2px 6px; color: #c8c8c8; }
+.gamebox .muted { color: #8f8f8f; }
+.slotrow { display: flex; }
+.inv { display: grid; grid-template-columns: repeat(7, 50px); }
+.slot { position: relative; width: 50px; height: 50px; margin: 0; border: 2px solid #808080; background: #000; cursor: pointer; }
+.slot.high { border-color: #C5C5C5; }
+.slot.empty { cursor: default; }
+.slot .sprite { position: absolute; left: 3px; top: 3px; image-rendering: pixelated; image-rendering: crisp-edges; }
+.slot .sprite.shade { opacity: .28; }
+.slot .noicon { position: absolute; inset: 3px; font-size: 10px; line-height: 1.1; color: #bbb; overflow: hidden; }
+.slot .lvl, .slot .qty { position: absolute; bottom: 0; font-size: 11px; line-height: 13px; color: #fff; text-shadow: 1px 1px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000; }
+.slot .lvl { left: 2px; }
+.slot .qty { right: 2px; }
+.slot .lock { position: absolute; top: 0; right: 1px; font-size: 9px; }
+.picked { margin-top: 8px; min-height: 1.4em; }
+@media (max-width: 440px) { .gamebox { zoom: .8; } }

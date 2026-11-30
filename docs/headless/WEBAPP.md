@@ -175,3 +175,7 @@ fixed list and the display names from caracAL's newest game data (`/api/names`, 
 scroll). Tests: `scripts/test-headless-run.mjs` (files, names).
 v1.240.68: the server sends a chest before or after its monster's death - both orders are matched now (before: 4 of 5
 gscorpion chests had no monster; after: 8 of 8).
+Character page in the game's look (player request 2026-11-30): gear as the game's 4 x 4 character sheet (html.js
+render order, empty-slot shades), the bag as its 7-column inventory, the game's icons (G.positions / G.imagesets, the
+sheets fetched once from adventure.land into `<caracAL>/web-cache`), level / stack size in the corners, a tap shows the
+name. The supervisor's web restart was tested on the way (web server killed, back after 3 s).

@@ -6,7 +6,6 @@
   var names = { items: {}, monsters: {}, maps: {} };
   var live = null, report = null, lastOk = 0;
   var dropFilter = { who: "", text: "" };
-  var SLOTS = ["helmet", "chest", "pants", "shoes", "gloves", "mainhand", "offhand", "earring1", "earring2", "ring1", "ring2", "amulet", "belt", "cape", "orb", "elixir"];
 
   // ---- helpers ----
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]; }); };
@@ -24,6 +23,33 @@
   var monName = function (key) { return key ? names.monsters[key] || key : "?"; };
   var mapName = function (key) { return names.maps[key] || key; };
   var itemText = function (i) { return itemName(i.name) + (i.level ? " +" + i.level : "") + (i.q > 1 ? " ×" + i.q : ""); };
+  // ---- item icons as the game draws them (html.js item_container): a cell with a gray border, the sprite scaled up ----
+  var GEAR_ROWS = [["earring1", "helmet", "earring2", "amulet"], ["mainhand", "chest", "offhand", "cape"],
+    ["ring1", "pants", "ring2", "orb"], ["belt", "shoes", "gloves", "elixir"]];
+  var SHADES = { earring1: "shade_earring", earring2: "shade_earring", helmet: "shade_helmet", amulet: "shade_amulet", mainhand: "shade_mainhand",
+    chest: "shade_chest", offhand: "shade_offhand", cape: "shade20_cape", ring1: "shade_ring", ring2: "shade_ring", pants: "shade_pants",
+    orb: "shade20_orb", belt: "shade_belt", shoes: "shade_shoes", gloves: "shade_gloves", elixir: "shade20_elixir" };
+  function sprite(skin, size, extra) {
+    var ic = names.icons;
+    var pos = ic && ic.positions[skin];
+    var set = pos && ic.sets[pos[0] || "pack_20"];
+    if (!set) return "";
+    var k = size / set.size;
+    return "<div class='sprite" + (extra || "") + "' style='width:" + size + "px;height:" + size + "px;background-image:url(" + set.url + ");" +
+      "background-size:" + set.columns * set.size * k + "px " + set.rows * set.size * k + "px;" +
+      "background-position:-" + pos[1] * set.size * k + "px -" + pos[2] * set.size * k + "px'></div>";
+  }
+  function cellLabel(i) { return i ? itemText(i) + (i.stat ? " (" + i.stat + ")" : "") + (i.p ? " [" + i.p + "]" : "") + (i.l ? " - locked" : "") : ""; }
+  function cell(i, shade) {
+    if (!i) return "<div class='slot empty'>" + (shade ? sprite(shade, 40, " shade") : "") + "</div>";
+    var kind = names.icons && names.icons.kinds[i.name];
+    var high = (kind === "u" && i.level > 8) || (kind === "c" && i.level > 4);
+    var icon = names.icons && names.icons.skins[i.name] ? sprite(names.icons.skins[i.name], 40) : "<div class='noicon'>" + esc(itemName(i.name).slice(0, 6)) + "</div>";
+    return "<div class='slot" + (high ? " high" : "") + "' data-label='" + esc(cellLabel(i)) + "' title='" + esc(cellLabel(i)) + "'>" + icon +
+      (i.level ? "<span class='lvl'>" + i.level + "</span>" : "") + (i.q > 1 ? "<span class='qty'>" + human(i.q) + "</span>" : "") +
+      (i.l ? "<span class='lock'>🔒</span>" : "") + "</div>";
+  }
+
   var pct = function (a, b) { return b ? Math.max(0, Math.min(100, a / b * 100)) : 0; };
   var bar = function (cls, a, b, label) { return "<div class='bar " + cls + "'><div style='width:" + pct(a, b).toFixed(1) + "%'></div><span>" + esc(label) + "</span></div>"; };
   function byName(list) { var o = {}; (list || []).forEach(function (c) { o[c.name] = c; }); return o; }
@@ -115,19 +141,22 @@
       "<div class='row small'><span class='muted'>gold</span><span class='gold'>" + human(L.gold) + "</span></div>" +
       bar("hp", L.hp, L.max_hp, "HP " + L.hp + " / " + L.max_hp) + bar("mp", L.mp, L.max_mp, "MP " + L.mp + " / " + L.max_mp) +
       "<div class='doing'>" + esc(L.status || "") + (doingText(L) ? "<div class='muted'>" + esc(doingText(L)) + "</div>" : "") + "</div></div>";
-    var slots = Object.keys(L.slots || {});
-    var ordered = SLOTS.filter(function (k) { return slots.indexOf(k) >= 0; }).concat(slots.filter(function (k) { return SLOTS.indexOf(k) < 0; }).sort());
-    var gear = "<section><h3>Gear</h3><div class='card'><table class='gear'>" + ordered.map(function (k) {
-      var it = L.slots[k];
-      return "<tr><td>" + esc(k) + "</td><td>" + esc(itemName(it.name)) + (it.level ? " <b>+" + it.level + "</b>" : "") + (it.stat ? " <span class='muted'>(" + esc(it.stat) + ")</span>" : "") + (it.p ? " <span class='pill'>" + esc(it.p) + "</span>" : "") + "</td></tr>";
-    }).join("") + "</table></div></section>";
-    var items = (L.items || []).filter(Boolean);
-    var bag = "<section><h3>Bag <span class='muted small'>" + items.length + " / " + (L.isize || (L.items || []).length) + "</span></h3><div class='card'>" +
-      (items.length ? items.map(function (i) { return "<span class='chip'>" + esc(itemText(i)) + (i.l ? " 🔒" : "") + "</span>"; }).join("") : "<span class='muted'>empty</span>") + "</div></section>";
+    // Gear and bag like the game's character sheet and inventory (4 x 4 slots, 7 columns); a tap shows the item's name.
+    var slots = L.slots || {};
+    var extra = Object.keys(slots).filter(function (k) { return !GEAR_ROWS.some(function (r) { return r.indexOf(k) >= 0; }); });
+    var gear = "<div class='gamebox'><div class='boxtitle'>Gear</div>" + GEAR_ROWS.map(function (r) {
+      return "<div class='slotrow'>" + r.map(function (k) { return cell(slots[k] || null, SHADES[k]); }).join("") + "</div>";
+    }).join("") + (extra.length ? "<div class='slotrow'>" + extra.map(function (k) { return cell(slots[k]); }).join("") + "</div>" : "") + "</div>";
+    var cells = (L.items || []).slice();
+    while (cells.length < (L.isize || 42)) cells.push(null);
+    var used = cells.filter(Boolean).length;
+    var bag = "<div class='gamebox'><div class='boxtitle'>Bag <span class='muted'>" + used + " / " + cells.length + "</span></div><div class='inv'>" +
+      cells.map(function (i) { return cell(i); }).join("") + "</div></div>";
+    var sheet = "<section><div class='sheet'>" + gear + bag + "</div><div id='picked' class='picked muted small'>Tap an item for its name.</div></section>";
     var journal = "<section><h3>Journal</h3><div class='card'><ul class='list'>" + ((L.journal || []).slice().reverse().map(function (j) {
       return "<li><span class='time'>" + hhmm(j[0]) + "</span>" + esc(j[1]) + "</li>";
     }).join("") || "<li class='muted'>empty</li>") + "</ul></div></section>";
-    return head + gear + bag + latestDrops(20, L.name) + journal;
+    return head + sheet + latestDrops(20, L.name) + journal;
   }
 
   function dropsPage() {
@@ -203,7 +232,22 @@
       el.style.display = "block";
     });
   }
-  window.addEventListener("hashchange", render);
+  window.addEventListener("hashchange", function () { picked = ""; render(); });
+  // A tap on an item cell shows its name under the sheet (phones have no hover); kept across the 5 s refresh.
+  var picked = "";
+  document.getElementById("page").addEventListener("click", function (e) {
+    var s = e.target.closest && e.target.closest(".slot[data-label]");
+    if (!s) return;
+    picked = s.getAttribute("data-label");
+    var el = document.getElementById("picked");
+    if (el) { el.textContent = picked; el.className = "picked small"; }
+  });
+  var renderPage = render;
+  render = function () {
+    renderPage();
+    var el = document.getElementById("picked");
+    if (el && picked) { el.textContent = picked; el.className = "picked small"; }
+  };
   getJson("/api/names").then(function (n) { names = n; render(); }).catch(function () { /* keys instead of names */ });
   load();
   setInterval(load, 5000);
