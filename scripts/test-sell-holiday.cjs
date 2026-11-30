@@ -35,5 +35,31 @@ check(mer.isSellable(it("cave_reedscythe")) && mer.isSellable(it("cave_locktooth
 check(!mer.isSellable(titled("cave_locktooth", "shiny")) && !mer.isSellable(titled("gcape", "cavefound")), "a shiny Locktooth, a titled item without the title in its entry: kept");
 check(!mer.isSellable(Object.assign(titled("cave_reedscythe", "cavefound"), { l: "l" })), "a locked one: kept");
 check(!mer.isSellable(titled("cave_locktooth", "cavefound", 3)), "a Locktooth +3: kept (+0 only)");
+// v1.240.66: the Holiday exchange rewards (player decision 2026-11-30)
+owned = {};
+["warmscarf", "xmashat", "xmasshoes", "xmassweater", "xmaspants", "mittens"].forEach((n) => { G.items[n] = { type: "x" }; check(mer.isSellable(it(n)), n + " +0: sold"); });
+["rednose", "santasbelt", "hotchocolate", "eggnog"].forEach((n) => { G.items[n] = { type: "x" }; });
+owned = { rednose: 3, santasbelt: 4 };
+check(mer.isSellable(it("rednose")) && mer.isSellable(it("santasbelt")), "3 Red Noses, 4 Santa's Belts: sold down");
+owned = { rednose: 1, santasbelt: 1 };
+check(!mer.isSellable(it("rednose")) && !mer.isSellable(it("santasbelt")), "the last Red Nose and the last Santa's Belt: kept");
+check(!mer.isSellable(it("rednose", 1)), "a Red Nose +1: not sold (+0 only)");
+const ladder = workshop.isLadderStock;
+workshop.isLadderStock = (item) => item.name === "mittens";
+check(!mer.isSellable(it("mittens")), "Mittens the gloves ladders keep: not sold");
+workshop.isLadderStock = ladder;
+check(!mer.isSellable(it("mittens", 4)), "Mittens +4: not sold (+0 only)");
+// keep on a stack: only the surplus goes (the whole stack went before)
+const stack = (name, q) => ({ name, level: 0, q });
+owned = { hotchocolate: 24 };
+check(mer.isSellable(stack("hotchocolate", 24)) && mer.sellQuantity(stack("hotchocolate", 24)) === 4, "24 Hot Chocolate: 4 sold, 20 kept");
+owned = { hotchocolate: 20, eggnog: 3 };
+check(!mer.isSellable(stack("hotchocolate", 20)) && !mer.isSellable(stack("eggnog", 3)), "20 Hot Chocolate, 3 Eggnog: kept");
+owned = { hotchocolate: 30 };
+check(mer.sellQuantity(stack("hotchocolate", 10)) === 10, "10 in the bag, 20 in the bank: the bag's 10 go");
+owned = { hotchocolate: 25 };
+check(mer.sellQuantity(stack("hotchocolate", 10)) === 5, "10 in the bag, 15 in the bank: 5 go");
+check(mer.sellQuantity(stack("candycanesword", 1)) === 1 && mer.sellQuantity(stack("snowball", 50)) === 50, "without keep: the whole stack as before");
+
 console.log(failed ? failed + " FAILED" : "all passed");
 process.exit(failed ? 1 : 0);

@@ -21,7 +21,7 @@ function setWishes(name, entry) {
 }
 
 const config = {
-    version: "1.240.65-pilot",
+    version: "1.240.66-pilot",
 
     // One account per player (2026-11-25, docs/architecture/team-config.md). A new character goes into
     // account.characters; who plays together is leader + team. How a character was started decides its mode: the leader
@@ -758,6 +758,14 @@ const config = {
             // Grinch drops (v1.240.50, player decision 2026-11-29: the bank was full): one pair of Ice Skates (+25 speed in
             // Winterland) and one Grinch's Cape stay as event pieces, the rest is sold.
             { name: "iceskates", keep: 1 }, { name: "gcape", keep: 1 },
+            // Holiday exchange rewards (v1.240.66, player decision 2026-11-30 - the exchange itself stays on hold): the Xmas
+            // clothing and the Warm Scarf are sold, one Red Nose and one Santa's Belt (the priest's luck swap) stay, 20 of
+            // each holiday elixir stay. Mittens: only what the gloves ladders don't keep (ladder stock is never sold) - the
+            // budget can't upgrade ~78 of them.
+            "warmscarf", "xmashat", "xmasshoes", "xmassweater", "xmaspants",
+            { name: "rednose", keep: 1 }, { name: "santasbelt", keep: 1 },
+            { name: "hotchocolate", keep: 20 }, { name: "eggnog", keep: 20 },
+            "mittens",
             // Cave of Many Dreams weapons (v1.240.54, player decision 2026-11-30): Reed Scythe and Locktooth are sold, also
             // with the "cavefound" title (titles: a titled copy is sold too; other titles and shiny stay).
             { name: "cave_reedscythe", titles: ["cavefound"] }, { name: "cave_locktooth", titles: ["cavefound"] },

@@ -54,13 +54,24 @@ module.exports = function install(mer, deps) {
         return isBuyableJunk(item);
     }
 
+    // How many of this bag stack go (v1.240.66): all of it, but a stack under a sell rule with "keep" (Hot Chocolate: keep
+    // 20) only down to the kept count - the whole stack was sold before, keep worked for single items only.
+    function sellQuantity(item) {
+        const q = item.q || 1;
+        const rule = sellRule(item.name);
+        if (q <= 1 || !rule || !rule.keep) return q;
+        const owned = workshop.ownedCount ? workshop.ownedCount(item.name) : q;
+        return Math.max(0, Math.min(q, owned - rule.keep));
+    }
     async function sellJunk() {
         let sold = 0;
         for (;;) {
             const index = util.findItemIndex(isSellable);
             if (index === -1) break;
             const item = character.items[index];
-            await sell(index, item.q || 1);
+            const qty = sellQuantity(item);
+            if (qty <= 0) break;
+            await sell(index, qty);
             sold++;
         }
         if (sold) util.log("merchant", "sold " + sold + " junk stacks", "green");
@@ -121,6 +132,7 @@ module.exports = function install(mer, deps) {
         sellRule: sellRule,
         isBuyableJunk: isBuyableJunk,
         isSellable: isSellable,
+        sellQuantity: sellQuantity,
         sellJunk: sellJunk,
         isWantedPotion: isWantedPotion,
         isOutgrownPotion: isOutgrownPotion,
