@@ -755,8 +755,8 @@ Items that can't be bought come before XP when they are worth more (`drops`).
 | orb | orbg +1 → Orb of {stat} +3 → Loaded Die +3! | damage classes |
 | orb | orbg +1 → Orb of {stat} +3 | priest |
 | ring | {stat} ring +4 → Ember Seal +2 / Glacier Seal +2 / Sucker Punch +2! | warrior / priest and mage / ranger (others: ring +4) |
-| earring | INT earring +4 → Moonshard +2 | priest (others: {stat} earring +4) |
-| amulet | {stat} amulet +4 | all |
+| earring | INT earring +4 → Moonshard +2 | priest and mage (v1.240.56; others: {stat} earring +4) |
+| amulet | {stat} amulet +4 → T2 {stat} amulet +4 (Amulet of the Eager Warrior / Fierce Mage / Stubborn Ranger, Gem Fragments, selten; v1.240.56) | all |
 | belt | DEX belt +4 → Wind Belt +2! / Knife Belt +0! | ranger / rogue (others: {stat} belt +4) |
 | carried | 2 orange Lolipop Maces +7 (green ones stand in) | warrior |
 | carried | Shield M +7, Rabbit's Foot, 2x Clover Stud, Wanderer's set (luck swap) | priest |

@@ -21,7 +21,7 @@ function setWishes(name, entry) {
 }
 
 const config = {
-    version: "1.240.55-pilot",
+    version: "1.240.56-pilot",
 
     // One account per player (2026-11-25, docs/architecture/team-config.md). A new character goes into
     // account.characters; who plays together is leader + team. How a character was started decides its mode: the leader
@@ -488,10 +488,13 @@ const config = {
                     { for: ["rogue", "paladin"], ladder: [["{stat}ring", 4]] },
                 ],
                 earring: [
-                    { for: "priest", ladder: [["intearring", 4], ["moonshardearring", 2]] },
-                    { for: "damage", ladder: [["{stat}earring", 4]] },
+                    // The mage too (v1.240.56, player decision 2026-11-30, like the priest): Moonshard +2 beats INT earring +4 by 0.7 % dps.
+                    { for: ["priest", "mage"], ladder: [["intearring", 4], ["moonshardearring", 2]] },
+                    { for: ["warrior", "ranger", "rogue", "paladin"], ladder: [["{stat}earring", 4]] },
                 ],
-                amulet: [{ ladder: [["{stat}amulet", 4]] }],
+                // T2 stat amulets after the +4 amulet (v1.240.56, player decision 2026-11-30): Gem Fragment exchange (50 a try, a
+                // third each kind) or players; +2 main stat over the normal one at the same level, plus armor / resistance / vit.
+                amulet: [{ ladder: [["{stat}amulet", 4], ["t2{stat}amulet", 4]] }],
                 belt: [
                     { for: "ranger", ladder: [["dexbelt", 4], ["windbelt", 2, true]] },
                     // Knife Belt: Fan of Knives from rogue level 65 - the evaluation can't value a skill, so a stop rung.
@@ -526,6 +529,7 @@ const config = {
                 rare: ["fireblade", "firestaff", "firebow", "ololipop", "glolipop", "mcape", "vattire", "cyber",
                     "cave_loaded_die", "cave_counterweight", "moonshardearring", "scribeorb", "windbelt", "thundergrips",
                     "mittens", // Holiday exchange only (v1.240.55): few copies after the season
+                    "t2stramulet", "t2intamulet", "t2dexamulet", // Gem Fragments only (v1.240.56)
                     "rabbitsfoot", "mshield", // scarce Fun Tokens
                     "orbofint", "orbofstr", "orbofdex", "t2quiver", "crossbow", "alloyquiver", "sparkstaff", "lmace", "suckerpunch",
                     "vdagger", "vhammer"],
@@ -549,6 +553,7 @@ const config = {
                 { name: "Ranger/rogue crafts", items: ["quiver", "stinger", "pouchbow"], up1: 3, up2: null, primling: null },
                 { name: "Stat rings", items: ["strring", "intring", "dexring"], up1: 0, up2: 3, primling: 3 },
                 { name: "Stat amulets", items: ["stramulet", "intamulet", "dexamulet"], up1: 1, up2: 3, primling: 3 },
+                { name: "T2 amulets", items: ["t2stramulet", "t2intamulet", "t2dexamulet"], up1: 1, up2: 3, primling: 3 }, // v1.240.56: as the stat amulets
                 { name: "Stat belts", items: ["strbelt", "intbelt", "dexbelt"], up1: 0, up2: 2, primling: 3 },
                 { name: "Stat earrings", items: ["strearring", "intearring", "dexearring"], up1: 2, up2: null, primling: null },
                 { name: "Book", items: ["wbook0"], up1: 1, up2: null, primling: 3 },

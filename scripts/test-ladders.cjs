@@ -71,7 +71,8 @@ check(names(priest.helmet) === "helmet+8 wcap+8! helmet1+8 cyber+8" && names(pri
     "priest: Rugged after the Wanderer's pieces (no Heavy), Cybernetic Implants last on the helmet");
 check(names(mage.helmet) === "helmet+8 mmhat+8" && names(mage.pants) === "pants+8 starkillers+8" &&
     names(mage.chest) === "coat+8" && names(mage.gloves) === "gloves+8 fierygloves+8 mittens+8 supermittens+8", "mage: no Heavy, Hunter Mage Hat, Star Killer's, Fiery Gloves (kept: no build on event items), Mittens, Super Mittens");
-check(names(mage.cape) === "cape+0" && names(mage.amulet) === "intamulet+4", "every class: cape +0, amulet of its stat +4");
+check(names(mage.cape) === "cape+0" && names(mage.amulet) === "intamulet+4 t2intamulet+4" && names(warrior.amulet) === "stramulet+4 t2stramulet+4", "every class: cape +0, amulet of its stat +4, then the T2 amulet +4 (v1.240.56)");
+check(names(mage.earring) === "intearring+4 moonshardearring+2", "mage earring: INT earring +4, then Moonshard +2 like the priest (v1.240.56)");
 
 // checkLadders finds broken entries
 const bad = JSON.parse(JSON.stringify({ groups: plan.groups, ladders: plan.ladders }));
