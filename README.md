@@ -148,13 +148,14 @@ Since v1.240.60 the bot can also run headless under [caracAL](https://github.com
 node scripts/caracal.mjs start
 node scripts/caracal.mjs status
 node scripts/caracal.mjs team
+node scripts/caracal.mjs report
 node scripts/caracal.mjs cmd VizPri ponty
 node scripts/caracal.mjs release VizWar
 node scripts/caracal.mjs take VizWar
 node scripts/caracal.mjs stop
 ```
 
-`start` copies the entry to `<caracAL>/CODE/viz/bot.js` and starts caracAL in the background (log `<caracAL>/logs/run.log`, the game and bot log in `logs/caracAL.log.jsonl`); `stop` also ends the node processes a stopped caracAL leaves behind; `status` lists them with their memory; `team` shows the heartbeats in caracAL's storage. `release <name>` stops one character in caracAL so the player can log it in through Steam; `take <name> [REGION ID]` starts it in caracAL again (close it in Steam first) - a caracAL restart starts every character of its config again. The caracAL folder is `CARACAL_DIR`, else `D:\AdventureLand-headless\caracAL`; its `config.js` holds the session key and the characters (script `viz/bot.js`, realm `SR_EUIV`) and stays outside the repo. A character runs either in caracAL or in Steam, never both. Test: `node scripts/test-caracal.cjs`.
+`start` copies the entry to `<caracAL>/CODE/viz/bot.js` and starts caracAL in the background (log `<caracAL>/logs/run.log`, the game and bot log in `logs/caracAL.log.jsonl`); `stop` also ends the node processes a stopped caracAL leaves behind; `status` lists them with their memory; `team` shows the heartbeats in caracAL's storage; `report` sums up the run since caracAL's start, read only from its log and storage (`scripts/caracal-report.mjs`): per character server, heartbeat age, level, XP/h, starts and what it does now; the starts split into server hops, takes, watchdog restarts, login retries and UNPLANNED restarts (crashes); our own deaths, caught errors, the last warnings, the last Ponty round and the merchant's gold since the start - the session key never appears. `release <name>` stops one character in caracAL so the player can log it in through Steam; `take <name> [REGION ID]` starts it in caracAL again (close it in Steam first) - a caracAL restart starts every character of its config again. The caracAL folder is `CARACAL_DIR`, else `D:\AdventureLand-headless\caracAL`; its `config.js` holds the session key and the characters (script `viz/bot.js`, realm `SR_EUIV`) and stays outside the repo. A character runs either in caracAL or in Steam, never both. Tests: `node scripts/test-caracal.cjs`, `node scripts/test-caracal-report.mjs`.
 
 ## 3. Config switches you will use
 

@@ -6,6 +6,7 @@
 //   node scripts/caracal.mjs stop     stop caracAL and every node process it started (a stopped shell leaves them running)
 //   node scripts/caracal.mjs status   the running caracAL processes with their memory
 //   node scripts/caracal.mjs team     the characters' heartbeats in caracAL's storage (who runs where)
+//   node scripts/caracal.mjs report   how the team is doing since caracAL's start: restarts, levels, deaths, errors
 //   node scripts/caracal.mjs cmd <name|*> <command> [args]   a chat command for a bot (no chat input headless, v1.240.62)
 //   node scripts/caracal.mjs release <name> / take <name> [REGION ID]   a character out of caracAL (for Steam) and back
 // The caracAL folder: env CARACAL_DIR, else D:\AdventureLand-headless\caracAL. Its config.js (session key, characters)
@@ -79,6 +80,16 @@ if (cmd === "entry") {
         let b; try { b = JSON.parse(kv[k]); } catch (e) { return; }
         console.log(k.slice(16).padEnd(10) + " " + String(Math.round((Date.now() - b.at) / 1000)).padStart(6) + " s ago  " + (b.server || "?").padEnd(8) + " " + (b.role || "") + (b.rip ? " DEAD" : ""));
     });
+} else if (cmd === "report") {
+    // How the headless team is doing since caracAL's start (scripts/caracal-report.mjs), plus the processes' memory.
+    const { report } = await import("./caracal-report.mjs");
+    console.log(report(dir));
+    if (process.platform === "win32") {
+        try {
+            console.log("processes: " + ps("$p = @(" + PS_FIND + "); $m = 0; foreach ($x in $p) { $m += (Get-Process -Id $x.ProcessId).PrivateMemorySize64 }; " +
+                "'' + $p.Count + ' running, ' + [math]::Round($m / 1MB) + ' MB'"));
+        } catch (e) { /* no memory line */ }
+    }
 } else {
-    console.log("usage: node scripts/caracal.mjs entry|start|stop|status|team|cmd <name|*> <command> [args]|release <name>|take <name> [REGION ID]");
+    console.log("usage: node scripts/caracal.mjs entry|start|stop|status|team|report|cmd <name|*> <command> [args]|release <name>|take <name> [REGION ID]");
 }
