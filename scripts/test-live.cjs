@@ -56,6 +56,9 @@ check(s.drops[1].from === "gscorpion" && s.drops[1].gold === 1235 && s.drops[1].
 check(s.chests.count === 2 && s.chests.gold === 1235, "chests we opened this hour: 2, 1235 gold");
 check(s.name === "VizWar" && s.role === "member" && s.server === "EU IV" && s.level === 76 && s.version === "1.240.67-pilot", "basics: name, role, server, level, version");
 check(s.levelUpInMs > 0 && Math.abs(s.levelUpInMs - (830000000 - 5000000) / s.xpPerHour * 3600000) < 2, "time to the next level from XP/h");
+const slow = createLive({ version: "x" }, util, { now: () => NOW, entry: () => entry });
+slow.sampleXp(); NOW += 6 * 60000; character.xp += 1000; slow.sampleXp();
+check(slow.snapshot().levelUpInMs === null, "a nearly idle hour (+1000 XP): no level-up time instead of thousands of hours");
 check(s.status === "fighting gscorpion" && s.farm.monster === "gscorpion" && s.manual === false, "what the bot does: status, farm target, manual");
 check(s.slots.mainhand.name === "fireblade" && s.slots.mainhand.level === 7 && !s.slots.trade1 && !("helmet" in s.slots), "gear: worn slots, not the stand's trade slots or empty ones");
 check(s.items.length === 3 && s.items[1] === null && s.items[0].q === 200 && s.items[2].l === 1, "bag: every slot, empty ones as null, locked marked");

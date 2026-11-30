@@ -49,6 +49,14 @@ module.exports = function createLive(config, util, opts) {
 
     // The game's "death" comes after the client removed the monster: its type from the fighter's target notes
     // (combat/fighter.js, __botLastTarget, every tick), or from the entity while it is still there.
+    // Time to the next level at the XP per hour of the last hour; none over 30 days (an idle hour - an event, a walk -
+    // gave "16799 h", tested 2026-11-30).
+    function levelUpIn(xph) {
+        if (!xph || xph <= 0) return null;
+        const ms = Math.round((character.max_xp - character.xp) / xph * 3600000);
+        return ms > 30 * 24 * 3600000 ? null : ms;
+    }
+
     function onDeath(d) {
         if (!d || !d.id) return;
         const e = parent.entities ? parent.entities[d.id] : null;
@@ -113,7 +121,7 @@ module.exports = function createLive(config, util, opts) {
             name: me, ctype: character.ctype, role: entry ? entry.role : null, version: config.version, at: t, startedAt: startedAt,
             server: parent.server_region + " " + parent.server_identifier, map: character.map, x: Math.round(character.x), y: Math.round(character.y),
             level: character.level, xp: character.xp, max_xp: character.max_xp, xpPerHour: xph,
-            levelUpInMs: xph && xph > 0 ? Math.round((character.max_xp - character.xp) / xph * 3600000) : null,
+            levelUpInMs: levelUpIn(xph),
             gold: character.gold, hp: character.hp, max_hp: character.max_hp, mp: character.mp, max_mp: character.max_mp, rip: !!character.rip,
             party: character.party || null,
             status: opt(b.status), farm: opt(b.farm), goal: opt(b.goal), event: opt(b.event), manual: !!opt(b.manual),
