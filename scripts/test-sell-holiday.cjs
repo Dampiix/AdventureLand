@@ -49,16 +49,21 @@ workshop.isLadderStock = (item) => item.name === "mittens";
 check(!mer.isSellable(it("mittens")), "Mittens the gloves ladders keep: not sold");
 workshop.isLadderStock = ladder;
 check(!mer.isSellable(it("mittens", 4)), "Mittens +4: not sold (+0 only)");
-// keep on a stack: only the surplus goes (the whole stack went before)
+// Hot Chocolate and Eggnog are never sold (player 2026-11-30: they stack, keeping all costs one slot each)
 const stack = (name, q) => ({ name, level: 0, q });
-owned = { hotchocolate: 24 };
-check(mer.isSellable(stack("hotchocolate", 24)) && mer.sellQuantity(stack("hotchocolate", 24)) === 4, "24 Hot Chocolate: 4 sold, 20 kept");
-owned = { hotchocolate: 20, eggnog: 3 };
-check(!mer.isSellable(stack("hotchocolate", 20)) && !mer.isSellable(stack("eggnog", 3)), "20 Hot Chocolate, 3 Eggnog: kept");
-owned = { hotchocolate: 30 };
-check(mer.sellQuantity(stack("hotchocolate", 10)) === 10, "10 in the bag, 20 in the bank: the bag's 10 go");
-owned = { hotchocolate: 25 };
-check(mer.sellQuantity(stack("hotchocolate", 10)) === 5, "10 in the bag, 15 in the bank: 5 go");
+owned = { hotchocolate: 500, eggnog: 40 };
+check(!mer.isSellable(stack("hotchocolate", 500)) && !mer.isSellable(stack("eggnog", 40)), "500 Hot Chocolate, 40 Eggnog: all kept");
+// keep on a stack (a test entry): only the surplus goes - the whole stack went before
+config.merchantRole.sellList.push({ name: "teststack", keep: 20 });
+G.items.teststack = { type: "x" };
+owned = { teststack: 24 };
+check(mer.isSellable(stack("teststack", 24)) && mer.sellQuantity(stack("teststack", 24)) === 4, "a stack of 24 under keep 20: 4 sold, 20 kept");
+owned = { teststack: 20 };
+check(!mer.isSellable(stack("teststack", 20)), "20 under keep 20: kept");
+owned = { teststack: 30 };
+check(mer.sellQuantity(stack("teststack", 10)) === 10, "10 in the bag, 20 in the bank: the bag's 10 go");
+owned = { teststack: 25 };
+check(mer.sellQuantity(stack("teststack", 10)) === 5, "10 in the bag, 15 in the bank: 5 go");
 check(mer.sellQuantity(stack("candycanesword", 1)) === 1 && mer.sellQuantity(stack("snowball", 50)) === 50, "without keep: the whole stack as before");
 
 console.log(failed ? failed + " FAILED" : "all passed");
