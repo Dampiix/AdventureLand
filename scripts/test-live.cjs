@@ -64,6 +64,24 @@ check(s.slots.mainhand.name === "fireblade" && s.slots.mainhand.level === 7 && !
 check(s.items.length === 3 && s.items[1] === null && s.items[0].q === 200 && s.items[2].l === 1, "bag: every slot, empty ones as null, locked marked");
 check(s.journal.length === 2 && s.journal[1][1] === "[party] joined VizPri's party", "the last journal lines");
 
+// the chest before the death (the server's order varies): the death that follows names it; one chest per death
+NOW += 2000;
+live.onDrop({ id: "c4", x: 10, y: 10 });
+NOW += 300;
+parent.__botLastTarget.m4 = { mtype: "bscorpion" };
+live.onDeath({ id: "m4" });
+live.onOpened({ id: "c4", opener: "VizWar", gold: 77, items: [] });
+NOW += 2000;
+parent.__botLastTarget.m5 = { mtype: "arcticbee" };
+live.onDeath({ id: "m5" });
+NOW += 100;
+live.onDrop({ id: "c5" });
+live.onDrop({ id: "c6" }); // a second chest right after: the death is used up
+live.onOpened({ id: "c5", opener: "VizWar", gold: 5, items: [] });
+live.onOpened({ id: "c6", opener: "VizWar", gold: 6, items: [] });
+const order = live.snapshot().drops;
+check(order[2].from === "bscorpion" && order[2].gold === 77, "a chest before its death: the death that follows names it");
+check(order[1].from === "arcticbee" && order[0].from === null, "one chest per death: the second chest stays without a monster");
 // the file: <cwd>/live/VizWar.json, valid JSON, no temp file left
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "live-"));
 const cwd = process.cwd();
@@ -72,7 +90,7 @@ try { live.tick(); } finally { process.chdir(cwd); }
 const file = path.join(tmp, "live", "VizWar.json");
 let parsed = null;
 try { parsed = JSON.parse(fs.readFileSync(file, "utf8")); } catch (e) { /* checked */ }
-check(parsed && parsed.name === "VizWar" && parsed.drops.length === 2, "tick() writes live/VizWar.json");
+check(parsed && parsed.name === "VizWar" && parsed.drops.length === 5, "tick() writes live/VizWar.json");
 check(!fs.existsSync(file + ".tmp"), "no temp file left behind");
 fs.rmSync(tmp, { recursive: true, force: true });
 

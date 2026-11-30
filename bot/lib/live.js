@@ -63,8 +63,19 @@ module.exports = function createLive(config, util, opts) {
         const noted = parent.__botLastTarget ? parent.__botLastTarget[d.id] : null;
         const mtype = (e && e.type === "monster" && e.mtype) || (noted && noted.mtype) || null;
         if (!mtype) return;
-        deaths.push({ t: now(), mtype: mtype, x: e ? e.x : null, y: e ? e.y : null, map: character.map });
+        const death = { t: now(), mtype: mtype, x: e ? e.x : null, y: e ? e.y : null, map: character.map };
+        deaths.push(death);
         while (deaths.length > 30) deaths.shift();
+        // The chest may come first (tested 2026-11-30: 4 of 5 gscorpion chests had no monster): a chest without one,
+        // dropped in the last DEATH_MATCH_MS, gets this monster - the closest by place when both are known.
+        let best = null, bestScore = Infinity;
+        Object.keys(chests).forEach(function (id) {
+            const c = chests[id];
+            if (c.mtype || death.t - c.t > DEATH_MATCH_MS || c.map !== death.map) return;
+            const score = c.x != null && death.x != null ? Math.hypot(c.x - death.x, c.y - death.y) : 1e6 + (death.t - c.t);
+            if (score < bestScore) { best = c; bestScore = score; }
+        });
+        if (best) best.mtype = mtype;
     }
     function onDrop(d) {
         if (!d || !d.id) return;
@@ -76,7 +87,8 @@ module.exports = function createLive(config, util, opts) {
             const score = x.x != null && d.x != null ? Math.hypot(x.x - d.x, x.y - d.y) : 1e6 + (t - x.t);
             if (score < bestScore) { best = x; bestScore = score; }
         });
-        chests[d.id] = { t: t, mtype: best ? best.mtype : null };
+        if (best) deaths.splice(deaths.indexOf(best), 1); // one chest per death
+        chests[d.id] = { t: t, mtype: best ? best.mtype : null, x: d.x != null ? d.x : null, y: d.y != null ? d.y : null, map: character.map };
         Object.keys(chests).forEach(function (id) { if (t - chests[id].t > 15 * 60 * 1000) delete chests[id]; });
     }
     function onOpened(d) {
