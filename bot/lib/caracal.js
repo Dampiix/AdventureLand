@@ -55,6 +55,15 @@ module.exports = function createCaracal(config, util) {
         const req = getS(key);
         if (!req || req.done) return null;
         if (req.to === hereName()) { req.done = Date.now(); setS(key, req); return "here"; }
+        // An old request nobody did (v1.240.63: one from a merchant-only test sent the whole team's first start to EU III):
+        // dropped - the Ponty round asks again every 3 min while it really wants to go somewhere.
+        if (req.at && Date.now() - req.at > 5 * 60 * 1000) {
+            req.done = Date.now();
+            req.expired = true;
+            setS(key, req);
+            log("hop to " + req.to + " requested " + Math.round((Date.now() - req.at) / 60000) + " min ago - dropped", "white");
+            return "expired";
+        }
         req.done = Date.now(); // before the restart: the new process must not hop again
         if (!realmKey(req.to) || !knownRealm(realmKey(req.to))) {
             req.failed = true;

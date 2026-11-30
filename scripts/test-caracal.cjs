@@ -55,14 +55,16 @@ delete globalThis.parent; delete globalThis.get; delete globalThis.set;
     globalThis.character = { name: "VizMerch" };
     const merch = createCaracal(config, util);
     check(merch.hopCheck() === null && deploys.length === 0, "hop: nothing requested, nothing done");
-    store["bot_hop_request:VizMerch"] = { id: "1:EU III", to: "EU III", at: 1 };
+    store["bot_hop_request:VizMerch"] = { id: "1:EU III", to: "EU III", at: Date.now() };
     check(merch.hopCheck() === "hop" && deploys[0] === "VizMerch@SR_EUIII", "hop: the merchant restarts itself on EU III (" + deploys.join() + ")");
     check(store["bot_hop_request:VizMerch"].done > 0, "hop: marked done before the restart (the new process does not hop again)");
     check(merch.hopCheck() === null && deploys.length === 1, "hop: a done request is not repeated");
-    store["bot_hop_request:VizMerch"] = { id: "2:EU IV", to: "EU IV", at: 2 };
+    store["bot_hop_request:VizMerch"] = { id: "2:EU IV", to: "EU IV", at: Date.now() };
     check(merch.hopCheck() === "here" && deploys.length === 1, "hop: already on the target - only marked done");
-    store["bot_hop_request:VizMerch"] = { id: "3:XX I", to: "XX I", at: 3 };
+    store["bot_hop_request:VizMerch"] = { id: "3:XX I", to: "XX I", at: Date.now() };
     check(merch.hopCheck() === "failed" && deploys.length === 1 && store["bot_hop_request:VizMerch"].failed, "hop: an unknown server is given up, no restart (caracAL would fall back to EU I)");
+    store["bot_hop_request:VizMerch"] = { id: "4:EU III", to: "EU III", at: Date.now() - 30 * 60000 };
+    check(merch.hopCheck() === "expired" && deploys.length === 1 && store["bot_hop_request:VizMerch"].done, "hop: a request older than 5 min is dropped, no restart");
 
     globalThis.character = { name: "VizPri" };
     deploys.length = 0;
@@ -122,11 +124,13 @@ delete globalThis.parent; delete globalThis.get; delete globalThis.set;
     delete globalThis.top; delete globalThis.parent; delete globalThis.get; delete globalThis.set; delete globalThis.character;
 }
 
-// 2) the entry: slots from the fake server, bot_main at global scope
+// 2) the entry: slots prefetched in parallel (v1.240.63), bot_main at global scope
 const slots = {
-    bot_main: 'const LIB = require_code("bot_lib");\nvar MAIN_VALUE = LIB.twice(21);\nfunction on_cm(n, d) { return "cm:" + n; }',
+    bot_main: 'const LIB = require_code("bot_lib");\nconst CLS = { warrior: "bot_cls" };\nvar MAIN_VALUE = LIB.twice(21) + require_code(CLS.warrior).one;\nfunction on_cm(n, d) { return "cm:" + n; }',
     bot_lib: 'const inner = require_code("bot_inner");\nmodule.exports = { twice: function (x) { return inner.mul(x, 2); } };',
-    bot_inner: 'exports.mul = function (a, b) { return a * b; };',
+    bot_inner: 'exports.mul = function (a, b) { return a * b; };\nexports.who = function () { return character.name; };',
+    bot_cls: 'module.exports = { one: 0 };',
+    bot_late: 'module.exports = 7;',
 };
 const requests = [];
 function FakeXHR() {}
@@ -136,6 +140,7 @@ FakeXHR.prototype.send = function () {
     const name = decodeURIComponent((/name=([^&]*)/.exec(this.url) || [])[1] || "");
     this.status = slots[name] ? 200 : 404;
     this.responseText = slots[name] || "";
+    if (this.async) { const self = this; setTimeout(function () { self.onload && self.onload(); }, 5); }
 };
 const logs = [];
 // Like caracAL's runner (src/CharacterThread.js make_context): a jsdom window whose Function is Node's (outer realm), and
@@ -144,20 +149,23 @@ const ctx = { XMLHttpRequest: FakeXHR, safe_log: function (t) { logs.push(t); },
     require_code: function () { throw new Error("module is not defined"); } };
 vm.createContext(ctx);
 ctx.eval = function (code) { return vm.runInContext(code, ctx); };
-slots.bot_inner += '\nexports.who = function () { return character.name; };';
 vm.runInContext(fs.readFileSync(path.join(root, "headless", "caracal", "bot.js"), "utf8"), ctx);
-check(ctx.MAIN_VALUE === 42, "bot_main ran, its require_code chain bot_lib -> bot_inner works (" + ctx.MAIN_VALUE + ")");
-let who = null;
-try { who = vm.runInContext('require_code("bot_inner").who()', ctx); } catch (e) { who = "threw: " + e.message; }
-check(who === "VizMerch", "a required slot sees the runner's globals (character: " + who + ")");
-check(typeof ctx.on_cm === "function" && ctx.on_cm("VizPri") === "cm:VizPri", "bot_main's function declarations are global (on_cm)");
-check(requests.every(function (r) { return r.async === false; }), "slots are fetched synchronously");
-check(requests.length >= 3 && requests.slice(1).every(function (r) { return /xrequire=1/.test(r.url); }) && !/xrequire=1/.test(requests[0].url),
-    "bot_main as plain CODE, required slots with xrequire=1");
-check(logs.some(function (t) { return /loading bot_main for VizMerch/.test(t); }), "entry logs what it loads");
-let threw = null;
-try { vm.runInContext("require_code('bot_missing')", ctx); } catch (e) { threw = e; }
-check(threw && /bot_missing not loaded \(HTTP 404\)/.test(threw.message), "a missing slot fails loudly");
-
-console.log(failed ? failed + " FAILED" : "all ok");
-process.exit(failed ? 1 : 0);
+setTimeout(function () {
+    check(ctx.MAIN_VALUE === 42, "bot_main ran, its require_code chain bot_lib -> bot_inner and the class slot work (" + ctx.MAIN_VALUE + ")");
+    const before = requests.length;
+    check(requests.every(function (r) { return r.async; }), "every slot came prefetched in parallel - no synchronous fetch (" + requests.length + " requests)");
+    check(["bot_main", "bot_lib", "bot_inner", "bot_cls"].every(function (n) { return requests.some(function (r) { return r.url.indexOf("name=" + n + "&") >= 0; }); }),
+        "the scan found require_code(\"...\") names and the class slot value");
+    check(!/xrequire=1/.test(requests[0].url) && requests.slice(1).every(function (r) { return /xrequire=1/.test(r.url); }), "bot_main as plain CODE, required slots with xrequire=1");
+    let who = null;
+    try { who = vm.runInContext('require_code("bot_inner").who()', ctx); } catch (e) { who = "threw: " + e.message; }
+    check(who === "VizMerch", "a required slot sees the runner's globals (character: " + who + ")");
+    check(typeof ctx.on_cm === "function" && ctx.on_cm("VizPri") === "cm:VizPri", "bot_main's function declarations are global (on_cm)");
+    check(logs.some(function (t) { return /3 slots prefetched in .* loading bot_main for VizMerch/.test(t); }), "entry logs what it loaded (" + logs.join(" | ") + ")");
+    check(vm.runInContext('require_code("bot_late")', ctx) === 7 && requests.length === before + 1 && requests[before].async === false, "a slot the scan missed still loads (synchronous fallback)");
+    let threw = null;
+    try { vm.runInContext("require_code('bot_missing')", ctx); } catch (e) { threw = e; }
+    check(threw && /bot_missing not loaded \(HTTP 404\)/.test(threw.message), "a missing slot fails loudly");
+    console.log(failed ? failed + " FAILED" : "all ok");
+    process.exit(failed ? 1 : 0);
+}, 200);
