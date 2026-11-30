@@ -3,7 +3,7 @@
 One bot for a whole Adventure Land team: up to three fighters and one merchant, all running the same code.
 The fighters farm, hunt bosses and level up; the merchant supplies them, sells, banks, trades with other players and upgrades their gear.
 
-> **Version:** `1.239.5-pilot` (branch `gear-plan-v3`: gear plan v3 - ladders, the old chains removed) (`bot/config.js` → `version`) · **Teams:** `Dmpx…` (main account) and `Viz…` (second account) · **Code:** `bot/` → in-game CODE slots 20–44
+> **Version:** `1.240.60-pilot` (`bot/config.js` → `version`) · **Teams:** `Dmpx…` (main account) and `Viz…` (second account) · **Code:** `bot/` → in-game CODE slots 20–44
 
 ## Repository
 
@@ -15,7 +15,8 @@ The fighters farm, hunt bosses and level up; the merchant supplies them, sells, 
 | [`docs/gear-catalog/`](docs/gear-catalog/) | Item data for the gear catalog |
 | [`docs/snapshots/`](docs/snapshots/) | Account snapshots (levels, gear, gold) and stats pictures over time |
 | [`docs/research/`](docs/research/) | Comparisons with other bots |
-| [`docs/headless/`](docs/headless/) | Plan for an own headless client |
+| [`docs/headless/`](docs/headless/) | Headless plan (caracAL path) and studies |
+| [`headless/caracal/`](headless/caracal/) | caracAL entry file (`bot.js`), started by `scripts/caracal.mjs` |
 | [`docs/architecture/`](docs/architecture/) | The modular rebuild: module plan (`module-plan.md`), one document per stage (`stage-*.md`), the team view (`team-view.md`), the upgrade strategy plan (`upgrade-strategy.md`, draft) and the interactive module map (`module-map.html`) |
 
 File paths in this README are relative to `bot/` unless they start with another folder.
@@ -130,6 +131,20 @@ Saving a slot does not change running code. Reload each character:
 
 1. **Members first** (in party: the other fighters), then about 10 s later **the leader**. Reloading the leader does **not** reload running members.
 2. **The merchant** only when it is idle: no trade trip, no Ponty round, empty upgrade queue. Check that `get("bot_trade_trip:<merchant>")` and `get("bot_ponty_round:<merchant>")` are `null` and `character.q` is empty.
+
+### Headless with caracAL (in progress)
+
+Since v1.240.60 the bot can also run headless under [caracAL](https://github.com/numbereself/caracAL) (plan and phases: [`docs/headless/PLAN.md`](docs/headless/PLAN.md)). caracAL runs one local entry file per character, [`headless/caracal/bot.js`](headless/caracal/bot.js); it loads the same CODE slots from the server (so `deploy-bot.mjs` stays the way to ship code) with its own `require_code`, because caracAL's `eval` runs at global scope and the game's `require_code` fails there.
+
+`util.underCaracal()` (true only when `parent.caracAL` exists) is the one switch. Under caracAL: caracAL starts every character from its `config.js`, so no `start_character`, watchdog, hop watcher or leader rescue; the market query uses the full address and the auth cookie. The Steam / browser client is unchanged.
+
+```powershell
+node scripts/caracal.mjs start
+node scripts/caracal.mjs status
+node scripts/caracal.mjs stop
+```
+
+`start` copies the entry to `<caracAL>/CODE/viz/bot.js` and starts caracAL in the background (log `<caracAL>/logs/run.log`); `stop` also ends the node processes a stopped caracAL leaves behind. The caracAL folder is `CARACAL_DIR`, else `D:\AdventureLand-headless\caracAL`; its `config.js` holds the session key and the characters (script `viz/bot.js`) and stays outside the repo. A character runs either in caracAL or in Steam, never both. Test: `node scripts/test-caracal.cjs`.
 
 ## 3. Config switches you will use
 

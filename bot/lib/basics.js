@@ -32,7 +32,14 @@ function teamCycle(route, speedup) {
     return Math.max(kill / (speedup || 1), spawn);
 }
 
+// Headless (docs/headless/PLAN.md, v1.240.60): true when the bot runs under caracAL (the real game client in Node) -
+// caracAL puts its own object on the game window. The Steam / browser client never has it.
+function underCaracal() {
+    try { return typeof parent !== "undefined" && !!parent && !!parent.caracAL; } catch (e) { return false; }
+}
+
 module.exports = {
+    underCaracal: underCaracal,
     quiet: quiet,
     errReason: errReason,
     goldAmount: goldAmount,

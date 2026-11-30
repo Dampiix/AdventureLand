@@ -313,6 +313,13 @@ function startBot() {
     // leader's last heartbeat as its home (util.teamServer) - started together with the leader
     // after a move to another server, it would have read the old server and hopped back.
     BOT_UTIL.heartbeat();
+    // Under caracAL (headless, v1.240.60) caracAL starts and restarts every character from its own config, and there are
+    // no bot windows to watch or reopen: no start_character, watchdog, merchant hop or leader rescue there (later: hops
+    // through parent.caracAL.deploy). The Steam / browser client is unchanged.
+    if (BOT_UTIL.underCaracal()) {
+        BOT_UTIL.log("bot", "running under caracAL (headless): caracAL starts the team; no watchdog, hop watcher or leader rescue", "white");
+        return;
+    }
     if (character.name === BOT_CONFIG.leader) startTeam();
     // A solo fighter (mode solo: outside the team, or a team member the player started) brings the merchant along
     // (2026-11-18: the rogue alone had no merchant after its window was closed); already running is fine.

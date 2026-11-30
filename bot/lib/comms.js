@@ -51,7 +51,8 @@ module.exports = function createComms(config, util) {
         } catch (x) { return null; }
     }
     function viaServer(to, type, msg) {
-        return send_cm(to, msg).catch(function (e) {
+        // Promise.resolve (v1.240.60): caracAL's send_cm returns undefined (no promise) - the .catch threw there.
+        return Promise.resolve(send_cm(to, msg)).catch(function (e) {
             util.log("comms", "send " + type + " to " + to + " failed: " + util.errReason(e), "red");
         });
     }

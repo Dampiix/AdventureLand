@@ -20,7 +20,15 @@ module.exports = function install(mer, deps) {
     function readTrip() { try { return get(mer.TRIP_KEY) || null; } catch (e) { return null; } }
     function saveTrip(t) { try { set(mer.TRIP_KEY, t || null); } catch (e) { /* storage unavailable */ } }
     async function pullMerchants() {
-        const r = await parent.fetch("/api/pull_merchants", { method: "POST", headers: { "Content-Type": "application/json; charset=utf-8" }, body: "{}" });
+        // Under caracAL (v1.240.60) the page's fetch is Node's: no base URL and no cookies, so there the full address and the
+        // auth cookie by hand. The Steam / browser client keeps the relative address with its own cookie, unchanged.
+        const headers = { "Content-Type": "application/json; charset=utf-8" };
+        let url = "/api/pull_merchants";
+        if (util.underCaracal && util.underCaracal()) {
+            url = "https://adventure.land/api/pull_merchants";
+            if (parent.user_id && parent.user_auth) headers.Cookie = "auth=" + parent.user_id + "-" + parent.user_auth;
+        }
+        const r = await parent.fetch(url, { method: "POST", headers: headers, body: "{}" });
         const data = await r.json();
         const m = ((data && data.infs) || []).find(function (x) { return x && x.type === "merchants"; });
         return (m && m.chars) || [];

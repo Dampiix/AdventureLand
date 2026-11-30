@@ -32,6 +32,7 @@ module.exports = {
     noAreaNear: monsterRules.noAreaNear,
     setNoAreaHook: monsterRules.setNoAreaHook,
     teamCycle: basics.teamCycle,
+    underCaracal: basics.underCaracal,
     deriveTeam: team.deriveTeam,
     shortName: names.shortName,
     daisyPos: walking.daisyPos,
