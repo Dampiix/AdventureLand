@@ -159,6 +159,6 @@ own processes, `run.pid`, restart of either, stop by process tree, status with m
 with defaults, `headless/web/server.mjs` (Node's own modules only, private addresses only, read only) with the first page
 `headless/web/index.html` (the report live every 10 s, cards per character, run facts, warnings; light/dark, phone width).
 `scripts/caracal-report.mjs` gives the run as data (`collect`) besides the text. Tested live: stop of the older run,
-start, page over localhost and the home network address, phone layout, stop through the launcher (nothing left), start
+start, page over localhost and the home network address, the player's phone in the WLAN (works), stop through the launcher (nothing left), start
 again. Measured: 18 processes, ~1.7 GB private memory with supervisor and web server. Not tested yet: the Linux path
 (process groups, `ps`) - on the box. Tests: `node scripts/test-headless-run.mjs`.
