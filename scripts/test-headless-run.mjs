@@ -57,6 +57,16 @@ const pri = data && data.characters[0];
 check(pri && pri.name === "VizPri" && pri.server === "EU IV" && pri.doing === "gscorpion" && pri.hp === 0.8, "the leader's card data: server, farm target, HP");
 check(!/US_abcdefghij/.test(rep.text) && !/log_in/.test(rep.text), "the session key never reaches the web app");
 check((await get("/api/health")).status === 200, "GET /api/health");
+// phase B: the bots' state files
+const liveEmpty = JSON.parse((await get("/api/live")).text);
+check(Array.isArray(liveEmpty.characters) && liveEmpty.characters.length === 0, "GET /api/live without a live folder: no characters");
+mkdirSync(path.join(dir, "live"));
+writeFileSync(path.join(dir, "live", "VizWar.json"), JSON.stringify({ name: "VizWar", level: 75, drops: [] }));
+writeFileSync(path.join(dir, "live", "VizPri.json"), JSON.stringify({ name: "VizPri", level: 72, drops: [] }));
+writeFileSync(path.join(dir, "live", "VizMage.json.tmp"), "{ half");
+writeFileSync(path.join(dir, "live", "VizMerch.json"), "{ half written");
+const liveData = JSON.parse((await get("/api/live")).text);
+check(liveData.characters.map((c) => c.name).join() === "VizPri,VizWar", "GET /api/live: the state files sorted by name; temp and unreadable files skipped");
 check((await get("/nope")).status === 404, "unknown path: 404");
 check((await get("/api/report", { method: "POST" })).status === 405, "POST: refused (read only in phase A)");
 

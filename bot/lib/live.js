@@ -1,0 +1,158 @@
+// =====================================================================
+// lib/live.js - the character's live state for the web app (docs/headless/WEBAPP.md phase B, v1.240.67).
+// Under caracAL only (main.js starts it there; the Steam client can't write files): every 5 s <caracAL>/live/<name>.json
+// with what the web app shows - level and XP with XP per hour and the time to the next level, gold, HP/MP, where, what the
+// bot does (status, farm target, team goal, event, manual mode), worn gear, the bag, the last drops we looted and the
+// last journal lines. Written to a temp file and renamed, so the web server never reads half a file.
+// Drops: a chest carries no monster, so the monster that died closest to it in the second before is taken
+// ("death" + "drop"); "chest_opened" gives the items with us as looter, and the gold when we opened it.
+// Nothing here acts in the game; it only reads.
+// =====================================================================
+
+const game = require("./game.js");
+
+const WRITE_MS = 5000;
+const XP_WINDOW_MS = 60 * 60 * 1000;   // XP per hour over the last hour
+const DROPS_KEEP = 50;
+const JOURNAL_KEEP = 30;
+const DEATH_MATCH_MS = 1500;           // a chest dropped this soon after a death near it is that monster's
+
+module.exports = function createLive(config, util, opts) {
+    opts = opts || {};
+    const me = character.name;
+    const now = opts.now || function () { return Date.now(); };
+    const startedAt = now();
+    const xpSamples = [];                // [t, gained so far]
+    let gained = 0, lastXp = null, lastLevel = null, lastMax = null;
+    const deaths = [];                   // recent monster deaths { t, mtype, x, y, map }
+    const chests = {};                   // chest id -> { t, mtype }
+    const drops = [];                    // { t, from, items: [{ name, level, q }], gold }
+    const opened = [];                   // [t, gold] chests we opened (kills / gold per hour)
+
+    // XP gained across level-ups: a level-up adds what was left of the old level.
+    function sampleXp() {
+        const t = now(), xp = character.xp || 0, lvl = character.level || 0;
+        if (lastXp !== null) {
+            if (lvl === lastLevel && xp >= lastXp) gained += xp - lastXp;
+            else if (lvl > lastLevel) gained += Math.max(0, (lastMax || 0) - lastXp) + xp;
+        }
+        lastXp = xp; lastLevel = lvl; lastMax = character.max_xp || lastMax;
+        xpSamples.push([t, gained]);
+        while (xpSamples.length && t - xpSamples[0][0] > XP_WINDOW_MS) xpSamples.shift();
+    }
+    function xpPerHour() {
+        if (xpSamples.length < 2) return null;
+        const a = xpSamples[0], b = xpSamples[xpSamples.length - 1];
+        const ms = b[0] - a[0];
+        return ms >= 5 * 60 * 1000 ? (b[1] - a[1]) * 3600000 / ms : null; // at least 5 min of samples
+    }
+
+    // The game's "death" comes after the client removed the monster: its type from the fighter's target notes
+    // (combat/fighter.js, __botLastTarget, every tick), or from the entity while it is still there.
+    function onDeath(d) {
+        if (!d || !d.id) return;
+        const e = parent.entities ? parent.entities[d.id] : null;
+        const noted = parent.__botLastTarget ? parent.__botLastTarget[d.id] : null;
+        const mtype = (e && e.type === "monster" && e.mtype) || (noted && noted.mtype) || null;
+        if (!mtype) return;
+        deaths.push({ t: now(), mtype: mtype, x: e ? e.x : null, y: e ? e.y : null, map: character.map });
+        while (deaths.length > 30) deaths.shift();
+    }
+    function onDrop(d) {
+        if (!d || !d.id) return;
+        const t = now();
+        let best = null, bestScore = Infinity;
+        deaths.forEach(function (x) {
+            if (t - x.t > DEATH_MATCH_MS || x.map !== character.map) return;
+            // closest by place when both are known, else the latest death
+            const score = x.x != null && d.x != null ? Math.hypot(x.x - d.x, x.y - d.y) : 1e6 + (t - x.t);
+            if (score < bestScore) { best = x; bestScore = score; }
+        });
+        chests[d.id] = { t: t, mtype: best ? best.mtype : null };
+        Object.keys(chests).forEach(function (id) { if (t - chests[id].t > 15 * 60 * 1000) delete chests[id]; });
+    }
+    function onOpened(d) {
+        if (!d || !d.id) return;
+        const t = now();
+        const c = chests[d.id];
+        delete chests[d.id];
+        const mine = (d.items || []).filter(function (i) { return i && i.looter === me; })
+            .map(function (i) { return { name: i.name, level: i.level || 0, q: i.q || 1 }; });
+        const gold = d.opener === me && d.gold ? Math.round(d.gold) : 0;
+        if (d.opener === me) { opened.push([t, gold]); while (opened.length && t - opened[0][0] > XP_WINDOW_MS) opened.shift(); }
+        if (!mine.length && !gold) return;
+        drops.push({ t: t, from: c ? c.mtype : null, items: mine, gold: gold });
+        while (drops.length > DROPS_KEEP) drops.shift();
+    }
+
+    function slots() {
+        const out = {};
+        Object.keys(character.slots || {}).forEach(function (s) {
+            const it = character.slots[s];
+            if (!it || /^trade\d+$/.test(s)) return;
+            out[s] = { name: it.name, level: it.level || 0, stat: it.stat_type || null, p: it.p || null };
+        });
+        return out;
+    }
+    function bag() {
+        return (character.items || []).map(function (i) { return i ? { name: i.name, level: i.level || 0, q: i.q || 1, p: i.p || null, l: i.l ? 1 : 0 } : null; });
+    }
+    function journal() {
+        try { return (get("bot_journal:" + me) || []).slice(-JOURNAL_KEEP); } catch (e) { return []; }
+    }
+
+    function snapshot() {
+        const entry = opts.entry ? opts.entry() : null;
+        const b = (entry && entry.bot) || {};
+        const opt = function (fn) { try { return fn ? fn() : null; } catch (e) { return null; } };
+        const xph = xpPerHour();
+        const t = now();
+        const hourChests = opened.filter(function (o) { return t - o[0] <= XP_WINDOW_MS; });
+        const span = Math.min(XP_WINDOW_MS, t - startedAt);
+        return {
+            name: me, ctype: character.ctype, role: entry ? entry.role : null, version: config.version, at: t, startedAt: startedAt,
+            server: parent.server_region + " " + parent.server_identifier, map: character.map, x: Math.round(character.x), y: Math.round(character.y),
+            level: character.level, xp: character.xp, max_xp: character.max_xp, xpPerHour: xph,
+            levelUpInMs: xph && xph > 0 ? Math.round((character.max_xp - character.xp) / xph * 3600000) : null,
+            gold: character.gold, hp: character.hp, max_hp: character.max_hp, mp: character.mp, max_mp: character.max_mp, rip: !!character.rip,
+            party: character.party || null,
+            status: opt(b.status), farm: opt(b.farm), goal: opt(b.goal), event: opt(b.event), manual: !!opt(b.manual),
+            slots: slots(), items: bag(), isize: character.isize, esize: character.esize,
+            drops: drops.slice().reverse(),
+            chests: { count: hourChests.length, gold: hourChests.reduce(function (s, o) { return s + o[1]; }, 0), spanMs: span },
+            journal: journal(),
+        };
+    }
+
+    // Under caracAL the runner has Node's require: the file lands in <caracAL>/live (caracAL's working folder).
+    function write(data) {
+        const fs = require("fs"), path = require("path");
+        const dir = path.resolve("live");
+        try { fs.mkdirSync(dir, { recursive: true }); } catch (e) { /* exists */ }
+        const file = path.join(dir, me + ".json"), tmp = file + ".tmp";
+        const text = JSON.stringify(data);
+        fs.writeFileSync(tmp, text);
+        try { fs.renameSync(tmp, file); } catch (e) { fs.writeFileSync(file, text); } // a reader holding the file on Windows
+    }
+
+    function tick() {
+        sampleXp();
+        write(snapshot());
+    }
+    function start() {
+        try {
+            game.onSocket("death", "LiveDeath", function (d) { try { onDeath(d); } catch (e) { /* live only */ } });
+            game.onSocket("drop", "LiveDrop", function (d) { try { onDrop(d); } catch (e) { /* live only */ } });
+            game.onSocket("chest_opened", "LiveOpened", function (d) { try { onOpened(d); } catch (e) { /* live only */ } });
+        } catch (e) { util.log("live", "no socket listeners: " + util.errReason(e), "orange"); }
+        let failedAt = 0;
+        setInterval(function () {
+            try { tick(); } catch (e) {
+                if (now() - failedAt > 10 * 60 * 1000) { failedAt = now(); util.log("live", "state file not written: " + util.errReason(e), "orange"); }
+            }
+        }, WRITE_MS);
+        util.log("live", "state for the web app every " + WRITE_MS / 1000 + " s (live/" + me + ".json)", "white");
+    }
+
+    return { start: start, snapshot: snapshot, tick: tick, onDeath: onDeath, onDrop: onDrop, onOpened: onOpened, sampleXp: sampleXp, xpPerHour: xpPerHour };
+};

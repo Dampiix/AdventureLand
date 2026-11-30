@@ -140,7 +140,7 @@ platform-independent.
 | Phase | Content | Done when |
 |---|---|---|
 | **A Package** ✅ 2026-11-30 | `headless/run.mjs` (start/stop/status/foreground, `headless.json`, process tree), `caracal.mjs` and the `.bat` files on top of it, plus a first web page (the report, live) so both start as one from the start; PowerShell only where Windows needs it (leftover clean-up, memory) | start/stop/status work on the PC; the same files run under Linux (tested on the box) |
-| **B Live data** | `lib/live.js` in the bots (under caracAL), drop log | `live/*.json` correct for all four |
+| **B Live data** ✅ 2026-11-30 | `lib/live.js` in the bots (under caracAL), drop log | `live/*.json` correct for all four |
 | **C Web app: watching** | server + Overview, Character, Drops pages, report data | the player watches the team from the phone in the WLAN |
 | **D Live settings** | `bot_live_settings`, the overlay in `config.js`, `set`/`clear` commands, the whitelist; Control page | a farm target set in the web app applies at once and survives a restart |
 | **E Monsters and items** | the model values per monster, the Monsters and Items pages, `drops.wish` | farm target from the monster page; an item as farm goal |
@@ -162,3 +162,8 @@ with defaults, `headless/web/server.mjs` (Node's own modules only, private addre
 start, page over localhost and the home network address, the player's phone in the WLAN (works), stop through the launcher (nothing left), start
 again. Measured: 18 processes, ~1.7 GB private memory with supervisor and web server. Not tested yet: the Linux path
 (process groups, `ps`) - on the box. Tests: `node scripts/test-headless-run.mjs`.
+
+**Phase B, 2026-11-30 (v1.240.67):** `bot/lib/live.js` (started by main.js under caracAL only) writes `live/<name>.json`
+every 5 s; the web server serves the files as `/api/live`. Drops get their monster from the fighter's target notes
+(`__botLastTarget`, the death event comes after the client removed the monster) and the chest that drops within 1.5 s.
+Tests: `node scripts/test-live.cjs`, `/api/live` in `scripts/test-headless-run.mjs`.

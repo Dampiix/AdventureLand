@@ -100,7 +100,7 @@ function moduleView(ctx, names) {
 function publishTeamEntry(ctx, me) {
     const opt = function (fn) { try { return fn(); } catch (e) { return null; } };
     const fighter = me.role !== "merchant";
-    ctx.teamView.publish({
+    ctx.teamEntry = { // kept for lib/live.js (the web app's state file under caracAL, v1.240.67)
         name: character.name, ctype: character.ctype, version: BOT_CONFIG.version,
         role: !fighter ? "merchant" : !(ctx.party && ctx.party.enabled) ? "solo" : ctx.party.isLeader ? "leader" : "member",
         game: function () { return character; },
@@ -118,7 +118,8 @@ function publishTeamEntry(ctx, me) {
         },
         // Messages from a teammate in our client, handed over directly (team view step 2, lib/comms.js).
         actions: { deliver: function (msg, from) { botComms.receive(msg, from); } },
-    });
+    };
+    ctx.teamView.publish(ctx.teamEntry);
     setTimeout(function () {
         const seen = ctx.teamView.members().map(function (e) { return e.name; });
         BOT_UTIL.log("party", "team view: " + seen.length + " in this client (" + seen.join(", ") + ")", "white");
@@ -319,6 +320,9 @@ function startBot() {
     if (BOT_UTIL.underCaracal()) {
         BOT_UTIL.log("bot", "running under caracAL (headless): caracAL starts the team", "white");
         BOT_UTIL.createCaracal(BOT_CONFIG, BOT_UTIL).start(handle_command);
+        // The web app's state file (v1.240.67, docs/headless/WEBAPP.md phase B): live/<name>.json every 5 s.
+        try { BOT_UTIL.createLive(BOT_CONFIG, BOT_UTIL, { entry: function () { return ctx.teamEntry; } }).start(); }
+        catch (e) { BOT_UTIL.log("live", "not started: " + BOT_UTIL.errReason(e), "orange"); }
         return;
     }
     if (character.name === BOT_CONFIG.leader) startTeam();
