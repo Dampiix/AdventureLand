@@ -64,6 +64,8 @@ module.exports = function createLiveModel(config, util, opts) {
                 abilities: Object.keys(def.abilities || {}),
                 map: map, baseGold: base,
                 killsPerHour: kills ? Math.round(kills) : null,
+                // a kill faster than the walk to the next target: walking and respawns decide, the numbers are an upper bound
+                walkLimited: !!(dps > 0 && def.hp && def.hp / dps < KILL_EXTRA_S),
                 xpPerHour: kills && def.xp > 0 ? Math.round(kills * def.xp) : null,
                 goldPerKill: gpk ? Math.round(gpk) : null,
                 goldPerHour: kills && gpk ? Math.round(kills * gpk) : null,

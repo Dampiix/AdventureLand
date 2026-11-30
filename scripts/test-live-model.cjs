@@ -47,6 +47,7 @@ check(out.monsters.dryad.ok === false && out.monsters.dryad.why === "abilities: 
     "the bot's own check says no (abilities); no base gold known: no gold/h");
 check(out.monsters.goo.ok === false && /spot taken/.test(out.monsters.goo.why) && out.monsters.goo.map === "main" && out.monsters.goo.baseGold === 2,
     "an objection (spots taken) counts too; the hidden map's base gold is not used");
+check(out.monsters.goo.walkLimited === true && g.walkLimited === false, "a monster killed faster than the walk to the next one (goo): walking-limited; gscorpion: damage-limited");
 const noTeam = createLiveModel({}, util, { targeting: () => targeting, teamStats: () => null }).build();
 check(noTeam.teamDps === 100, "no team stats yet: the leader's own");
 

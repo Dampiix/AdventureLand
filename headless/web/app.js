@@ -326,8 +326,9 @@
       var A = monsters[a], B = monsters[b];
       if (monFilter.sort === "name") return A.name.localeCompare(B.name) || a.localeCompare(b);
       if (monFilter.sort === "xp") return (A.xp || 0) - (B.xp || 0);
-      if (monFilter.sort === "gph") return ((md(b) || {}).goldPerHour || -1) - ((md(a) || {}).goldPerHour || -1);
-      if (monFilter.sort === "xph") return ((md(b) || {}).xpPerHour || -1) - ((md(a) || {}).xpPerHour || -1);
+      var est = function (k, f) { var x = md(k) || {}; return x[f] ? (x.walkLimited ? x[f] / 2 : x[f]) : -1; }; // walking-limited: an upper bound, ranked at half
+      if (monFilter.sort === "gph") return est(b, "goldPerHour") - est(a, "goldPerHour");
+      if (monFilter.sort === "xph") return est(b, "xpPerHour") - est(a, "xpPerHour");
       return (A.hp || 0) - (B.hp || 0);
     });
     var filters = "<div class='filters' style='margin-top:12px'><input id='m-text' placeholder='name, key or map' value='" + esc(monFilter.text) + "'>" +
@@ -383,8 +384,9 @@
     var badge = x.ok ? "<span class='safe ok'>✓ safe</span>" : "<span class='safe bad' title='" + esc(x.why || "") + "'>✗ " + esc(shortWhy(x.why)) + "</span>";
     return "<div class='mmodel'>" + badge +
       (x.abilities && x.abilities.length ? "<div class='mabil'>" + x.abilities.map(esc).join(", ") + "</div>" : "") +
-      (x.goldPerHour ? "<div><span class='gold'>" + human(x.goldPerHour) + " gold/h</span></div>" : "") +
-      (x.xpPerHour ? "<div>" + human(x.xpPerHour) + " XP/h · " + human(x.killsPerHour) + " kills/h</div>" : "") +
+      (x.goldPerHour ? "<div><span class='gold'>" + (x.walkLimited ? "≤ " : "") + human(x.goldPerHour) + " gold/h</span></div>" : "") +
+      (x.xpPerHour ? "<div>" + (x.walkLimited ? "≤ " : "") + human(x.xpPerHour) + " XP/h · " + human(x.killsPerHour) + " kills/h</div>" : "") +
+      (x.walkLimited ? "<div class='muted' title='The team kills it faster than it walks to the next one: walking and respawns decide.'>walking-limited</div>" : "") +
       (x.farmedMs ? "<div class='muted'>farmed " + dur(x.farmedMs) + "</div>" : "") + "</div>";
   }
   function shortWhy(w) { w = String(w || "not safe"); return w.length > 38 ? w.slice(0, 36) + "…" : w; }
