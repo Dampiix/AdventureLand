@@ -173,3 +173,5 @@ Tests: `node scripts/test-live.cjs`, `/api/live` in `scripts/test-headless-run.m
 fixed list and the display names from caracAL's newest game data (`/api/names`, read once per version). v1.240.67's
 `live.js` got a cap: no level-up time over 30 days. Checked in the browser at desktop and phone width (no horizontal
 scroll). Tests: `scripts/test-headless-run.mjs` (files, names).
+v1.240.68: the server sends a chest before or after its monster's death - both orders are matched now (before: 4 of 5
+gscorpion chests had no monster; after: 8 of 8).
