@@ -46,6 +46,17 @@ every character over the siblings (covers the leader rescue and "bring the merch
 release/take as files from `scripts/caracal.mjs`. The merchant ran headless ~7 min (bank, compounds, fishing, market) and
 the Steam team was checked unchanged afterwards. Not built: a team view across processes (readers fall back to messages).
 
+**Phase 4 started (2026-11-30 19:30, v1.240.63, whole team under caracAL on the player's PC):** three fixes were needed
+before it ran: (1) loading ~25 slots with synchronous requests took ~15 s per character when all four started (jsdom runs
+each through a worker process) and caracAL restarts a character not loaded after 14 s - the entry now prefetches them in
+parallel (24 slots in ~2 s); (2) an error nobody catches in a timer ended the whole Node process - the entry logs it and
+keeps running, as the browser does; (3) the game's `clone()` threw "type not supported" for every plain object
+(`instanceof Object` against Node's `Object`), inside the draw loop in town, so the merchant never moved - the entry gives the
+game a realm-safe `clone`. Then 5 min without a restart: party formed, leader info over messages, snowman event, magiport,
+the merchant's boss search found phoenix and mvampire, pickups requested. Measured: 1.17 GB for all nine processes
+(characters 205-283 MB each, ~260 MB fixed), CPU 36 % of one core (2.3 % of the 16-thread PC). Open: a 24 h run; the
+merchant's walk cave -> halloween got stuck twice (also in Steam? unchecked).
+
 What the player does: the session key (phase 0), taking characters out of the Steam client for tests (1, 3, 4), buying
 the box and installing Linux once (5, with help).
 
