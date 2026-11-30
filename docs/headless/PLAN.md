@@ -1,6 +1,32 @@
 # Headless client – plan (draft for discussion)
 
-Status: **draft, 2026-11-21. Nothing is built yet.** The decisions marked *open* below are to be agreed with the player first.
+## Update 2026-11-30: the caracAL path (agreed with the player)
+
+The decisions of 2026-11-21 below ("own client, no hidden browser") are replaced by this path. Reasons: the official
+Mainframe can't run our bot (startup times out at 10 % CPU / 192 MiB for four characters, `parent.*` missing - tested
+2026-11-30, 2 free hours used); an ALClient-style protocol client would mean rebuilding the whole CODE API (pathfinding,
+merchant actions); caracAL runs the real game client in Node (jsdom + vm), so our CODE stays almost unchanged
+([caracal-study.md](caracal-study.md)). Oracle Always Free (ARM 4/24) was "out of capacity" in every Frankfurt AD, so we
+develop on the player's PC; the 24/7 box is bought after the measurements (low power wins: Beelink S12 N95 8 GB or
+S12 Pro N100 12 GB).
+
+| Phase | Steps | Done when |
+|---|---|---|
+| **0 Preparation** (player's PC) | caracAL in its own folder outside the repo (`D:\AdventureLand-headless\`); Node 24.22 (caracAL fetches it if missing) + pnpm; the player puts the session key (`show_json(parent.user_id+"-"+parent.user_auth)`) into caracAL's `config.js` himself - never into the repo | `pnpm install` ran, config holds one character |
+| **1 caracAL alone** | the merchant only, a tiny test script (log position and gold every 30 s); the merchant must not be logged in through Steam (pause the bot there / no merchant start by the leader) | login, reconnect work; RAM / CPU per character measured |
+| **2 Bot changes** (repo) | the 9 items of caracal-study.md §6, all behind an "under caracAL" switch so the Steam version keeps working: bundle per character (no `require_code`), `send_cm` promise, no `start_character`, watchdog / hop / leader rescue via `caracAL.deploy`, team view falls back to messages, absolute URL for `pull_merchants`, shared storage keys, chat commands, operations; tests + a deploy target "caracal" | suite green, bundles build |
+| **3 Merchant headless, team in Steam** | config "merchant runs elsewhere" so the leader doesn't start it; pickups / deliveries over messages | a few hours of workshop, bank, sales, deliveries without errors |
+| **4 Whole team headless** (PC) | all four under caracAL, Steam client off; 24 h run (stability, reconnects, hops, events, deaths) + RAM / CPU; a "release" command so the player can log one character in through Steam and give it back | 24 h without manual help |
+| **5 Own hardware** | the player buys the box by the measurements; Ubuntu Server, Node, caracAL + bot as a service (restart after power loss), SSH, status page; move from the PC | runs on the box |
+| **6 Later: own variant** | fork caracAL to run all four in one process (live team view again), then own parts step by step | - |
+
+What the player does: the session key (phase 0), taking characters out of the Steam client for tests (1, 3, 4), buying
+the box and installing Linux once (5, with help).
+
+---
+
+Status of the text below: **draft, 2026-11-21.** Kept for the verified protocol facts; its architecture decisions are
+replaced by the update above.
 
 Goal: run our existing bot (`bot/`, team Viz on EU IV) without the Steam client, 24/7 on a Raspberry Pi or a small rented server, with a web app to watch it, control it and see statistics.
 
