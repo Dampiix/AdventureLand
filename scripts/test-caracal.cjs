@@ -36,13 +36,21 @@ FakeXHR.prototype.send = function () {
     this.responseText = slots[name] || "";
 };
 const logs = [];
-const ctx = vm.createContext({ XMLHttpRequest: FakeXHR, safe_log: function (t) { logs.push(t); }, character: { name: "VizMerch" },
-    require_code: function () { throw new Error("module is not defined"); } });
+// Like caracAL's runner (src/CharacterThread.js make_context): a jsdom window whose Function is Node's (outer realm), and
+// eval = vm.runInContext. Code built with that Function cannot see the runner's globals.
+const ctx = { XMLHttpRequest: FakeXHR, safe_log: function (t) { logs.push(t); }, character: { name: "VizMerch" }, Function: Function,
+    require_code: function () { throw new Error("module is not defined"); } };
+vm.createContext(ctx);
+ctx.eval = function (code) { return vm.runInContext(code, ctx); };
+slots.bot_inner += '\nexports.who = function () { return character.name; };';
 vm.runInContext(fs.readFileSync(path.join(root, "headless", "caracal", "bot.js"), "utf8"), ctx);
 check(ctx.MAIN_VALUE === 42, "bot_main ran, its require_code chain bot_lib -> bot_inner works (" + ctx.MAIN_VALUE + ")");
+let who = null;
+try { who = vm.runInContext('require_code("bot_inner").who()', ctx); } catch (e) { who = "threw: " + e.message; }
+check(who === "VizMerch", "a required slot sees the runner's globals (character: " + who + ")");
 check(typeof ctx.on_cm === "function" && ctx.on_cm("VizPri") === "cm:VizPri", "bot_main's function declarations are global (on_cm)");
 check(requests.every(function (r) { return r.async === false; }), "slots are fetched synchronously");
-check(requests.filter(function (r) { return /xrequire=1/.test(r.url); }).length === 2 && !/xrequire=1/.test(requests[0].url),
+check(requests.length >= 3 && requests.slice(1).every(function (r) { return /xrequire=1/.test(r.url); }) && !/xrequire=1/.test(requests[0].url),
     "bot_main as plain CODE, required slots with xrequire=1");
 check(logs.some(function (t) { return /loading bot_main for VizMerch/.test(t); }), "entry logs what it loads");
 let threw = null;
