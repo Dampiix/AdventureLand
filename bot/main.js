@@ -319,7 +319,13 @@ function startBot() {
     // plus chat commands from files (v1.240.62). The Steam / browser client is unchanged.
     if (BOT_UTIL.underCaracal()) {
         BOT_UTIL.log("bot", "running under caracAL (headless): caracAL starts the team", "white");
-        BOT_UTIL.createCaracal(BOT_CONFIG, BOT_UTIL).start(handle_command);
+        // Live settings from the web app (v1.240.69, docs/headless/WEBAPP.md phase D): applied now and every 2 s.
+        let liveSettings = null;
+        try {
+            liveSettings = BOT_UTIL.createLiveSettings(BOT_CONFIG, BOT_UTIL, { repick: function () { if (ctx.targeting && ctx.targeting.repick) ctx.targeting.repick(); } });
+            liveSettings.start();
+        } catch (e) { BOT_UTIL.log("live", "live settings not started: " + BOT_UTIL.errReason(e), "orange"); }
+        BOT_UTIL.createCaracal(BOT_CONFIG, BOT_UTIL, liveSettings).start(handle_command);
         // The web app's state file (v1.240.67, docs/headless/WEBAPP.md phase B): live/<name>.json every 5 s.
         try { BOT_UTIL.createLive(BOT_CONFIG, BOT_UTIL, { entry: function () { return ctx.teamEntry; } }).start(); }
         catch (e) { BOT_UTIL.log("live", "not started: " + BOT_UTIL.errReason(e), "orange"); }

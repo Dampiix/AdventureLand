@@ -41,7 +41,7 @@ function deploy(name, server) {
     return true;
 }
 
-module.exports = function createCaracal(config, util) {
+module.exports = function createCaracal(config, util, settings) { // settings: lib/live-settings.js (v1.240.69), optional
     const me = character.name;
     const merch = config.merchant;
     const log = function (text, color) { util.log("caracal", text, color || "white"); };
@@ -125,6 +125,14 @@ module.exports = function createCaracal(config, util) {
             if (!args[0]) return "take: which character?";
             const to = args[1] ? args.slice(1).join(" ") : storage.teamServer(config);
             return deploy(args[0], to) ? "taking " + args[0] + " back into caracAL on " + to + " - close it in Steam first" : "take: no such server " + to;
+        }
+        // Live settings from the web app (v1.240.69, lib/live-settings.js): "set <key> <json value>", "clear <key>".
+        if (c.cmd === "set" || c.cmd === "clear") {
+            if (!settings) return c.cmd + ": live settings are not running";
+            let value;
+            if (c.cmd === "set") { try { value = JSON.parse(args[1]); } catch (e) { return "set " + args[0] + ": the value is not JSON (" + args[1] + ")"; } }
+            const bad = c.cmd === "set" ? settings.set(args[0], value, c.from || "web app") : settings.clear(args[0], c.from || "web app");
+            return bad ? c.cmd + " refused: " + bad : (c.cmd === "set" ? "live setting " + args[0] + " = " + JSON.stringify(value) : "live setting " + args[0] + " back to config.js");
         }
         const r = handleCommand ? handleCommand(c.cmd, args) : -1;
         return r === -1 || r === undefined ? "unknown command /" + c.cmd : "/" + c.cmd + (args.length ? " " + args.join(" ") : "") + " done";

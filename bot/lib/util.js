@@ -17,6 +17,7 @@ const geometry = require("./geometry.js");
 const status = require("./status.js");
 const caracal = require("./caracal.js");
 const live = require("./live.js");
+const liveSettings = require("./live-settings.js");
 
 module.exports = {
     courageOf: combatMath.courageOf,
@@ -36,6 +37,7 @@ module.exports = {
     teamCycle: basics.teamCycle,
     createCaracal: caracal, // v1.240.62: hops, watchdog and commands under caracAL (main.js, only there)
     createLive: live,       // v1.240.67: the web app's state file under caracAL (main.js, only there)
+    createLiveSettings: liveSettings, // v1.240.69: settings from the web app without a restart (main.js, under caracAL)
     underCaracal: basics.underCaracal,
     deriveTeam: team.deriveTeam,
     shortName: names.shortName,

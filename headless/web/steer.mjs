@@ -1,0 +1,111 @@
+// =====================================================================
+// Steering from the web app (docs/headless/WEBAPP.md phase D, 2026-11-30). Needs the password from headless.json:
+// without one steering is off; a login sets an HttpOnly cookie (a hash of the password, so changing the password logs
+// everyone out). A command becomes a command file in <caracAL>/commands - the same channel as scripts/caracal.mjs -
+// and one of the bots runs it within 2 s (bot/lib/caracal.js; live settings in bot/lib/live-settings.js).
+// The server checks every command against the same whitelist the bot uses; the bot checks again.
+// =====================================================================
+
+import crypto from "node:crypto";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import path from "node:path";
+import { REPO } from "../run.mjs";
+
+const COOKIE = "vizhl";
+
+export function token(password) {
+    return crypto.createHmac("sha256", "viz-headless-web").update(String(password)).digest("hex");
+}
+export function cookieOf(req) {
+    const m = new RegExp("(?:^|;\\s*)" + COOKIE + "=([0-9a-f]{64})").exec(req.headers.cookie || "");
+    return m ? m[1] : null;
+}
+export function loggedIn(req, s) {
+    const c = cookieOf(req);
+    if (!s.password || !c) return false;
+    const want = Buffer.from(token(s.password)), got = Buffer.from(c);
+    return want.length === got.length && crypto.timingSafeEqual(want, got);
+}
+export function loginCookie(s) {
+    return COOKIE + "=" + token(s.password) + "; HttpOnly; SameSite=Strict; Path=/; Max-Age=" + 60 * 60 * 24 * 60;
+}
+export function logoutCookie() { return COOKIE + "=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0"; }
+
+// config.js as the repo has it (what a cleared live setting goes back to); read once.
+let cfgCache = null;
+export function repoConfig() {
+    if (!cfgCache) cfgCache = createRequire(import.meta.url)(path.join(REPO, "bot", "config.js"));
+    return cfgCache;
+}
+
+// The live settings the web app may change - the same list as bot/lib/live-settings.js.
+export const LIVE_KEYS = ["targeting.farm", "events.enabled", "hunts.enabled", "merchantRole.pontyRound.enabled"];
+export function checkSetting(key, value, cfg, monsters) {
+    if (key === "targeting.farm") return value === null || (typeof value === "string" && !!monsters[value]) ? null : "unknown monster";
+    if (key === "events.enabled" || key === "hunts.enabled" || key === "merchantRole.pontyRound.enabled") return value === true || value === false ? null : "on or off only";
+    const m = /^events\.policy\.([a-z0-9_]+)$/.exec(key);
+    if (m) {
+        if (!cfg.events || !cfg.events.policy || !Object.prototype.hasOwnProperty.call(cfg.events.policy, m[1])) return "not a boss of config.events.policy";
+        return value === "always" || value === "never" ? null : "always or never only";
+    }
+    return "not a live setting";
+}
+
+export function isLiveKey(key, cfg) {
+    if (LIVE_KEYS.includes(key)) return true;
+    const m = /^events\.policy\.([a-z0-9_]+)$/.exec(String(key));
+    return !!(m && cfg.events && cfg.events.policy && Object.prototype.hasOwnProperty.call(cfg.events.policy, m[1]));
+}
+
+// What the Control page shows: config.js's values next to the live ones.
+export function settingsView(cfg, store, s, req) {
+    const live = (store && store.bot_live_settings) || { values: {} };
+    const acc = cfg.account || {};
+    return {
+        canSteer: !!s.password, loggedIn: loggedIn(req, s),
+        live: live.values || {}, liveAt: live.at || null, liveBy: live.by || null,
+        config: {
+            "targeting.farm": cfg.targeting ? cfg.targeting.farm : null,
+            "events.enabled": cfg.events ? cfg.events.enabled !== false : true,
+            "hunts.enabled": cfg.hunts ? cfg.hunts.enabled !== false : true,
+            "merchantRole.pontyRound.enabled": cfg.merchantRole && cfg.merchantRole.pontyRound ? !!cfg.merchantRole.pontyRound.enabled : false,
+            policy: (cfg.events && cfg.events.policy) || {},
+        },
+        leader: cfg.leader || null,
+        characters: (acc.characters || []).concat(acc.merchant ? [acc.merchant] : []),
+    };
+}
+
+// A command from the page -> the command file the bots read. Returns { file, text } or { error }.
+export function makeCommand(body, cfg, monsters) {
+    const cmd = body && body.cmd;
+    const chars = ((cfg.account || {}).characters || []).concat((cfg.account || {}).merchant ? [cfg.account.merchant] : []);
+    let c;
+    if (cmd === "set") {
+        const bad = checkSetting(body.key, body.value, cfg, monsters);
+        if (bad) return { error: "set " + body.key + ": " + bad };
+        c = { to: "*", cmd: "set", args: [body.key, JSON.stringify(body.value)] };
+    } else if (cmd === "clear") {
+        if (!isLiveKey(body.key, cfg)) return { error: "clear " + body.key + ": not a live setting" };
+        c = { to: "*", cmd: "clear", args: [body.key] };
+    } else if (cmd === "manual") {
+        if (body.on !== true && body.on !== false) return { error: "manual: on or off" };
+        if (!cfg.leader) return { error: "manual: no leader in config.js" };
+        c = { to: cfg.leader, cmd: "manual", args: [body.on ? "on" : "off"] };
+    } else if (cmd === "ponty") {
+        c = { to: "*", cmd: "ponty", args: [] };
+    } else if (cmd === "release" || cmd === "take") {
+        if (!chars.includes(body.name)) return { error: cmd + ": not one of our characters" };
+        c = { to: "*", cmd: cmd, args: [body.name] };
+    } else return { error: "unknown command" };
+    c.from = "web app";
+    return { command: c };
+}
+export function writeCommand(dir, c) {
+    const d = path.join(dir, "commands");
+    mkdirSync(d, { recursive: true });
+    const file = path.join(d, Date.now() + "-" + Math.random().toString(36).slice(2, 8) + ".json");
+    writeFileSync(file, JSON.stringify(c));
+    return file;
+}

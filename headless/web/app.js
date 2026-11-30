@@ -196,12 +196,107 @@
     return "<div class='facts'>" + f.join("") + "</div>" + starts + last + err + warn;
   }
 
+  // ---- Control (phase D): live settings and actions, with the password from headless.json ----
+  var steer = null, steerMsg = "";
+  function post(url, body) {
+    return fetch(url, { method: "POST", headers: { "Content-Type": "application/json", "X-Viz": "1" }, body: JSON.stringify(body || {}) })
+      .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || "HTTP " + r.status); return j; }); });
+  }
+  function sendCmd(body, label) {
+    steerMsg = "sending " + label + " …"; render();
+    post("/api/command", body).then(function () { steerMsg = label + " - sent, the bots take it within ~2 s"; loadSteer(); setTimeout(loadSteer, 3000); })
+      .catch(function (e) { steerMsg = label + " failed: " + e.message; render(); });
+  }
+  function effective(key) {
+    if (!steer) return { value: null, live: false };
+    if (Object.prototype.hasOwnProperty.call(steer.live, key)) return { value: steer.live[key], live: true };
+    var p = /^events\.policy\.(.+)$/.exec(key);
+    return { value: p ? steer.config.policy[p[1]] : steer.config[key], live: false };
+  }
+  function tag(e) { return e.live ? "<span class='pill live'>live</span>" : "<span class='pill'>config.js</span>"; }
+  function onOff(key, title, hint) {
+    var e = effective(key);
+    return "<div class='ctl'><div><b>" + esc(title) + "</b> " + tag(e) + "<div class='muted small'>" + esc(hint) + "</div></div><div class='btns'>" +
+      "<button data-set='" + key + "' data-val='true' class='" + (e.value === true ? "on" : "") + "'>On</button>" +
+      "<button data-set='" + key + "' data-val='false' class='" + (e.value === false ? "on" : "") + "'>Off</button>" +
+      (e.live ? "<button data-clear='" + key + "'>config.js</button>" : "") + "</div></div>";
+  }
+  function controlPage() {
+    if (!steer) return "<div class='card muted'>loading…</div>";
+    var head = steerMsg ? "<div class='card small' style='margin-bottom:12px'>" + esc(steerMsg) + "</div>" : "";
+    if (!steer.canSteer) return head + "<div class='card'>Steering is off. Put a password into <b>headless.json</b> in the caracAL folder (<code>\"password\": \"…\"</code>) - the page asks for it then.</div>";
+    if (!steer.loggedIn) return head + "<div class='card'><b>Log in to steer</b><div class='filters' style='margin-top:8px'><input id='pw' type='password' placeholder='password from headless.json' autocomplete='current-password'><button id='login'>Log in</button></div></div>";
+    var farm = effective("targeting.farm");
+    var mons = Object.keys(names.monsters).sort(function (a, b) { return monName(a).localeCompare(monName(b)); });
+    var farmBox = "<section><h3>Farm target (team)</h3><div class='card'><div class='ctl'><div><b>" + esc(farm.value ? monName(farm.value) : "the bot decides") + "</b> " + tag(farm) +
+      "<div class='muted small'>Replaces the bot's own choice; hunts, Witch's Cipher and boss events still come first.</div></div></div>" +
+      "<div class='filters' style='margin-top:8px'><select id='farmsel'><option value=''>the bot decides</option>" +
+      mons.map(function (m) { return "<option value='" + esc(m) + "'" + (m === farm.value ? " selected" : "") + ">" + esc(monName(m)) + "</option>"; }).join("") +
+      "</select><button id='farmset'>Set</button>" + (farm.live ? "<button data-clear='targeting.farm'>config.js</button>" : "") + "</div></div></section>";
+    var switches = "<section><h3>Switches</h3><div class='card'>" +
+      onOff("events.enabled", "Events & bosses", "Every event and boss fight; off: the team only farms.") +
+      onOff("hunts.enabled", "Daisy's Monster Hunts", "Hunts come before the farm target.") +
+      onOff("merchantRole.pontyRound.enabled", "Ponty round", "The merchant's round over all servers.") + "</div></section>";
+    var bosses = Object.keys(steer.config.policy).sort(function (a, b) { return monName(a).localeCompare(monName(b)); }).map(function (b) {
+      var key = "events.policy." + b, e = effective(key);
+      return "<div class='ctl'><div><b>" + esc(monName(b)) + "</b> " + tag(e) + "</div><div class='btns'>" +
+        "<button data-set='" + key + "' data-val='\"always\"' class='" + (e.value === "always" ? "on" : "") + "'>always</button>" +
+        "<button data-set='" + key + "' data-val='\"never\"' class='" + (e.value === "never" ? "on" : "") + "'>never</button>" +
+        (e.live ? "<button data-clear='" + key + "'>config.js</button>" : "") + "</div></div>";
+    }).join("");
+    var actions = "<section><h3>Actions</h3><div class='card'>" +
+      "<div class='ctl'><div><b>Manual mode</b><div class='muted small'>You walk the leader (" + esc(steer.leader || "?") + ") yourself; the bot fights only what you start.</div></div><div class='btns'><button data-act='manual-on'>On</button><button data-act='manual-off'>Off</button></div></div>" +
+      "<div class='ctl'><div><b>Ponty round now</b><div class='muted small'>The merchant starts one on its next check.</div></div><div class='btns'><button data-act='ponty'>Start</button></div></div>" +
+      "<div class='ctl'><div><b>Hand a character to Steam</b><div class='muted small'>Release stops it in caracAL; take starts it again (close it in Steam first).</div></div><div class='btns'><select id='relsel'>" +
+      (steer.characters || []).map(function (n) { return "<option>" + esc(n) + "</option>"; }).join("") + "</select><button data-act='release'>Release</button><button data-act='take'>Take</button></div></div>" +
+      "</div></section>";
+    var foot = "<p class='small muted'>Live settings stay until set back to config.js - also over restarts and deploys." +
+      (steer.liveAt ? " Last change " + hhmm(steer.liveAt) + " by " + esc(steer.liveBy || "?") + "." : "") + " <a href='#' id='logout'>Log out</a></p>";
+    return head + farmBox + switches + "<section><h3>Bosses & events</h3><div class='card'>" + bosses + "</div></section>" + actions + foot;
+  }
+  function wireControl() {
+    var pw = document.getElementById("pw"), login = document.getElementById("login");
+    if (login) {
+      var go = function () {
+        post("/api/login", { password: pw.value }).then(function () { steerMsg = "logged in"; loadSteer(); })
+          .catch(function (e) { steerMsg = e.message; render(); });
+      };
+      login.onclick = go;
+      pw.onkeydown = function (e) { if (e.key === "Enter") go(); };
+    }
+    var out = document.getElementById("logout");
+    if (out) out.onclick = function (e) { e.preventDefault(); post("/api/logout").then(function () { steerMsg = "logged out"; loadSteer(); }); };
+    var fs = document.getElementById("farmset");
+    if (fs) fs.onclick = function () {
+      var v = document.getElementById("farmsel").value || null;
+      sendCmd({ cmd: "set", key: "targeting.farm", value: v }, "farm target: " + (v ? monName(v) : "the bot decides"));
+    };
+    document.querySelectorAll("#page [data-set]").forEach(function (b) {
+      b.onclick = function () { var k = b.getAttribute("data-set"), v = JSON.parse(b.getAttribute("data-val")); sendCmd({ cmd: "set", key: k, value: v }, k + " = " + v); };
+    });
+    document.querySelectorAll("#page [data-clear]").forEach(function (b) {
+      b.onclick = function () { var k = b.getAttribute("data-clear"); sendCmd({ cmd: "clear", key: k }, k + " back to config.js"); };
+    });
+    document.querySelectorAll("#page [data-act]").forEach(function (b) {
+      b.onclick = function () {
+        var a = b.getAttribute("data-act"), who = (document.getElementById("relsel") || {}).value;
+        if (a === "manual-on" || a === "manual-off") sendCmd({ cmd: "manual", on: a === "manual-on" }, "manual mode " + (a === "manual-on" ? "on" : "off"));
+        else if (a === "ponty") sendCmd({ cmd: "ponty" }, "Ponty round");
+        else if ((a === "release" || a === "take") && confirm((a === "release" ? "Release " : "Take ") + who + "?")) sendCmd({ cmd: a, name: who }, a + " " + who);
+      };
+    });
+  }
+  function loadSteer() {
+    getJson("/api/settings").then(function (s) { steer = s; render(); }).catch(function (e) { steerMsg = "settings: " + e.message; render(); });
+  }
+
   // ---- routing and refresh ----
   function route() {
     var h = location.hash.replace(/^#\/?/, "");
     if (/^c\//.test(h)) return { page: "char", name: decodeURIComponent(h.slice(2)) };
     if (h === "drops") return { page: "drops" };
     if (h === "run") return { page: "run" };
+    if (h === "control") return { page: "control" };
     return { page: "overview" };
   }
   function render() {
@@ -209,7 +304,10 @@
     document.querySelectorAll("nav a").forEach(function (a) { a.className = a.getAttribute("data-page") === (r.page === "char" ? "overview" : r.page) ? "on" : ""; });
     var el = document.getElementById("page");
     var focus = document.activeElement && document.activeElement.id === "f-text";
-    el.innerHTML = r.page === "char" ? characterPage(r.name, now) : r.page === "drops" ? dropsPage() : r.page === "run" ? runPage(now) : overview(now);
+    // Control: no redraw while a choice or the password field has the focus (the 5 s refresh would drop it)
+    var busy = r.page === "control" && document.activeElement && el.contains(document.activeElement) && /^(SELECT|INPUT)$/.test(document.activeElement.tagName);
+    if (!busy) el.innerHTML = r.page === "char" ? characterPage(r.name, now) : r.page === "drops" ? dropsPage() : r.page === "run" ? runPage(now) : r.page === "control" ? controlPage() : overview(now);
+    if (r.page === "control" && !busy) wireControl();
     if (r.page === "drops") {
       var sel = document.getElementById("f-who"), inp = document.getElementById("f-text");
       sel.onchange = function () { dropFilter.who = sel.value; render(); };
@@ -224,6 +322,7 @@
   function load() {
     Promise.all([getJson("/api/live"), getJson("/api/report")]).then(function (res) {
       live = res[0]; report = res[1]; lastOk = Date.now();
+      if (route().page === "control") loadSteer();
       document.getElementById("error").style.display = "none";
       render();
     }).catch(function (e) {
@@ -232,7 +331,7 @@
       el.style.display = "block";
     });
   }
-  window.addEventListener("hashchange", function () { picked = ""; render(); });
+  window.addEventListener("hashchange", function () { picked = ""; steerMsg = ""; render(); if (route().page === "control") loadSteer(); });
   // A tap on an item cell shows its name under the sheet (phones have no hover); kept across the 5 s refresh.
   var picked = "";
   document.getElementById("page").addEventListener("click", function (e) {

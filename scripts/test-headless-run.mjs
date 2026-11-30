@@ -1,7 +1,7 @@
 // Tests for phase A of docs/headless/WEBAPP.md (2026-11-30): the launcher's settings and home-network check, and the web
 // server (page, report as JSON, read only, home network only).
 // Run: node scripts/test-headless-run.mjs
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { settings, isPrivate, DEFAULTS, addresses } from "../headless/run.mjs";
@@ -99,6 +99,42 @@ const png = await fetch(base + "/img/pack_20.png");
 const pngBuf = Buffer.from(await png.arrayBuffer());
 check(png.status === 200 && png.headers.get("content-type") === "image/png" && pngBuf[1] === 80, "GET /img/pack_20.png: the cached sheet");
 check((await get("/img/nosuchset.png")).status === 404 && (await get("/img/..%2Fx.png")).status === 404, "an unknown sheet or a path: 404, nothing fetched");
+
+// phase D: steering - off without a password, login cookie, the X-Viz header, the whitelist, the command files
+const postJ = async (p, body, headers) => {
+    const r = await fetch(base + p, { method: "POST", headers: Object.assign({ "Content-Type": "application/json" }, headers || {}), body: JSON.stringify(body) });
+    return { status: r.status, cookie: r.headers.get("set-cookie"), json: await r.json().catch(() => null) };
+};
+const V = { "X-Viz": "1" };
+writeFileSync(path.join(dir, "headless.json"), JSON.stringify({ port: 925, password: "" }));
+check((await postJ("/api/command", { cmd: "ponty" }, V)).status === 403, "no password in headless.json: steering is off");
+let st = JSON.parse((await get("/api/settings")).text);
+check(st.canSteer === false && st.loggedIn === false && st.config.policy.phoenix && st.leader === "VizPri", "GET /api/settings: steering off, config.js's values (policy, leader)");
+writeFileSync(path.join(dir, "headless.json"), JSON.stringify({ port: 925, password: "geheim" }));
+check((await postJ("/api/login", { password: "falsch" }, V)).status === 401, "a wrong password: 401");
+const login = await postJ("/api/login", { password: "geheim" }, V);
+const cookie = (login.cookie || "").split(";")[0];
+check(login.status === 200 && /^vizhl=[0-9a-f]{64}$/.test(cookie) && /HttpOnly/.test(login.cookie) && /SameSite=Strict/.test(login.cookie), "the right password: an HttpOnly, SameSite cookie");
+const C = { "X-Viz": "1", Cookie: cookie };
+check((await postJ("/api/command", { cmd: "ponty" }, { Cookie: cookie })).status === 403, "without the X-Viz header (another site's form): refused");
+check((await postJ("/api/command", { cmd: "ponty" }, V)).status === 401, "without the cookie: log in first");
+st = JSON.parse((await (await fetch(base + "/api/settings", { headers: { Cookie: cookie } })).text()));
+check(st.canSteer === true && st.loggedIn === true, "GET /api/settings with the cookie: logged in");
+const sent = await postJ("/api/command", { cmd: "set", key: "targeting.farm", value: "arcticbee" }, C);
+const files = existsSync(path.join(dir, "commands")) ? readdirSync(path.join(dir, "commands")) : [];
+const cmdFile = files.length ? JSON.parse(readFileSync(path.join(dir, "commands", files[0]), "utf8")) : null;
+check(sent.status === 200 && cmdFile && cmdFile.to === "*" && cmdFile.cmd === "set" && cmdFile.args[0] === "targeting.farm" && cmdFile.args[1] === "\"arcticbee\"" && cmdFile.from === "web app",
+    "set farm target: a command file for the bots (to *, the value as JSON)");
+check((await postJ("/api/command", { cmd: "set", key: "targeting.farm", value: "dragon" }, C)).status === 400, "an unknown monster: refused by the server too");
+check((await postJ("/api/command", { cmd: "set", key: "merchantRole.goldReserve", value: 0 }, C)).status === 400, "a setting not on the list: refused");
+check((await postJ("/api/command", { cmd: "set", key: "events.policy.phoenix", value: "never" }, C)).status === 200, "a boss policy: sent");
+const man = await postJ("/api/command", { cmd: "manual", on: true }, C);
+check(man.status === 200 && man.json.sent.to === "VizPri" && man.json.sent.args[0] === "on", "manual on: to the leader");
+check((await postJ("/api/command", { cmd: "release", name: "Stranger" }, C)).status === 400 && (await postJ("/api/command", { cmd: "release", name: "VizWar" }, C)).status === 200, "release: our characters only");
+check((await postJ("/api/command", { cmd: "eval", code: "x" }, C)).status === 400, "any other command: refused");
+const big = await fetch(base + "/api/command", { method: "POST", headers: Object.assign({ "Content-Type": "application/json" }, C), body: "x".repeat(5000) }).then((r) => r.status).catch(() => "closed");
+check(big !== 200, "a body over 4 KB: not taken (" + big + ")");
+check((await postJ("/api/logout", {}, C)).cookie.includes("Max-Age=0"), "log out: the cookie is cleared");
 
 // a request from outside the home network (the handler sees the socket's address)
 const handler = server.listeners("request")[0];

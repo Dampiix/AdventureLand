@@ -72,3 +72,14 @@ table.gear td:first-child { color: var(--muted); width: 32%; }
 .slot .lock { position: absolute; top: 0; right: 1px; font-size: 9px; }
 .picked { margin-top: 8px; min-height: 1.4em; }
 @media (max-width: 440px) { .gamebox { zoom: .8; } }
+
+/* Control (phase D) */
+.ctl { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 0; border-top: 1px solid var(--line); }
+.card > .ctl:first-child { border-top: 0; padding-top: 0; }
+.btns { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+button { font: inherit; font-size: 14px; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--soft); color: var(--text); cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.pill.live { color: var(--accent); border-color: var(--accent); }
+.filters button { flex: 0 0 auto; }
+code { font-size: 13px; background: var(--soft); padding: 1px 5px; border-radius: 4px; }
