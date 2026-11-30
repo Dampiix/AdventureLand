@@ -21,7 +21,7 @@ function setWishes(name, entry) {
 }
 
 const config = {
-    version: "1.240.56-pilot",
+    version: "1.240.57-pilot",
 
     // One account per player (2026-11-25, docs/architecture/team-config.md). A new character goes into
     // account.characters; who plays together is leader + team. How a character was started decides its mode: the leader
@@ -525,10 +525,10 @@ const config = {
                 farm: ["strring", "intring", "dexring", "stramulet", "intamulet", "dexamulet", "strbelt", "intbelt", "dexbelt",
                     "strearring", "intearring", "dexearring", // only from bosses, but often
                     "wingedboots", "fierygloves", "wbook0", "swordofthedead", "staffofthedead", "maceofthedead", "daggerofthedead",
-                    "hbow", "mmhat", "concordmace", "emberseal", "glacierseal", "cloverstud"],
+                    "hbow", "mmhat", "concordmace", "emberseal", "glacierseal", "cloverstud",
+                    "mittens"], // Holiday exchange (v1.240.57, player decision 2026-11-30: farmbar, was selten)
                 rare: ["fireblade", "firestaff", "firebow", "ololipop", "glolipop", "mcape", "vattire", "cyber",
                     "cave_loaded_die", "cave_counterweight", "moonshardearring", "scribeorb", "windbelt", "thundergrips",
-                    "mittens", // Holiday exchange only (v1.240.55): few copies after the season
                     "t2stramulet", "t2intamulet", "t2dexamulet", // Gem Fragments only (v1.240.56)
                     "rabbitsfoot", "mshield", // scarce Fun Tokens
                     "orbofint", "orbofstr", "orbofdex", "t2quiver", "crossbow", "alloyquiver", "sparkstaff", "lmace", "suckerpunch",
