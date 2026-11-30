@@ -20,6 +20,14 @@ S12 Pro N100 12 GB).
 | **5 Own hardware** | the player buys the box by the measurements; Ubuntu Server, Node, caracAL + bot as a service (restart after power loss), SSH, status page; move from the PC | runs on the box |
 | **6 Later: own variant** | fork caracAL to run all four in one process (live team view again), then own parts step by step | - |
 
+**Phase 0/1 result (2026-11-30, player's PC, Windows, 16 cores):** caracAL cloned to `D:AdventureLand-headlesscaracAL`,
+`pnpm install` (pnpm 12.14, it fetched Node 24.22 for that folder; dependency install scripts stay off), session key in its
+`config.js` (outside the repo). The realm key is the server key **`SR_EUIV`** (not `EUIV`: an unknown realm silently falls
+back to EU I). VizMerch logged in with a log-only test script (`CODE/viz/merch_test.js`). Idle, without our bot: the
+character process 129-133 MB private memory, ~0.2 % of the PC's CPU (~3 % of one core); fixed overhead ~260 MB (main
+59, coordinator 70, three log processes ~130). Stopping `pnpm start` from a shell left the six node processes running -
+stop them too.
+
 What the player does: the session key (phase 0), taking characters out of the Steam client for tests (1, 3, 4), buying
 the box and installing Linux once (5, with help).
 
