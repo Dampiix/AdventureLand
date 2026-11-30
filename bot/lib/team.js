@@ -4,6 +4,7 @@
 // =====================================================================
 
 const names = require("./names.js");
+const basics = require("./basics.js"); // underCaracal (v1.240.62)
 
 // Lowest level among us and the party's fighters (from get_party()).
 function teamLevel(config) {
@@ -49,6 +50,9 @@ function deriveTeam(cfg) {
     const me = typeof character !== "undefined" && character ? character.name : null;
     let byLeader = false;
     try { byLeader = !!me && me !== leader && typeof top !== "undefined" && !!top.character && top.character.name === leader; } catch (e) { byLeader = false; }
+    // Under caracAL (v1.240.62) every character has its own process (top is itself): caracAL starts the team from its
+    // config, so a team member there is a member - without this all of them played solo.
+    if (!byLeader && me && me !== leader && basics.underCaracal()) byLeader = true;
     cfg.startedByLeader = byLeader;
     cfg.mode = me === merchant ? "merchant" : me === leader ? "leader" : members.includes(me) && byLeader ? "member" : "solo";
     return cfg;

@@ -15,6 +15,7 @@ const items = require("./items.js");
 const game = require("./game.js");
 const geometry = require("./geometry.js");
 const status = require("./status.js");
+const caracal = require("./caracal.js");
 
 module.exports = {
     courageOf: combatMath.courageOf,
@@ -32,6 +33,7 @@ module.exports = {
     noAreaNear: monsterRules.noAreaNear,
     setNoAreaHook: monsterRules.setNoAreaHook,
     teamCycle: basics.teamCycle,
+    createCaracal: caracal, // v1.240.62: hops, watchdog and commands under caracAL (main.js, only there)
     underCaracal: basics.underCaracal,
     deriveTeam: team.deriveTeam,
     shortName: names.shortName,

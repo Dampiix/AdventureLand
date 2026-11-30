@@ -3,7 +3,7 @@
 One bot for a whole Adventure Land team: up to three fighters and one merchant, all running the same code.
 The fighters farm, hunt bosses and level up; the merchant supplies them, sells, banks, trades with other players and upgrades their gear.
 
-> **Version:** `1.240.61-pilot` (`bot/config.js` → `version`) · **Teams:** `Dmpx…` (main account) and `Viz…` (second account) · **Code:** `bot/` → in-game CODE slots 20–44
+> **Version:** `1.240.62-pilot` (`bot/config.js` → `version`) · **Teams:** `Dmpx…` (main account) and `Viz…` (second account) · **Code:** `bot/` → in-game CODE slots 20–44
 
 ## Repository
 
@@ -136,15 +136,25 @@ Saving a slot does not change running code. Reload each character:
 
 Since v1.240.60 the bot can also run headless under [caracAL](https://github.com/numbereself/caracAL) (plan and phases: [`docs/headless/PLAN.md`](docs/headless/PLAN.md)). caracAL runs one local entry file per character, [`headless/caracal/bot.js`](headless/caracal/bot.js); it loads the same CODE slots from the server (so `deploy-bot.mjs` stays the way to ship code) with its own `require_code`, because caracAL's `eval` runs at global scope and the game's `require_code` fails there.
 
-`util.underCaracal()` (true only when `parent.caracAL` exists) is the one switch. Under caracAL: caracAL starts every character from its `config.js`, so no `start_character`, watchdog, hop watcher or leader rescue; the market query uses the full address and the auth cookie; without a leader heartbeat (caracAL keeps its own storage, apart from Steam) the team's home server is the one caracAL logged in to (v1.240.61), not `pontyRound.home` (now EU IV). The Steam / browser client is unchanged.
+`util.underCaracal()` (true only when `parent.caracAL` exists) is the one switch. The Steam / browser client is unchanged. Under caracAL:
+
+- caracAL starts every character from its `config.js` (each in its own process), so no `start_character`; a team member counts as a member there (v1.240.62 - in Steam only a frame in the leader's page does).
+- [`lib/caracal.js`](bot/lib/caracal.js) (v1.240.62) does what the leader's page does in Steam, through `parent.caracAL`: the merchant does its own server hops (`bot_hop_request`; caracAL restarts its process on the other server, realm key `SR_<REGION><ID>`, an unknown server is given up instead of landing on EU I); a watchdog in every character restarts a sibling whose heartbeat is silent for `watchdog.silentMs` where it was (one claim per character, `gapMs`, `maxPerHour`), and brings the merchant home when it is silent 6 min on a Ponty round or sell trip. It covers the leader too (the leader rescue) and never touches a character that doesn't run in caracAL.
+- Chat commands come as files: `node scripts/caracal.mjs cmd <name|*> <command> [args]` (the bot runs them through `handle_command` within 2 s and logs the result).
+- The market query uses the full address and the auth cookie; caracAL keeps its own storage (apart from Steam); without a leader heartbeat the team's home server is the one caracAL logged in to (v1.240.61), not `pontyRound.home` (EU IV).
+- The team view has one registry per process there, so every reader falls back to messages (as for characters in different clients).
 
 ```powershell
 node scripts/caracal.mjs start
 node scripts/caracal.mjs status
+node scripts/caracal.mjs team
+node scripts/caracal.mjs cmd VizPri ponty
+node scripts/caracal.mjs release VizWar
+node scripts/caracal.mjs take VizWar
 node scripts/caracal.mjs stop
 ```
 
-`start` copies the entry to `<caracAL>/CODE/viz/bot.js` and starts caracAL in the background (log `<caracAL>/logs/run.log`); `stop` also ends the node processes a stopped caracAL leaves behind. The caracAL folder is `CARACAL_DIR`, else `D:\AdventureLand-headless\caracAL`; its `config.js` holds the session key and the characters (script `viz/bot.js`) and stays outside the repo. A character runs either in caracAL or in Steam, never both. Test: `node scripts/test-caracal.cjs`.
+`start` copies the entry to `<caracAL>/CODE/viz/bot.js` and starts caracAL in the background (log `<caracAL>/logs/run.log`, the game and bot log in `logs/caracAL.log.jsonl`); `stop` also ends the node processes a stopped caracAL leaves behind; `status` lists them with their memory; `team` shows the heartbeats in caracAL's storage. `release <name>` stops one character in caracAL so the player can log it in through Steam; `take <name> [REGION ID]` starts it in caracAL again (close it in Steam first) - a caracAL restart starts every character of its config again. The caracAL folder is `CARACAL_DIR`, else `D:\AdventureLand-headless\caracAL`; its `config.js` holds the session key and the characters (script `viz/bot.js`, realm `SR_EUIV`) and stays outside the repo. A character runs either in caracAL or in Steam, never both. Test: `node scripts/test-caracal.cjs`.
 
 ## 3. Config switches you will use
 

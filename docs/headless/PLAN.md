@@ -37,6 +37,15 @@ loads `bot_main`; deploy and in-game config edits keep working. (Each slot fetch
 
 **Stored data under caracAL (player 2026-11-30):** starts fresh - budget pots, income history, journal and timers are not carried over from the browser; the Steam client keeps its own copy.
 
+**Phase 2 built, phase 3 tested (2026-11-30, v1.240.60-62, README §2 "Headless with caracAL"):** the switch `util.underCaracal()`;
+the entry `headless/caracal/bot.js` (its `require_code` compiles slots with the runner's `eval` - the runner is a jsdom
+window whose `Function` is Node's realm, so `new Function` code did not see `character`); `send_cm` promise; no
+`start_character`; team members count as members; market query with full address + cookie; home server = caracAL's server
+without a leader beat; `lib/caracal.js`: the merchant's own hops via `parent.caracAL.deploy(name, "SR_EUIII")`, a watchdog in
+every character over the siblings (covers the leader rescue and "bring the merchant home"), chat commands and
+release/take as files from `scripts/caracal.mjs`. The merchant ran headless ~7 min (bank, compounds, fishing, market) and
+the Steam team was checked unchanged afterwards. Not built: a team view across processes (readers fall back to messages).
+
 What the player does: the session key (phase 0), taking characters out of the Steam client for tests (1, 3, 4), buying
 the box and installing Linux once (5, with help).
 

@@ -36,6 +36,92 @@ delete globalThis.parent.caracAL;
 check(storage.teamServer(cfg) === "EU I", "Steam with a leader beat: the leader's server (unchanged)");
 delete globalThis.parent; delete globalThis.get; delete globalThis.set;
 
+// 1c) lib/caracal.js (v1.240.62): realm keys, the merchant's own hops, the watchdog, commands; team members under caracAL
+{
+    const createCaracal = require(path.join(root, "bot", "lib", "caracal.js"));
+    check(createCaracal.realmKey("EU IV") === "SR_EUIV" && createCaracal.realmKey("ASIA I") === "SR_ASIAI" && createCaracal.realmKey("EUIV") === null, "realm keys: EU IV -> SR_EUIV, ASIA I -> SR_ASIAI, junk -> null");
+    const store = {};
+    globalThis.get = (k) => (k in store ? JSON.parse(JSON.stringify(store[k])) : null);
+    globalThis.set = (k, v) => { store[k] = v === null ? null : JSON.parse(JSON.stringify(v)); };
+    const deploys = [], shutdowns = [];
+    globalThis.parent = { server_region: "EU", server_identifier: "IV",
+        X: { servers: [{ key: "SR_EUIV" }, { key: "SR_EUIII" }, { key: "SR_USI" }] },
+        caracAL: { siblings: ["VizMage", "VizMerch", "VizPri", "VizWar"], deploy: (n, r) => deploys.push(n + "@" + r), shutdown: (n) => shutdowns.push(n) } };
+    const logs = [];
+    const util = { log: (tag, t) => logs.push(t) };
+    const config = { leader: "VizPri", merchant: "VizMerch", characters: { VizPri: {}, VizWar: {}, VizMage: {}, VizMerch: {}, VizRng: {} },
+        watchdog: { enabled: true, silentMs: 120000, gapMs: 600000, maxPerHour: 3 }, merchantRole: { pontyRound: { home: ["EU", "IV"] } } };
+
+    globalThis.character = { name: "VizMerch" };
+    const merch = createCaracal(config, util);
+    check(merch.hopCheck() === null && deploys.length === 0, "hop: nothing requested, nothing done");
+    store["bot_hop_request:VizMerch"] = { id: "1:EU III", to: "EU III", at: 1 };
+    check(merch.hopCheck() === "hop" && deploys[0] === "VizMerch@SR_EUIII", "hop: the merchant restarts itself on EU III (" + deploys.join() + ")");
+    check(store["bot_hop_request:VizMerch"].done > 0, "hop: marked done before the restart (the new process does not hop again)");
+    check(merch.hopCheck() === null && deploys.length === 1, "hop: a done request is not repeated");
+    store["bot_hop_request:VizMerch"] = { id: "2:EU IV", to: "EU IV", at: 2 };
+    check(merch.hopCheck() === "here" && deploys.length === 1, "hop: already on the target - only marked done");
+    store["bot_hop_request:VizMerch"] = { id: "3:XX I", to: "XX I", at: 3 };
+    check(merch.hopCheck() === "failed" && deploys.length === 1 && store["bot_hop_request:VizMerch"].failed, "hop: an unknown server is given up, no restart (caracAL would fall back to EU I)");
+
+    globalThis.character = { name: "VizPri" };
+    deploys.length = 0;
+    const pri = createCaracal(config, util);
+    const t0 = Date.now();
+    store["bot_beat:VizWar"] = { at: t0 - 5 * 60000, server: "EU IV" };
+    store["bot_beat:VizMage"] = { at: t0 - 10000, server: "EU IV" };
+    store["bot_beat:VizMerch"] = { at: t0 - 10000, server: "EU IV" };
+    store["bot_beat:VizRng"] = { at: t0 - 60 * 60000, server: "EU IV" };
+    check(pri.watchCheck(t0).length === 0, "watchdog: quiet in our own first silentMs (the others may be starting)");
+    const later = t0 + 130000;
+    store["bot_beat:VizMage"].at = later - 10000; store["bot_beat:VizMerch"].at = later - 10000;
+    const r1 = pri.watchCheck(later);
+    check(r1.join() === "VizWar" && deploys[0] === "VizWar@SR_EUIV", "watchdog: the silent VizWar is restarted where it was (" + deploys.join() + ")");
+    check(!r1.includes("VizRng"), "watchdog: VizRng (not running in caracAL) is never touched");
+    check(pri.watchCheck(later + 20000).length === 0, "watchdog: one restart per gapMs (the claim in the storage)");
+    store["bot_caracal_restart:VizWar"] = null;
+    store["bot_hop_request:VizWar"] = { to: "EU III", at: later };
+    check(pri.watchCheck(later + 40000).length === 0, "watchdog: an open hop is no silence");
+    store["bot_hop_request:VizWar"] = null;
+    store["bot_beat:VizMerch"] = { at: later + 50000, server: "US I" };
+    store["bot_ponty_round:VizMerch"] = { phase: "visit", beat: later - 7 * 60000 };
+    deploys.length = 0;
+    const r2 = pri.watchCheck(later + 60000);
+    check(r2.includes("VizMerch") && deploys.includes("VizMerch@SR_EUIV") && store["bot_ponty_round:VizMerch"] === null, "watchdog: the merchant silent 6 min on a Ponty round is brought home, the round cleared (" + deploys.join() + ")");
+
+    // commands
+    const os = require("os");
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "caracal-test-"));
+    fs.mkdirSync(path.join(tmp, "commands"));
+    const cwd = process.cwd();
+    process.chdir(tmp);
+    fs.writeFileSync(path.join(tmp, "commands", "1-a.json"), JSON.stringify({ to: "VizPri", cmd: "ponty", args: [] }));
+    fs.writeFileSync(path.join(tmp, "commands", "2-b.json"), JSON.stringify({ to: "VizWar", cmd: "pickup", args: [] }));
+    fs.writeFileSync(path.join(tmp, "commands", "3-c.json"), JSON.stringify({ to: "*", cmd: "release", args: ["VizMage"] }));
+    const handled = [];
+    const ran = pri.commandCheck(function (c, a) { handled.push(c); return c === "ponty" ? true : -1; });
+    process.chdir(cwd);
+    const left = fs.readdirSync(path.join(tmp, "commands"));
+    check(ran === 2 && handled.join() === "ponty" && shutdowns.join() === "VizMage", "commands: ours and '*' run (ponty, release VizMage), handled " + handled.join());
+    check(left.length === 1 && left[0] === "2-b.json", "commands: another character's file stays for it");
+    check(pri.runCommand({ cmd: "nope", args: [] }, function () { return -1; }) === "unknown command /nope", "commands: unknown ones say so");
+    deploys.length = 0;
+    check(/taking VizMage back/.test(pri.runCommand({ cmd: "take", args: ["VizMage"] })) && deploys[0] === "VizMage@SR_EUIV", "take: starts the character in caracAL on the team's server");
+    fs.rmSync(tmp, { recursive: true, force: true });
+
+    // team members under caracAL
+    const team = require(path.join(root, "bot", "lib", "team.js"));
+    const acc = { account: { characters: ["VizPri", "VizWar", "VizMage", "VizRng"], merchant: "VizMerch" }, leader: "VizPri", team: ["VizWar", "VizMage"] };
+    globalThis.character = { name: "VizWar" };
+    globalThis.top = { character: { name: "VizWar" } };
+    let c1 = Object.assign({}, acc); team.deriveTeam(c1);
+    check(c1.mode === "member", "VizWar under caracAL (own process) is a member, not solo (" + c1.mode + ")");
+    delete globalThis.parent.caracAL;
+    let c2 = Object.assign({}, acc); team.deriveTeam(c2);
+    check(c2.mode === "solo", "VizWar in its own Steam window (not the leader's page) stays solo as before (" + c2.mode + ")");
+    delete globalThis.top; delete globalThis.parent; delete globalThis.get; delete globalThis.set; delete globalThis.character;
+}
+
 // 2) the entry: slots from the fake server, bot_main at global scope
 const slots = {
     bot_main: 'const LIB = require_code("bot_lib");\nvar MAIN_VALUE = LIB.twice(21);\nfunction on_cm(n, d) { return "cm:" + n; }',
