@@ -147,6 +147,10 @@ const logs = [];
 // eval = vm.runInContext. Code built with that Function cannot see the runner's globals.
 const ctx = { XMLHttpRequest: FakeXHR, safe_log: function (t) { logs.push(t); }, character: { name: "VizMerch" }, Function: Function,
     require_code: function () { throw new Error("module is not defined"); } };
+// The game's clone() as under caracAL: instanceof Object fails for every plain object (another realm's Object).
+const gameClone = function (obj) { if (obj === null || typeof obj !== "object") return obj; if (obj instanceof Array) return obj.slice(); if (obj instanceof Object) return obj; throw "type not supported"; };
+ctx.parent = { clone: gameClone };
+const crossRealm = vm.runInNewContext("({ a: { b: [1, 2, { c: 3 }] }, d: new Date(5) })");
 vm.createContext(ctx);
 ctx.eval = function (code) { return vm.runInContext(code, ctx); };
 vm.runInContext(fs.readFileSync(path.join(root, "headless", "caracal", "bot.js"), "utf8"), ctx);
@@ -162,6 +166,12 @@ setTimeout(function () {
     check(who === "VizMerch", "a required slot sees the runner's globals (character: " + who + ")");
     check(typeof ctx.on_cm === "function" && ctx.on_cm("VizPri") === "cm:VizPri", "bot_main's function declarations are global (on_cm)");
     check(logs.some(function (t) { return /3 slots prefetched in .* loading bot_main for VizMerch/.test(t); }), "entry logs what it loaded (" + logs.join(" | ") + ")");
+    let copy = null, cloneErr = null;
+    try { copy = ctx.parent.clone(crossRealm); } catch (e) { cloneErr = e; }
+    check(!cloneErr && copy && copy.a.b[2].c === 3 && copy !== crossRealm && copy.a !== crossRealm.a && copy.d.getTime() === 5,
+        "the game's clone() copies a plain object from another realm (was: type not supported) - " + (cloneErr || "ok"));
+    const circ = { x: 1 }; circ.self = circ;
+    check(ctx.parent.clone(circ).self === "circular_attribute[clone]", "clone keeps the original's circular marker");
     check(vm.runInContext('require_code("bot_late")', ctx) === 7 && requests.length === before + 1 && requests[before].async === false, "a slot the scan missed still loads (synchronous fallback)");
     let threw = null;
     try { vm.runInContext("require_code('bot_missing')", ctx); } catch (e) { threw = e; }

@@ -84,6 +84,31 @@
             });
         }
     } catch (e) { /* no Node process (tests) */ }
+    // The game's clone() under caracAL (v1.240.63): it tests `obj instanceof Object`, but in caracAL's contexts `Object` is
+    // Node's while `{}` gets the context's own - every plain object failed with "type not supported" (tested 2026-11-30:
+    // render_server in town threw inside the game's draw loop, so the merchant near the NPCs never moved). Same copy, but
+    // decided by type, not by realm; arrays, dates and circular references as the original does.
+    function patchClone(scope) {
+        if (!scope || typeof scope.clone !== "function" || scope.clone.__botRealmSafe) return;
+        var safe = function (obj, args) {
+            if (!args) args = { seen: [] };
+            if (obj === null || typeof obj !== "object") return obj;
+            var tag = Object.prototype.toString.call(obj);
+            if (tag === "[object Date]") return new Date(obj.getTime());
+            args.seen.push(obj);
+            var copy = tag === "[object Array]" ? [] : {};
+            for (var k in obj) {
+                if (!Object.prototype.hasOwnProperty.call(obj, k)) continue;
+                if (args.seen.indexOf(obj[k]) !== -1) { copy[k] = "circular_attribute[clone]"; continue; }
+                copy[k] = safe(obj[k], args);
+            }
+            return copy;
+        };
+        safe.__botRealmSafe = true;
+        scope.clone = safe;
+    }
+    try { patchClone(parent); } catch (e) { /* no game context */ }
+    patchClone(globalThis);
     var t0 = Date.now();
     prefetch().catch(function () { return 0; }).then(function (n) {
         safe_log("[caracAL entry] " + n + " slots prefetched in " + ((Date.now() - t0) / 1000).toFixed(1) + " s - loading bot_main for " + character.name);
