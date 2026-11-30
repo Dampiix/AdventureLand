@@ -81,7 +81,10 @@ mkdirSync(path.join(dir, "game_files", "18300"), { recursive: true });
 mkdirSync(path.join(dir, "game_files", "18327"), { recursive: true });
 writeFileSync(path.join(dir, "game_files", "18300", "data.js"), "var G = { items: { gem0: { name: 'Old Name' } }, monsters: {}, maps: {} };");
 writeFileSync(path.join(dir, "game_files", "18327", "data.js"), "var G = { items: { gem0: { name: 'Raw Emerald' }, x: {}, fireblade: { name: 'Fiery Blade', upgrade: {} }, emberseal: { name: 'Ember Seal', skin: 'emberseal', compound: {} } }, " +
-    "monsters: { arcticbee: { name: 'Arctic Bee' } }, maps: { winterland: { name: 'Winterland' } }, " +
+    "monsters: { arcticbee: { name: 'Arctic Bee', hp: 1000, xp: 500 }, gscorpion: { name: 'Scorpion', hp: 2000, skin: 'gscorpion' }, xscorpion: { name: 'Scorpion' }, cave_darkmage: { name: 'Dark Mage' }, crypt_bat: { name: 'Bat' } }, " +
+    "maps: { winterland: { name: 'Winterland', monsters: [{ type: 'arcticbee' }] }, desertland: { name: 'Desertland', monsters: [{ type: 'gscorpion' }] }, crypt: { name: 'Crypt', instance: true, monsters: [{ type: 'crypt_bat' }] }, old_main: { name: 'Old Town', ignore: true, monsters: [{ type: 'xscorpion' }] } }, " +
+    "sprites: { mcustom1: { file: '/images/tiles/monsters/custom1.png?v=6', columns: 4, rows: 2, matrix: [['arcticbee', null, null, 'gscorpion'], ['xscorpion']] }, armor1: { type: 'armor', file: '/x.png', columns: 1, rows: 1, matrix: [['crypt_bat']] } }, " +
+    "images: { '/images/tiles/monsters/custom1.png': { width: 720, height: 512 }, '/x.png': { width: 10, height: 10 } }, " +
     "positions: { gem0: ['', 13, 25], fireblade: ['', 1, 8], emberseal: ['items40', 3, 1], shade_helmet: ['', 0, 31], other: ['', 1, 1] }, " +
     "imagesets: { pack_20: { size: 20, rows: 64, columns: 16, file: '/images/tiles/items/pack_20vt8.png' }, items40: { size: 20, rows: 4, columns: 10, file: '/images/tiles/items/items_40_remastered.png?v=2' } } };");
 const nm = JSON.parse((await get("/api/names")).text);
@@ -92,12 +95,23 @@ check(ic && ic.skins.fireblade === "fireblade" && ic.skins.emberseal === "embers
     ic.positions.shade_helmet && !ic.positions.other && ic.kinds.fireblade === "u" && ic.kinds.emberseal === "c",
     "icons: each item's skin and place, the empty-slot shades, upgrade / compound kind (nothing else)");
 check(ic.sets.pack_20.url === "/img/pack_20.png" && ic.sets.items40.size === 20 && !/adventure\.land/.test(JSON.stringify(ic)), "icon sheets point to our own /img/, not to adventure.land");
+// the Monsters page's list: every monster, reachable or why not, its picture's place
+const ms = JSON.parse((await get("/api/monsters")).text);
+check(Object.keys(ms).length === 5 && ms.gscorpion.name === "Scorpion" && ms.xscorpion.name === "Scorpion", "GET /api/monsters: every monster, also the ones sharing a name");
+check(ms.gscorpion.reach === "ok" && ms.gscorpion.maps.join() === "desertland" && ms.arcticbee.hp === 1000 && ms.arcticbee.xp === 500, "a reachable monster: its maps, HP, XP");
+check(/Cave of Many Dreams/.test(ms.cave_darkmage.reach) && ms.crypt_bat.reach.includes("instance or a hidden map (crypt)") && ms.xscorpion.reach.includes("hidden map (old_main)"),
+    "unreachable ones say why: the Cave of Many Dreams, an instance, a map the game hides");
+const gs = ms.gscorpion.sprite;
+check(gs && gs.sheet === "m_mcustom1" && gs.W === 720 && gs.w === 60 && gs.h === 64 && gs.x === 3 * 180 + 60 && gs.y === 0, "picture: the middle frame of its block, as the game cuts it (720 / (4 x 3) = 60 wide)");
+check(ms.crypt_bat.sprite === null, "an armor sheet is no monster picture");
 // sprite sheets: from the cache folder (no internet in the test), only names from the game data
 mkdirSync(path.join(dir, "web-cache"));
 writeFileSync(path.join(dir, "web-cache", "18327-pack_20.png"), Buffer.from([137, 80, 78, 71]));
 const png = await fetch(base + "/img/pack_20.png");
 const pngBuf = Buffer.from(await png.arrayBuffer());
 check(png.status === 200 && png.headers.get("content-type") === "image/png" && pngBuf[1] === 80, "GET /img/pack_20.png: the cached sheet");
+writeFileSync(path.join(dir, "web-cache", "18327-m_mcustom1.png"), Buffer.from([137, 80, 78, 71]));
+check((await fetch(base + "/img/m_mcustom1.png")).status === 200, "GET /img/m_mcustom1.png: a monster sheet (cached)");
 check((await get("/img/nosuchset.png")).status === 404 && (await get("/img/..%2Fx.png")).status === 404, "an unknown sheet or a path: 404, nothing fetched");
 
 // phase D: steering - off without a password, login cookie, the X-Viz header, the whitelist, the command files
@@ -121,6 +135,8 @@ check((await postJ("/api/command", { cmd: "ponty" }, V)).status === 401, "withou
 st = JSON.parse((await (await fetch(base + "/api/settings", { headers: { Cookie: cookie } })).text()));
 check(st.canSteer === true && st.loggedIn === true, "GET /api/settings with the cookie: logged in");
 const sent = await postJ("/api/command", { cmd: "set", key: "targeting.farm", value: "arcticbee" }, C);
+check((await postJ("/api/command", { cmd: "set", key: "targeting.farm", value: ["gscorpion", "arcticbee"] }, C)).status === 200, "a farm list: sent");
+check((await postJ("/api/command", { cmd: "set", key: "targeting.farm", value: ["gscorpion", "gscorpion"] }, C)).status === 400, "a farm list with a repeat: refused");
 const files = existsSync(path.join(dir, "commands")) ? readdirSync(path.join(dir, "commands")) : [];
 const cmdFile = files.length ? JSON.parse(readFileSync(path.join(dir, "commands", files[0]), "utf8")) : null;
 check(sent.status === 200 && cmdFile && cmdFile.to === "*" && cmdFile.cmd === "set" && cmdFile.args[0] === "targeting.farm" && cmdFile.args[1] === "\"arcticbee\"" && cmdFile.from === "web app",

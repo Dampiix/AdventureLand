@@ -5,7 +5,8 @@
 //   GET /api/report   the run as data (scripts/caracal-report.mjs collect)
 //   GET /api/live     the bots' state files (bot/lib/live.js: level, XP/h, gear, bag, drops, journal - phase B)
 //   GET /api/names    item, monster and map names and the item icons' places from caracAL's game data (phase C)
-//   GET /img/<set>.png  a game sprite sheet, fetched once from adventure.land into <caracAL>/web-cache
+//   GET /api/monsters every monster: name, key, HP, XP, maps, reachable or why not, its picture's place (Monsters page)
+//   GET /img/<set>.png  a game sprite sheet (items: G.imagesets, monsters: m_<G.sprites>), fetched once from adventure.land into <caracAL>/web-cache
 //   GET /api/settings what the Control page shows: config.js and the live settings, logged in or not (phase D)
 //   POST /api/login, /api/logout, /api/command   steering with the password from headless.json (steer.mjs, phase D)
 //   GET /api/health   { ok, now }
@@ -62,9 +63,51 @@ export function gameNames(dir) {
         if (x && x.file && x.size) sets[s] = { size: x.size, columns: x.columns, rows: x.rows, url: "/img/" + s + ".png" };
     });
     const names = { version: versions[0], items: pick(G.items), monsters: pick(G.monsters), maps: pick(G.maps), icons: { skins: skins, kinds: kinds, positions: positions, sets: sets } };
-    namesCache = { dir: dir, version: versions[0], names: names, files: Object.fromEntries(Object.keys(G.imagesets || {}).filter((s) => G.imagesets[s].file).map((s) => [s, G.imagesets[s].file])) };
+    const files = Object.fromEntries(Object.keys(G.imagesets || {}).filter((s) => G.imagesets[s].file).map((s) => [s, G.imagesets[s].file]));
+    // Monster sheets (G.sprites) as "m_<sheet>": a different name space than the item sheets.
+    Object.keys(G.sprites || {}).forEach((s) => { if (G.sprites[s] && G.sprites[s].file) files["m_" + s] = G.sprites[s].file; });
+    namesCache = { dir: dir, version: versions[0], names: names, files: files, monsters: monsterList(G) };
     return names;
 }
+
+// Every monster for the Monsters page (player request 2026-11-30: the full list, the unreachable ones marked):
+// name and key (several monsters share a name: Scorpion = scorpion / gscorpion / xscorpion), HP, XP, attack, the maps
+// it spawns on, whether we can reach it (a spawn on a map that is neither an instance nor hidden by the game), and its
+// picture as the game cuts it (html.js precompute_image_positions: a sheet has columns x rows monsters of 3 x 4 frames;
+// the middle frame of the first row faces us).
+export function monsterList(G) {
+    const spawns = {};
+    Object.keys(G.maps || {}).forEach((m) => {
+        ((G.maps[m] && G.maps[m].monsters) || []).forEach((x) => { if (x && x.type) (spawns[x.type] = spawns[x.type] || []).push(m); });
+    });
+    const where = {};
+    Object.keys(G.sprites || {}).forEach((s) => {
+        const d = G.sprites[s];
+        if (!d || !d.matrix || !d.file || d.skip) return;
+        const t = d.type;
+        if (t && t !== "full" && t !== "animation") return; // characters, armor, cosmetics: not monsters
+        const img = (G.images || {})[d.file.split("?")[0]] || {};
+        const W = img.width || d.width, H = img.height || d.height;
+        if (!W || !H) return;
+        const colsPer = 3, rowsPer = t === "animation" ? 1 : 4;
+        d.matrix.forEach((row, i) => row.forEach((n, j) => {
+            if (!n || where[n]) return;
+            const fw = W / (d.columns * colsPer), fh = H / (d.rows * rowsPer);
+            where[n] = { sheet: "m_" + s, W: W, H: H, x: j * W / d.columns + fw, y: i * H / d.rows, w: fw, h: fh };
+        }));
+    });
+    const out = {};
+    Object.keys(G.monsters || {}).forEach((k) => {
+        const m = G.monsters[k] || {};
+        const all = Array.from(new Set(spawns[k] || []));
+        const maps = all.filter((x) => G.maps[x] && !G.maps[x].instance && !G.maps[x].ignore);
+        let reach = "ok";
+        if (!maps.length) reach = /^cave_/.test(k) ? "Cave of Many Dreams only" : all.length ? "only in an instance or a hidden map (" + all.join(", ") + ")" : "spawns on no map (event, boss or special)";
+        out[k] = { name: m.name || k, hp: m.hp || null, xp: m.xp || null, attack: m.attack || null, maps: maps, reach: reach, sprite: where[m.skin || k] || null };
+    });
+    return out;
+}
+export function gameMonsters(dir) { gameNames(dir); return (namesCache && namesCache.monsters) || {}; }
 
 // A sprite sheet of the game (/img/<set>.png): fetched once from adventure.land into <caracAL>/web-cache, then served
 // from there. Only the sheets the game data names (G.imagesets) - no other address can be asked for.
@@ -133,6 +176,7 @@ export function createServer(dir) {
             const file = STATIC[url.pathname];
             if (file) return send(200, file[1] + "; charset=utf-8", readFileSync(path.join(HERE, file[0])));
             if (url.pathname === "/api/names") return send(200, "application/json; charset=utf-8", JSON.stringify(gameNames(dir)));
+            if (url.pathname === "/api/monsters") return send(200, "application/json; charset=utf-8", JSON.stringify(gameMonsters(dir)));
             const img = /^\/img\/(\w+)\.png$/.exec(url.pathname);
             if (img) {
                 spriteSheet(dir, img[1]).then((buf) => {

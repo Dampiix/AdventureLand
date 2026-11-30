@@ -42,7 +42,12 @@ export function repoConfig() {
 // The live settings the web app may change - the same list as bot/lib/live-settings.js.
 export const LIVE_KEYS = ["targeting.farm", "events.enabled", "hunts.enabled", "merchantRole.pontyRound.enabled"];
 export function checkSetting(key, value, cfg, monsters) {
-    if (key === "targeting.farm") return value === null || (typeof value === "string" && !!monsters[value]) ? null : "unknown monster";
+    if (key === "targeting.farm") {
+        const one = (v) => typeof v === "string" && !!monsters[v];
+        if (value === null || one(value)) return null;
+        if (Array.isArray(value) && value.length >= 1 && value.length <= 10 && value.every(one) && new Set(value).size === value.length) return null;
+        return "a monster, a list of 1-10 different monsters, or null";
+    }
     if (key === "events.enabled" || key === "hunts.enabled" || key === "merchantRole.pontyRound.enabled") return value === true || value === false ? null : "on or off only";
     const m = /^events\.policy\.([a-z0-9_]+)$/.exec(key);
     if (m) {

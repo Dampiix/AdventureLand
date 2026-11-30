@@ -38,6 +38,10 @@ check(/value not allowed/.test(a.set("targeting.farm", "nosuchmonster")) && cfgA
 check(/not a live setting/.test(a.set("events.policy.snowman", "always")), "a boss config.js doesn't list: refused");
 check(/not a live setting/.test(a.set("merchantRole.goldReserve", 0)) && /not a live setting/.test(a.set("constructor", 1)), "anything else: refused");
 check(/value not allowed/.test(a.set("hunts.enabled", "yes")), "a switch takes true / false only");
+check(a.set("targeting.farm", ["bee", "gscorpion"]) === null && JSON.stringify(cfgA.targeting.farm) === "[\"bee\",\"gscorpion\"]", "farm list (v1.240.70): an ordered list of monsters");
+check(/value not allowed/.test(a.set("targeting.farm", ["bee", "bee"])) && /value not allowed/.test(a.set("targeting.farm", [])) && /value not allowed/.test(a.set("targeting.farm", ["bee", "dragon"])),
+    "farm list: no repeats, not empty, only known monsters");
+check(/value not allowed/.test(a.set("targeting.farm", Array(11).fill(0).map((_, i) => "m" + i))), "farm list: at most 10");
 check(a.set("targeting.farm", null) === null && cfgA.targeting.farm === null, "farm target: the bot decides (null)");
 // cleared: config.js's value back, also in the other process
 check(a.clear("events.enabled") === null && eventsRef.enabled === true, "cleared: config.js's value back");

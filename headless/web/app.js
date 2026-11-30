@@ -227,12 +227,8 @@
     if (!steer.canSteer) return head + "<div class='card'>Steering is off. Put a password into <b>headless.json</b> in the caracAL folder (<code>\"password\": \"…\"</code>) - the page asks for it then.</div>";
     if (!steer.loggedIn) return head + "<div class='card'><b>Log in to steer</b><div class='filters' style='margin-top:8px'><input id='pw' type='password' placeholder='password from headless.json' autocomplete='current-password'><button id='login'>Log in</button></div></div>";
     var farm = effective("targeting.farm");
-    var mons = Object.keys(names.monsters).sort(function (a, b) { return monName(a).localeCompare(monName(b)); });
-    var farmBox = "<section><h3>Farm target (team)</h3><div class='card'><div class='ctl'><div><b>" + esc(farm.value ? monName(farm.value) : "the bot decides") + "</b> " + tag(farm) +
-      "<div class='muted small'>Replaces the bot's own choice; hunts, Witch's Cipher and boss events still come first.</div></div></div>" +
-      "<div class='filters' style='margin-top:8px'><select id='farmsel'><option value=''>the bot decides</option>" +
-      mons.map(function (m) { return "<option value='" + esc(m) + "'" + (m === farm.value ? " selected" : "") + ">" + esc(monName(m)) + "</option>"; }).join("") +
-      "</select><button id='farmset'>Set</button>" + (farm.live ? "<button data-clear='targeting.farm'>config.js</button>" : "") + "</div></div></section>";
+    var farmBox = "<section><h3>Farm target (team)</h3><div class='card'><div class='ctl'><div><b>" + esc(farmText(farm.value)) + "</b> " + tag(farm) +
+      "<div class='muted small'>Chosen on the <a href='#/control/monsters'>Monsters</a> page.</div></div></div></div></section>";
     var switches = "<section><h3>Switches</h3><div class='card'>" +
       onOff("events.enabled", "Events & bosses", "Every event and boss fight; off: the team only farms.") +
       onOff("hunts.enabled", "Daisy's Monster Hunts", "Hunts come before the farm target.") +
@@ -252,7 +248,7 @@
       "</div></section>";
     var foot = "<p class='small muted'>Live settings stay until set back to config.js - also over restarts and deploys." +
       (steer.liveAt ? " Last change " + hhmm(steer.liveAt) + " by " + esc(steer.liveBy || "?") + "." : "") + " <a href='#' id='logout'>Log out</a></p>";
-    return head + farmBox + switches + "<section><h3>Bosses & events</h3><div class='card'>" + bosses + "</div></section>" + actions + foot;
+    return subnav("control") + head + farmBox + switches + "<section><h3>Bosses & events</h3><div class='card'>" + bosses + "</div></section>" + actions + foot;
   }
   function wireControl() {
     var pw = document.getElementById("pw"), login = document.getElementById("login");
@@ -291,6 +287,93 @@
     getJson("/api/settings").then(function (s) { steer = s; render(); }).catch(function (e) { steerMsg = "settings: " + e.message; render(); });
   }
 
+  // ---- Monsters (Control): every monster with its picture; tap to pick, the picks in order become the farm list ----
+  var monsters = null, farmPick = null, monFilter = { text: "", reach: false, sort: "hp" };
+  function farmText(v) {
+    if (v == null) return "the bot decides";
+    return (Array.isArray(v) ? v : [v]).map(function (k, i) { return (Array.isArray(v) ? i + 1 + ". " : "") + monName(k) + " (" + k + ")"; }).join(", ");
+  }
+  function subnav(on) {
+    return "<div class='subnav'><a href='#/control'" + (on === "control" ? " class='on'" : "") + ">Switches</a><a href='#/control/monsters'" + (on === "monsters" ? " class='on'" : "") + ">Monsters</a></div>";
+  }
+  function monPicture(m, box) {
+    var s = m.sprite;
+    if (!s) return "<div class='mpic none'>no picture</div>";
+    var k = Math.min(2, box / s.h, box / s.w);
+    return "<div class='mpic'><div class='msprite' style='width:" + (s.w * k).toFixed(1) + "px;height:" + (s.h * k).toFixed(1) + "px;" +
+      "background-image:url(/img/" + s.sheet + ".png);background-size:" + (s.W * k).toFixed(1) + "px " + (s.H * k).toFixed(1) + "px;" +
+      "background-position:-" + (s.x * k).toFixed(1) + "px -" + (s.y * k).toFixed(1) + "px'></div></div>";
+  }
+  function monstersPage() {
+    if (!monsters) return subnav("monsters") + "<div class='card muted'>loading…</div>";
+    var farm = effective("targeting.farm");
+    if (farmPick === null && steer) farmPick = farm.value == null ? [] : (Array.isArray(farm.value) ? farm.value.slice() : [farm.value]);
+    var picks = farmPick || [];
+    var can = steer && steer.canSteer && steer.loggedIn;
+    var head = (steerMsg ? "<div class='card small' style='margin-bottom:12px'>" + esc(steerMsg) + "</div>" : "") +
+      "<div class='card'><div class='ctl'><div><span class='muted small'>Farming now</span><div><b>" + esc(farmText(farm.value)) + "</b> " + tag(farm) + "</div>" +
+      "<div class='muted small'>Hunts, Witch's Cipher and boss events still come first; with a list the bot takes the first one that isn't blocked.</div></div>" +
+      (can ? "<div class='btns'>" + (farm.live ? "<button data-clear='targeting.farm'>config.js</button>" : "") + "<button id='decide'>the bot decides</button></div>" : "") + "</div></div>";
+    var text = monFilter.text.toLowerCase();
+    var keys = Object.keys(monsters).filter(function (k) {
+      var m = monsters[k];
+      if (monFilter.reach && m.reach !== "ok") return false;
+      if (!text) return true;
+      return (m.name + " " + k + " " + m.maps.map(mapName).join(" ")).toLowerCase().indexOf(text) >= 0;
+    }).sort(function (a, b) {
+      var A = monsters[a], B = monsters[b];
+      if (monFilter.sort === "name") return A.name.localeCompare(B.name) || a.localeCompare(b);
+      if (monFilter.sort === "xp") return (A.xp || 0) - (B.xp || 0);
+      return (A.hp || 0) - (B.hp || 0);
+    });
+    var filters = "<div class='filters' style='margin-top:12px'><input id='m-text' placeholder='name, key or map' value='" + esc(monFilter.text) + "'>" +
+      "<select id='m-sort'><option value='hp'" + (monFilter.sort === "hp" ? " selected" : "") + ">by HP</option><option value='xp'" + (monFilter.sort === "xp" ? " selected" : "") + ">by XP</option><option value='name'" + (monFilter.sort === "name" ? " selected" : "") + ">by name</option></select>" +
+      "<label class='small'><input id='m-reach' type='checkbox'" + (monFilter.reach ? " checked" : "") + "> reachable only</label></div>";
+    var grid = "<div class='mgrid'>" + keys.map(function (k) {
+      var m = monsters[k], at = picks.indexOf(k), ok = m.reach === "ok";
+      return "<div class='mtile" + (ok ? "" : " off") + (at >= 0 ? " picked" : "") + "'" + (ok ? " data-mon='" + esc(k) + "'" : "") + " title='" + esc(ok ? m.name + " (" + k + ")" : m.reach) + "'>" +
+        (at >= 0 ? "<span class='mnum'>" + (at + 1) + "</span>" : "") + monPicture(m, 64) +
+        "<div class='mname'>" + esc(m.name) + "</div><div class='mkey'>" + esc(k) + "</div>" +
+        "<div class='mstats'>" + (m.hp ? "HP " + human(m.hp) : "") + (m.xp ? " · XP " + human(m.xp) : "") + "</div>" +
+        "<div class='mmaps'>" + (ok ? esc(m.maps.map(mapName).join(", ")) : "<span class='warn'>" + esc(m.reach) + "</span>") + "</div></div>";
+    }).join("") + "</div>";
+    var bar = "<div class='pickbar'>" + (picks.length ? picks.map(function (k, i) { return "<span class='chip' data-unpick='" + esc(k) + "'>" + (i + 1) + ". " + esc(monName(k)) + " ✕</span>"; }).join("") : "<span class='muted small'>Tap monsters to pick them; the order is the farm list's order.</span>") +
+      "<div class='btns'>" + (picks.length ? "<button id='m-clear'>Clear</button>" : "") +
+      (can ? "<button id='m-farm' class='on'" + (picks.length ? "" : " disabled") + ">Farm " + (picks.length > 1 ? "these (" + picks.length + ")" : "this") + "</button>" : "<a href='#/control'>Log in on Switches to steer</a>") + "</div></div>";
+    return subnav("monsters") + head + filters + "<p class='muted small'>" + keys.length + " of " + Object.keys(monsters).length + " monsters; greyed ones can't be reached.</p>" + grid + bar;
+  }
+  function wireMonsters() {
+    var t = document.getElementById("m-text"), so = document.getElementById("m-sort"), re = document.getElementById("m-reach");
+    if (t) t.oninput = function () { monFilter.text = t.value; var pos = t.selectionStart; forceRender = true; render(); var n = document.getElementById("m-text"); if (n) { n.focus(); n.setSelectionRange(pos, pos); } };
+    if (so) so.onchange = function () { monFilter.sort = so.value; so.blur(); render(); };
+    if (re) re.onchange = function () { monFilter.reach = re.checked; re.blur(); render(); };
+    document.querySelectorAll("#page [data-mon]").forEach(function (el) {
+      el.onclick = function () {
+        if (!farmPick) farmPick = [];
+        var k = el.getAttribute("data-mon"), at = farmPick.indexOf(k);
+        if (at >= 0) farmPick.splice(at, 1); else if (farmPick.length < 10) farmPick.push(k);
+        render();
+      };
+    });
+    document.querySelectorAll("#page [data-unpick]").forEach(function (el) {
+      el.onclick = function () { if (farmPick) farmPick.splice(farmPick.indexOf(el.getAttribute("data-unpick")), 1); render(); };
+    });
+    var c = document.getElementById("m-clear");
+    if (c) c.onclick = function () { farmPick = []; render(); };
+    var f = document.getElementById("m-farm");
+    if (f) f.onclick = function () {
+      if (!farmPick || !farmPick.length) return;
+      var v = farmPick.length === 1 ? farmPick[0] : farmPick.slice();
+      sendCmd({ cmd: "set", key: "targeting.farm", value: v }, "farm " + farmText(v));
+    };
+    var d = document.getElementById("decide");
+    if (d) d.onclick = function () { farmPick = []; sendCmd({ cmd: "set", key: "targeting.farm", value: null }, "farm target: the bot decides"); };
+  }
+  function loadMonsters() {
+    if (monsters) return;
+    getJson("/api/monsters").then(function (m) { monsters = m; render(); }).catch(function (e) { steerMsg = "monsters: " + e.message; render(); });
+  }
+
   // ---- routing and refresh ----
   function route() {
     var h = location.hash.replace(/^#\/?/, "");
@@ -298,17 +381,21 @@
     if (h === "drops") return { page: "drops" };
     if (h === "run") return { page: "run" };
     if (h === "control") return { page: "control" };
+    if (h === "control/monsters") return { page: "monsters" };
     return { page: "overview" };
   }
+  var forceRender = false;
   function render() {
     var r = route(), now = Date.now();
-    document.querySelectorAll("nav a").forEach(function (a) { a.className = a.getAttribute("data-page") === (r.page === "char" ? "overview" : r.page) ? "on" : ""; });
+    document.querySelectorAll("nav a").forEach(function (a) { a.className = a.getAttribute("data-page") === (r.page === "char" ? "overview" : r.page === "monsters" ? "control" : r.page) ? "on" : ""; });
     var el = document.getElementById("page");
     var focus = document.activeElement && document.activeElement.id === "f-text";
     // Control: no redraw while a choice or the password field has the focus (the 5 s refresh would drop it)
-    var busy = r.page === "control" && document.activeElement && el.contains(document.activeElement) && /^(SELECT|INPUT)$/.test(document.activeElement.tagName);
-    if (!busy) el.innerHTML = r.page === "char" ? characterPage(r.name, now) : r.page === "drops" ? dropsPage() : r.page === "run" ? runPage(now) : r.page === "control" ? controlPage() : overview(now);
-    if (r.page === "control" && !busy) wireControl();
+    var busy = !forceRender && (r.page === "control" || r.page === "monsters") && document.activeElement && el.contains(document.activeElement) && /^(SELECT|INPUT)$/.test(document.activeElement.tagName);
+    if (!busy) el.innerHTML = r.page === "char" ? characterPage(r.name, now) : r.page === "drops" ? dropsPage() : r.page === "run" ? runPage(now) : r.page === "control" ? controlPage() : r.page === "monsters" ? monstersPage() : overview(now);
+    if ((r.page === "control" || r.page === "monsters") && !busy) wireControl();
+    if (r.page === "monsters" && !busy) wireMonsters();
+    forceRender = false;
     if (r.page === "drops") {
       var sel = document.getElementById("f-who"), inp = document.getElementById("f-text");
       sel.onchange = function () { dropFilter.who = sel.value; render(); };
@@ -323,7 +410,7 @@
   function load() {
     Promise.all([getJson("/api/live"), getJson("/api/report")]).then(function (res) {
       live = res[0]; report = res[1]; lastOk = Date.now();
-      if (route().page === "control") loadSteer();
+      if (/^(control|monsters)$/.test(route().page)) loadSteer();
       document.getElementById("error").style.display = "none";
       render();
     }).catch(function (e) {
@@ -332,7 +419,7 @@
       el.style.display = "block";
     });
   }
-  window.addEventListener("hashchange", function () { picked = ""; steerMsg = ""; render(); if (route().page === "control") loadSteer(); });
+  window.addEventListener("hashchange", function () { picked = ""; steerMsg = ""; render(); if (/^(control|monsters)$/.test(route().page)) { loadSteer(); loadMonsters(); } });
   // A tap on an item cell shows its name under the sheet (phones have no hover); kept across the 5 s refresh.
   var picked = "";
   document.getElementById("page").addEventListener("click", function (e) {
@@ -349,6 +436,7 @@
     if (el && picked) { el.textContent = picked; el.className = "picked small"; }
   };
   getJson("/api/names").then(function (n) { names = n; render(); }).catch(function () { /* keys instead of names */ });
+  if (/^(control|monsters)$/.test(route().page)) { loadSteer(); loadMonsters(); }
   load();
   setInterval(load, 5000);
 })();

@@ -12,10 +12,13 @@
 
 const STORE_KEY = "bot_live_settings";
 const bool = function (v) { return v === true || v === false; };
+const monster = function (v) { return typeof v === "string" && !!(typeof G !== "undefined" && G.monsters && G.monsters[v]); };
 
 // key (or pattern) -> check(value, config) and what to do after a change
 const WHITELIST = [
-    { key: "targeting.farm", check: function (v) { return v === null || (typeof v === "string" && !!(typeof G !== "undefined" && G.monsters && G.monsters[v])); }, after: "repick" },
+    // A monster, an ordered list of 1-10 (the first one not blocked - farm-choice.js farmList; v1.240.70, the web app's
+    // Monsters page), or null (the bot decides).
+    { key: "targeting.farm", check: function (v) { return v === null || monster(v) || (Array.isArray(v) && v.length >= 1 && v.length <= 10 && v.every(monster) && new Set(v).size === v.length); }, after: "repick" },
     { key: "events.enabled", check: bool },
     { pattern: /^events\.policy\.([a-z0-9_]+)$/, check: function (v) { return v === "always" || v === "never"; },
         exists: function (m, config) { return !!(config.events && config.events.policy && Object.prototype.hasOwnProperty.call(config.events.policy, m[1])); } },
