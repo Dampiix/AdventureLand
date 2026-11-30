@@ -360,7 +360,7 @@
         if (!farmPick) farmPick = [];
         var k = el.getAttribute("data-mon"), at = farmPick.indexOf(k);
         if (at >= 0) farmPick.splice(at, 1); else if (farmPick.length < 10) farmPick.push(k);
-        render();
+        forceRender = true; render();
       };
     });
     document.querySelectorAll("#page [data-unpick]").forEach(function (el) {
@@ -412,7 +412,7 @@
         var best = bestSources(itemInfo.sources);
         detail = "<div class='card'><div class='ctl'><div class='itemhead'>" + cell({ name: itemSel, level: 0, q: 1 }) + "<div><b>" + esc(name) + "</b> <span class='mkey'>" + esc(itemSel) + "</span>" +
           "<div class='muted small'>" + itemInfo.sources.length + " sources, " + reach.length + " reachable" + (itemInfo.modelAt ? "" : " - no team model yet (hours per copy missing)") + "</div></div></div>" +
-          "<div class='btns'>" + (can && best.length ? "<button class='on' id='i-farm'>Farm this item (" + best.map(function (x) { return x.monster; }).join(", ") + ")</button>" : (best.length ? "<a href='#/control'>Log in on Switches to steer</a>" : "<span class='muted small'>no reachable source</span>")) + "</div></div>" +
+          "<div class='btns'>" + (can && best.length ? "<button class='on' id='i-farm'>Farm this item (" + best.map(function (x) { return x.monster; }).join(", ") + ")</button>" : (best.length ? "<a href='#/control'>Log in on Switches to steer</a>" : "<span class='muted small'>no sensible farm spot: no safe source within 30 days per copy" + fastestSafe(itemInfo.sources) + "</span>")) + "</div></div>" +
           "<table class='srcs'><tr><th>monster</th><th>per kill</th><th>kills/h</th><th>per copy</th><th></th></tr>" +
           itemInfo.sources.slice(0, 40).map(function (x) {
             var m = monsters && monsters[x.monster];
@@ -429,11 +429,17 @@
     return subnav("items") + head + detail + "<div class='filters' style='margin-top:12px'><input id='i-text' placeholder='item name or key' value='" + esc(itemFilter.text) + "'></div>" +
       "<p class='muted small'>" + keys.length + " items. Tap one to see where it drops - the same chances the bot's drop module uses (tables, chests, boxes, exchanges).</p>" + grid;
   }
-  // the best reachable sources: safe ones first, fastest per copy (or the highest chance), up to 3
+  // the best farm sources: reachable, safe by the team check, at most 30 days per copy (else "Farm this item" would send
+  // the team to a 1-in-900M spot - Super Mittens from xscorpions, 2026-11-30); fastest first, up to 3
+  var MAX_HOURS_PER_COPY = 30 * 24;
   function bestSources(list) {
-    return list.filter(function (x) { return x.reach === "ok"; }).sort(function (a, b) {
+    return list.filter(function (x) { return x.reach === "ok" && x.safe === true && x.hoursPerCopy != null && x.hoursPerCopy <= MAX_HOURS_PER_COPY; }).sort(function (a, b) {
       return ((b.safe === true) - (a.safe === true)) || ((a.hoursPerCopy == null) - (b.hoursPerCopy == null)) || ((a.hoursPerCopy || 0) - (b.hoursPerCopy || 0)) || (b.perKill - a.perKill);
     }).slice(0, 3);
+  }
+  function fastestSafe(list) {
+    var f = list.filter(function (x) { return x.reach === "ok" && x.safe === true && x.hoursPerCopy != null; }).sort(function (a, b) { return a.hoursPerCopy - b.hoursPerCopy; })[0];
+    return f ? " (best safe: " + esc(f.name) + " " + esc(f.monster) + ", " + dur(f.hoursPerCopy * 3600000) + ")" : "";
   }
   function chance(p) {
     if (!(p > 0)) return "–";
@@ -446,9 +452,9 @@
     if (t) t.oninput = function () { itemFilter.text = t.value; var pos = t.selectionStart; forceRender = true; render(); var n = document.getElementById("i-text"); if (n) { n.focus(); n.setSelectionRange(pos, pos); } };
     document.querySelectorAll("#page [data-item]").forEach(function (el) {
       el.onclick = function () {
-        itemSel = el.getAttribute("data-item"); itemLoading = true; render(); window.scrollTo(0, 0);
+        itemSel = el.getAttribute("data-item"); itemLoading = true; forceRender = true; render(); window.scrollTo(0, 0);
         loadModel();
-        getJson("/api/item?name=" + encodeURIComponent(itemSel)).then(function (i) { itemInfo = i; itemLoading = false; render(); })
+        getJson("/api/item?name=" + encodeURIComponent(itemSel)).then(function (i) { itemInfo = i; itemLoading = false; forceRender = true; render(); })
           .catch(function (e) { itemLoading = false; steerMsg = "item: " + e.message; render(); });
       };
     });

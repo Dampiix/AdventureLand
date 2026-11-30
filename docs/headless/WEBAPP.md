@@ -143,7 +143,7 @@ platform-independent.
 | **B Live data** ✅ 2026-11-30 | `lib/live.js` in the bots (under caracAL), drop log | `live/*.json` correct for all four |
 | **C Web app: watching** ✅ 2026-11-30 | server + Overview, Character, Drops pages, report data | the player watches the team from the phone in the WLAN |
 | **D Live settings** ✅ 2026-11-30 | `bot_live_settings`, the overlay in `config.js`, `set`/`clear` commands, the whitelist; Control page | a farm target set in the web app applies at once and survives a restart |
-| **E Monsters and items** | the model values per monster, the Monsters and Items pages, `drops.wish` | farm target from the monster page; an item as farm goal |
+| **E Monsters and items** ✅ 2026-11-30 | the model values per monster, the Monsters and Items pages, `drops.wish` | farm target from the monster page; an item as farm goal |
 | **F Box** | autostart (systemd or Task Scheduler), move from the PC | the box runs a week by itself |
 
 ## 9. Open questions
@@ -192,3 +192,12 @@ v1.240.70 (player request 2026-11-30): Control split into Switches and Monsters.
 with name and key, HP / XP, spawn maps, reachable or why not (88 reachable: a spawn on a map that is neither `instance`
 nor `ignore`), and its picture cut like html.js (sheet from `G.sprites` as `/img/m_<sheet>.png`, frame from
 `G.images` sizes, crop by `G.dimensions`). The farm target may be an ordered list (1-10), bot and server check it.
+
+**Phase E, 2026-11-30 (v1.240.71):** `bot/lib/live-model.js` on the leader writes `live/team-model.json` every 60 s
+(teamVerdict + whyUnsafe, abilities, kills/h from team damage per second over HP plus 1.5 s, XP/h, gold/h with the
+checked formula and the server's `G.base_gold`, farmed time, walking-limited flag); the Monsters tiles show it, sorted
+by gold/h or XP/h, filter safe only. `headless/web/drops.mjs` copies the drop module's arithmetic; the Items page lists
+an item's sources with chance per kill, kills/h and time per copy; "Farm this item" sets the up to 3 fastest safe
+sources within 30 days per copy as the farm list (Super Mittens: none - the only safe source needs ~400,000 days).
+Instead of the planned `drops.wish` setting: the farm list, so the player sees which monsters get set.
+Live: 88 monsters modelled, 60 safe; the model's 405 kills/h at gscorpion against 612 measured (splash not modelled).
