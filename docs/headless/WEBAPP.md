@@ -142,7 +142,7 @@ platform-independent.
 | **A Package** ✅ 2026-11-30 | `headless/run.mjs` (start/stop/status/foreground, `headless.json`, process tree), `caracal.mjs` and the `.bat` files on top of it, plus a first web page (the report, live) so both start as one from the start; PowerShell only where Windows needs it (leftover clean-up, memory) | start/stop/status work on the PC; the same files run under Linux (tested on the box) |
 | **B Live data** ✅ 2026-11-30 | `lib/live.js` in the bots (under caracAL), drop log | `live/*.json` correct for all four |
 | **C Web app: watching** ✅ 2026-11-30 | server + Overview, Character, Drops pages, report data | the player watches the team from the phone in the WLAN |
-| **D Live settings** | `bot_live_settings`, the overlay in `config.js`, `set`/`clear` commands, the whitelist; Control page | a farm target set in the web app applies at once and survives a restart |
+| **D Live settings** ✅ 2026-11-30 | `bot_live_settings`, the overlay in `config.js`, `set`/`clear` commands, the whitelist; Control page | a farm target set in the web app applies at once and survives a restart |
 | **E Monsters and items** | the model values per monster, the Monsters and Items pages, `drops.wish` | farm target from the monster page; an item as farm goal |
 | **F Box** | autostart (systemd or Task Scheduler), move from the PC | the box runs a week by itself |
 
@@ -179,3 +179,12 @@ Character page in the game's look (player request 2026-11-30): gear as the game'
 render order, empty-slot shades), the bag as its 7-column inventory, the game's icons (G.positions / G.imagesets, the
 sheets fetched once from adventure.land into `<caracAL>/web-cache`), level / stack size in the corners, a tap shows the
 name. The supervisor's web restart was tested on the way (web server killed, back after 3 s).
+
+**Phase D, 2026-11-30 (v1.240.69):** `bot/lib/live-settings.js` (whitelist: `targeting.farm`, `events.enabled`,
+`events.policy.<boss of config.js>`, `hunts.enabled`, `merchantRole.pontyRound.enabled` - each checked to be read live;
+the leader re-picks at once via `targeting.repick()`), `set` / `clear` in `lib/caracal.js`, the overlay applied by every
+character every 2 s from `bot_live_settings` (no change in config.js needed: the storage survives restarts). Server:
+`headless/web/steer.mjs` (password from headless.json, HMAC cookie, `X-Viz` header, the same whitelist, command files);
+Control page. Tested live with a no-op setting (Franky "never"): taken by one bot, applied by all four within 3 s,
+cleared the same way; the logged-in page checked on a second server instance with a test folder and test password (its
+command file stayed there). Per-character farm targets left out: in the party the members follow the leader.

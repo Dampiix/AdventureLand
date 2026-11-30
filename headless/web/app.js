@@ -258,7 +258,7 @@
     var pw = document.getElementById("pw"), login = document.getElementById("login");
     if (login) {
       var go = function () {
-        post("/api/login", { password: pw.value }).then(function () { steerMsg = "logged in"; loadSteer(); })
+        post("/api/login", { password: pw.value }).then(function () { pw.blur(); steerMsg = "logged in"; loadSteer(); })
           .catch(function (e) { steerMsg = e.message; render(); });
       };
       login.onclick = go;
@@ -268,7 +268,8 @@
     if (out) out.onclick = function (e) { e.preventDefault(); post("/api/logout").then(function () { steerMsg = "logged out"; loadSteer(); }); };
     var fs = document.getElementById("farmset");
     if (fs) fs.onclick = function () {
-      var v = document.getElementById("farmsel").value || null;
+      var sel = document.getElementById("farmsel"), v = sel.value || null;
+      sel.blur(); // the page redraws only without a focused choice
       sendCmd({ cmd: "set", key: "targeting.farm", value: v }, "farm target: " + (v ? monName(v) : "the bot decides"));
     };
     document.querySelectorAll("#page [data-set]").forEach(function (b) {
