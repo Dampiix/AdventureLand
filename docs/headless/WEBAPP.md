@@ -139,7 +139,7 @@ platform-independent.
 
 | Phase | Content | Done when |
 |---|---|---|
-| **A Package** | `headless/run.mjs` (start/stop/status/foreground, `headless.json`, process tree), `caracal.mjs` and the `.bat` files on top of it; no PowerShell left | start/stop/status work on the PC; the same files run under Linux (tested in WSL or on the box) |
+| **A Package** ✅ 2026-11-30 | `headless/run.mjs` (start/stop/status/foreground, `headless.json`, process tree), `caracal.mjs` and the `.bat` files on top of it, plus a first web page (the report, live) so both start as one from the start; PowerShell only where Windows needs it (leftover clean-up, memory) | start/stop/status work on the PC; the same files run under Linux (tested on the box) |
 | **B Live data** | `lib/live.js` in the bots (under caracAL), drop log | `live/*.json` correct for all four |
 | **C Web app: watching** | server + Overview, Character, Drops pages, report data | the player watches the team from the phone in the WLAN |
 | **D Live settings** | `bot_live_settings`, the overlay in `config.js`, `set`/`clear` commands, the whitelist; Control page | a farm target set in the web app applies at once and survives a restart |
@@ -151,3 +151,14 @@ platform-independent.
 1. Which switches does the player use most besides the farm target? (shapes §4.1)
 2. Port and password – defaults 925 and one set by the player in `headless.json`.
 3. The box's system – decided when it arrives (§6).
+
+## 10. Progress
+
+**Phase A, 2026-11-30 (built and tested on the PC):** `headless/run.mjs` (supervisor with caracAL and the web server as its
+own processes, `run.pid`, restart of either, stop by process tree, status with memory and addresses), `headless.json`
+with defaults, `headless/web/server.mjs` (Node's own modules only, private addresses only, read only) with the first page
+`headless/web/index.html` (the report live every 10 s, cards per character, run facts, warnings; light/dark, phone width).
+`scripts/caracal-report.mjs` gives the run as data (`collect`) besides the text. Tested live: stop of the older run,
+start, page over localhost and the home network address, phone layout, stop through the launcher (nothing left), start
+again. Measured: 18 processes, ~1.7 GB private memory with supervisor and web server. Not tested yet: the Linux path
+(process groups, `ps`) - on the box. Tests: `node scripts/test-headless-run.mjs`.

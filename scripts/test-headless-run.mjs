@@ -1,0 +1,73 @@
+// Tests for phase A of docs/headless/WEBAPP.md (2026-11-30): the launcher's settings and home-network check, and the web
+// server (page, report as JSON, read only, home network only).
+// Run: node scripts/test-headless-run.mjs
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { settings, isPrivate, DEFAULTS, addresses } from "../headless/run.mjs";
+import { createServer } from "../headless/web/server.mjs";
+
+let failed = 0;
+const check = (ok, what) => { console.log((ok ? "ok    " : "FAIL  ") + what); if (!ok) failed++; };
+
+// home network only
+["127.0.0.1", "::1", "::ffff:192.168.178.20", "10.0.0.5", "172.16.3.4", "172.31.255.1", "192.168.0.10", "169.254.1.2", "fd12:3456::1", "fe80::1"]
+    .forEach((a) => check(isPrivate(a), a + ": home network"));
+["8.8.8.8", "::ffff:85.10.1.2", "172.32.0.1", "172.15.0.1", "192.169.1.1", "2a00:1450::1", "", "garbage"]
+    .forEach((a) => check(!isPrivate(a), (a || "(empty)") + ": not home network"));
+check(addresses(925)[0] === "http://localhost:925" && addresses(925).every((u) => /^http:\/\/[^/]+:925$/.test(u)), "addresses: localhost first, all on the port");
+
+// settings: created with defaults, own values win
+const dir = mkdtempSync(path.join(tmpdir(), "headless-run-"));
+const s1 = settings(dir);
+check(existsSync(path.join(dir, "headless.json")) && s1.port === 925 && s1.listen === "0.0.0.0" && s1.password === "", "headless.json created with the defaults");
+writeFileSync(path.join(dir, "headless.json"), JSON.stringify({ port: 9999, password: "x" }));
+const s2 = settings(dir);
+check(s2.port === 9999 && s2.password === "x" && s2.listen === DEFAULTS.listen, "own values win, missing ones from the defaults");
+writeFileSync(path.join(dir, "headless.json"), "{ broken");
+let threw = null;
+try { settings(dir); } catch (e) { threw = e; }
+check(threw && /not valid JSON/.test(threw.message), "a broken headless.json stops with a clear message");
+
+// the web server against a small caracAL run
+mkdirSync(path.join(dir, "logs"));
+mkdirSync(path.join(dir, "localStorage"));
+const T = Date.now() - 60000;
+writeFileSync(path.join(dir, "logs", "caracAL.log.jsonl"), [
+    { time: T, msg: "localStorage migration unnecessary" },
+    { time: T + 1000, msg: "starting VizPri running version 1 in SR_EUIV" },
+    { time: T + 2000, cname: "VizPri", msg: "log_in: US_abcdefghijklmnopqrstuvwx code_slot: CH_1" },
+    { time: T + 3000, cname: "VizPri", msg: "VizPri: [bot] v1.240.66-pilot VizPri as fighter (mode: leader)" },
+    { time: T + 4000, cname: "VizPri", msg: "VizPri: [target] farm target: gscorpion (guide)" },
+].map((x) => JSON.stringify(x)).join("\n") + "\n");
+writeFileSync(path.join(dir, "localStorage", "caraGarage.jsonl"), JSON.stringify({ "cstore_bot_beat:VizPri": JSON.stringify({ at: Date.now() - 3000, server: "EU IV", role: "leader", hp: 0.8 }) }) + "\n");
+
+const server = createServer(dir);
+await new Promise((r) => server.listen(0, "127.0.0.1", r));
+const base = "http://127.0.0.1:" + server.address().port;
+const get = async (p, opts) => { const r = await fetch(base + p, opts); return { status: r.status, type: r.headers.get("content-type") || "", text: await r.text() }; };
+
+const page = await get("/");
+check(page.status === 200 && /text\/html/.test(page.type) && /Viz Headless/.test(page.text) && /\/api\/report/.test(page.text), "GET / : the page, which loads /api/report");
+const rep = await get("/api/report");
+let data = null;
+try { data = JSON.parse(rep.text); } catch (e) { /* checked below */ }
+check(rep.status === 200 && data && data.version === "1.240.66-pilot" && data.characters.length === 1, "GET /api/report : the run as JSON");
+const pri = data && data.characters[0];
+check(pri && pri.name === "VizPri" && pri.server === "EU IV" && pri.doing === "gscorpion" && pri.hp === 0.8, "the leader's card data: server, farm target, HP");
+check(!/US_abcdefghij/.test(rep.text) && !/log_in/.test(rep.text), "the session key never reaches the web app");
+check((await get("/api/health")).status === 200, "GET /api/health");
+check((await get("/nope")).status === 404, "unknown path: 404");
+check((await get("/api/report", { method: "POST" })).status === 405, "POST: refused (read only in phase A)");
+
+// a request from outside the home network (the handler sees the socket's address)
+const handler = server.listeners("request")[0];
+let outside = null;
+handler({ method: "GET", url: "/api/report", socket: { remoteAddress: "85.10.1.2" } },
+    { writeHead: (code) => { outside = code; }, end: () => {} });
+check(outside === 403, "a request from the internet: 403");
+
+server.close();
+rmSync(dir, { recursive: true, force: true });
+console.log(failed ? failed + " FAILED" : "all ok");
+process.exit(failed ? 1 : 0);
