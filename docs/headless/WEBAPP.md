@@ -188,3 +188,7 @@ character every 2 s from `bot_live_settings` (no change in config.js needed: the
 Control page. Tested live with a no-op setting (Franky "never"): taken by one bot, applied by all four within 3 s,
 cleared the same way; the logged-in page checked on a second server instance with a test folder and test password (its
 command file stayed there). Per-character farm targets left out: in the party the members follow the leader.
+v1.240.70 (player request 2026-11-30): Control split into Switches and Monsters. `/api/monsters` lists every monster (154)
+with name and key, HP / XP, spawn maps, reachable or why not (88 reachable: a spawn on a map that is neither `instance`
+nor `ignore`), and its picture cut like html.js (sheet from `G.sprites` as `/img/m_<sheet>.png`, frame from
+`G.images` sizes, crop by `G.dimensions`). The farm target may be an ordered list (1-10), bot and server check it.

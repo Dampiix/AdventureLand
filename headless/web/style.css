@@ -105,3 +105,7 @@ code { font-size: 13px; background: var(--soft); padding: 1px 5px; border-radius
 .pickbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 3; background: var(--card); border-top: 1px solid var(--line); padding: 10px 16px; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; justify-content: space-between; }
 .pickbar .chip { cursor: pointer; }
 button:disabled { opacity: .5; cursor: not-allowed; }
+.pickbar .picks { display: flex; flex-wrap: wrap; gap: 4px; flex: 1; min-width: 0; }
+.filters label.check { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.filters label.check input { flex: 0 0 auto; min-width: 0; }
+.chip .mkeyin { font-family: ui-monospace, Consolas, monospace; font-size: 11px; color: var(--muted); }

@@ -299,7 +299,7 @@
   function monPicture(m, box) {
     var s = m.sprite;
     if (!s) return "<div class='mpic none'>no picture</div>";
-    var k = Math.min(2, box / s.h, box / s.w);
+    var k = Math.min(3, box / s.h, 110 / s.w); // the game shows them at 1.5x - a little bigger here
     return "<div class='mpic'><div class='msprite' style='width:" + (s.w * k).toFixed(1) + "px;height:" + (s.h * k).toFixed(1) + "px;" +
       "background-image:url(/img/" + s.sheet + ".png);background-size:" + (s.W * k).toFixed(1) + "px " + (s.H * k).toFixed(1) + "px;" +
       "background-position:-" + (s.x * k).toFixed(1) + "px -" + (s.y * k).toFixed(1) + "px'></div></div>";
@@ -328,7 +328,7 @@
     });
     var filters = "<div class='filters' style='margin-top:12px'><input id='m-text' placeholder='name, key or map' value='" + esc(monFilter.text) + "'>" +
       "<select id='m-sort'><option value='hp'" + (monFilter.sort === "hp" ? " selected" : "") + ">by HP</option><option value='xp'" + (monFilter.sort === "xp" ? " selected" : "") + ">by XP</option><option value='name'" + (monFilter.sort === "name" ? " selected" : "") + ">by name</option></select>" +
-      "<label class='small'><input id='m-reach' type='checkbox'" + (monFilter.reach ? " checked" : "") + "> reachable only</label></div>";
+      "<label class='small check'><input id='m-reach' type='checkbox'" + (monFilter.reach ? " checked" : "") + "> reachable only</label></div>";
     var grid = "<div class='mgrid'>" + keys.map(function (k) {
       var m = monsters[k], at = picks.indexOf(k), ok = m.reach === "ok";
       return "<div class='mtile" + (ok ? "" : " off") + (at >= 0 ? " picked" : "") + "'" + (ok ? " data-mon='" + esc(k) + "'" : "") + " title='" + esc(ok ? m.name + " (" + k + ")" : m.reach) + "'>" +
@@ -337,8 +337,8 @@
         "<div class='mstats'>" + (m.hp ? "HP " + human(m.hp) : "") + (m.xp ? " · XP " + human(m.xp) : "") + "</div>" +
         "<div class='mmaps'>" + (ok ? esc(m.maps.map(mapName).join(", ")) : "<span class='warn'>" + esc(m.reach) + "</span>") + "</div></div>";
     }).join("") + "</div>";
-    var bar = "<div class='pickbar'>" + (picks.length ? picks.map(function (k, i) { return "<span class='chip' data-unpick='" + esc(k) + "'>" + (i + 1) + ". " + esc(monName(k)) + " ✕</span>"; }).join("") : "<span class='muted small'>Tap monsters to pick them; the order is the farm list's order.</span>") +
-      "<div class='btns'>" + (picks.length ? "<button id='m-clear'>Clear</button>" : "") +
+    var bar = "<div class='pickbar'><div class='picks'>" + (picks.length ? picks.map(function (k, i) { return "<span class='chip' data-unpick='" + esc(k) + "'>" + (i + 1) + ". " + esc(monName(k)) + " <span class='mkeyin'>" + esc(k) + "</span> ✕</span>"; }).join("") : "<span class='muted small'>Tap monsters to pick them; the order is the farm list's order.</span>") +
+      "</div><div class='btns'>" + (picks.length ? "<button id='m-clear'>Clear</button>" : "") +
       (can ? "<button id='m-farm' class='on'" + (picks.length ? "" : " disabled") + ">Farm " + (picks.length > 1 ? "these (" + picks.length + ")" : "this") + "</button>" : "<a href='#/control'>Log in on Switches to steer</a>") + "</div></div>";
     return subnav("monsters") + head + filters + "<p class='muted small'>" + keys.length + " of " + Object.keys(monsters).length + " monsters; greyed ones can't be reached.</p>" + grid + bar;
   }

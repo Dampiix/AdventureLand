@@ -93,7 +93,10 @@ export function monsterList(G) {
         d.matrix.forEach((row, i) => row.forEach((n, j) => {
             if (!n || where[n]) return;
             const fw = W / (d.columns * colsPer), fh = H / (d.rows * rowsPer);
-            where[n] = { sheet: "m_" + s, W: W, H: H, x: j * W / d.columns + fw, y: i * H / d.rows, w: fw, h: fh };
+            // cut to the monster's own size like html.js sprite_image: G.dimensions [w, h, x shift], bottom-aligned, centred
+            const dim = (G.dimensions || {})[n] || null;
+            const w = dim ? dim[0] : fw, h = dim ? dim[1] : fh, dx = dim ? dim[2] || 0 : 0;
+            where[n] = { sheet: "m_" + s, W: W, H: H, x: j * W / d.columns + dx + fw + (fw - w) / 2, y: i * H / d.rows + fh - h, w: w, h: h };
         }));
     });
     const out = {};

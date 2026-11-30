@@ -102,7 +102,7 @@ check(ms.gscorpion.reach === "ok" && ms.gscorpion.maps.join() === "desertland" &
 check(/Cave of Many Dreams/.test(ms.cave_darkmage.reach) && ms.crypt_bat.reach.includes("instance or a hidden map (crypt)") && ms.xscorpion.reach.includes("hidden map (old_main)"),
     "unreachable ones say why: the Cave of Many Dreams, an instance, a map the game hides");
 const gs = ms.gscorpion.sprite;
-check(gs && gs.sheet === "m_mcustom1" && gs.W === 720 && gs.w === 60 && gs.h === 64 && gs.x === 3 * 180 + 60 && gs.y === 0, "picture: the middle frame of its block, as the game cuts it (720 / (4 x 3) = 60 wide)");
+check(gs && gs.sheet === "m_mcustom1" && gs.W === 720 && gs.w === 60 && gs.h === 64 && gs.x === 3 * 180 + 60 && gs.y === 0, "picture: the middle frame of its block, as the game cuts it (720 / (4 x 3) = 60 wide; no dimensions: the whole frame)");
 check(ms.crypt_bat.sprite === null, "an armor sheet is no monster picture");
 // sprite sheets: from the cache folder (no internet in the test), only names from the game data
 mkdirSync(path.join(dir, "web-cache"));
