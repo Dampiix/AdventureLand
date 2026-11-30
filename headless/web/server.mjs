@@ -5,6 +5,8 @@
 //   GET /api/report   the run as data (scripts/caracal-report.mjs collect)
 //   GET /api/live     the bots' state files (bot/lib/live.js: level, XP/h, gear, bag, drops, journal - phase B)
 //   GET /api/names    item, monster and map names and the item icons' places from caracAL's game data (phase C)
+//   GET /api/model    the leader's team model per monster: safe or why not, kills / XP / gold per hour (phase E)
+//   GET /api/item?name=<key>  where an item drops: chance per kill, reachable, hours per copy (phase E)
 //   GET /api/monsters every monster: name, key, HP, XP, maps, reachable or why not, its picture's place (Monsters page)
 //   GET /img/<set>.png  a game sprite sheet (items: G.imagesets, monsters: m_<G.sprites>), fetched once from adventure.land into <caracAL>/web-cache
 //   GET /api/settings what the Control page shows: config.js and the live settings, logged in or not (phase D)
@@ -20,6 +22,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import crypto from "node:crypto";
 import { collect, readStore } from "../../scripts/caracal-report.mjs";
 import * as steer from "./steer.mjs";
+import { itemSources } from "./drops.mjs";
 import { DIR, settings, isPrivate } from "../run.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -66,7 +69,7 @@ export function gameNames(dir) {
     const files = Object.fromEntries(Object.keys(G.imagesets || {}).filter((s) => G.imagesets[s].file).map((s) => [s, G.imagesets[s].file]));
     // Monster sheets (G.sprites) as "m_<sheet>": a different name space than the item sheets.
     Object.keys(G.sprites || {}).forEach((s) => { if (G.sprites[s] && G.sprites[s].file) files["m_" + s] = G.sprites[s].file; });
-    namesCache = { dir: dir, version: versions[0], names: names, files: files, monsters: monsterList(G) };
+    namesCache = { dir: dir, version: versions[0], names: names, files: files, monsters: monsterList(G), G: G };
     return names;
 }
 
@@ -111,6 +114,19 @@ export function monsterList(G) {
     return out;
 }
 export function gameMonsters(dir) { gameNames(dir); return (namesCache && namesCache.monsters) || {}; }
+
+// The leader's team model (bot/lib/live-model.js, phase E): live/team-model.json, every 60 s.
+export function readModel(dir) {
+    try { return JSON.parse(readFileSync(path.join(dir, "live", "team-model.json"), "utf8")); } catch (e) { return { at: null, monsters: {} }; }
+}
+// Where one item drops (drops.mjs, the bot's own drop arithmetic), with the model's kills per hour.
+export function itemInfo(dir, name) {
+    gameNames(dir);
+    const G = namesCache && namesCache.G;
+    if (!G || !G.items || !G.items[name]) return null;
+    const model = readModel(dir);
+    return { item: name, name: G.items[name].name || name, modelAt: model.at, sources: itemSources(G, name, namesCache.monsters, model) };
+}
 
 // A sprite sheet of the game (/img/<set>.png): fetched once from adventure.land into <caracAL>/web-cache, then served
 // from there. Only the sheets the game data names (G.imagesets) - no other address can be asked for.
@@ -180,6 +196,11 @@ export function createServer(dir) {
             if (file) return send(200, file[1] + "; charset=utf-8", readFileSync(path.join(HERE, file[0])));
             if (url.pathname === "/api/names") return send(200, "application/json; charset=utf-8", JSON.stringify(gameNames(dir)));
             if (url.pathname === "/api/monsters") return send(200, "application/json; charset=utf-8", JSON.stringify(gameMonsters(dir)));
+            if (url.pathname === "/api/model") return send(200, "application/json; charset=utf-8", JSON.stringify(readModel(dir)));
+            if (url.pathname === "/api/item") {
+                const info = itemInfo(dir, String(url.searchParams.get("name") || ""));
+                return info ? send(200, "application/json; charset=utf-8", JSON.stringify(info)) : send(404, "application/json; charset=utf-8", JSON.stringify({ error: "no such item" }));
+            }
             const img = /^\/img\/(\w+)\.png$/.exec(url.pathname);
             if (img) {
                 spriteSheet(dir, img[1]).then((buf) => {

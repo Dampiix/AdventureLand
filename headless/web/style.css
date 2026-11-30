@@ -109,3 +109,24 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .filters label.check { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .filters label.check input { flex: 0 0 auto; min-width: 0; }
 .chip .mkeyin { font-family: ui-monospace, Consolas, monospace; font-size: 11px; color: var(--muted); }
+
+/* Phase E: the team model on monster tiles, the Items page */
+.mmodel { margin-top: 5px; font-size: 11px; color: #d8d8d8; line-height: 1.35; }
+.mmodel .gold { color: #f0c24a; }
+.safe { display: inline-block; font-size: 11px; padding: 0 6px; border-radius: 99px; margin-bottom: 2px; }
+.safe.ok { background: rgba(60, 207, 124, .18); color: #3ccf7c; }
+.safe.bad { background: rgba(255, 107, 107, .16); color: #ff8a8a; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mabil { color: #f0a83a; }
+.igrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 6px; }
+.icell { background: #000; border-radius: 4px; padding: 4px; text-align: center; cursor: pointer; border: 2px solid transparent; }
+.icell.sel { border-color: var(--accent); }
+.icell .slot { margin: 0 auto; }
+.iname { font-size: 10px; color: #cfcfcf; margin-top: 3px; line-height: 1.2; overflow-wrap: anywhere; }
+.itemhead { display: flex; gap: 10px; align-items: center; }
+.itemhead .slot { flex: 0 0 auto; }
+table.srcs { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 10px; }
+table.srcs th { text-align: left; color: var(--muted); font-weight: 500; font-size: 12px; padding: 4px; }
+table.srcs td { border-top: 1px solid var(--line); padding: 5px 4px; vertical-align: middle; }
+table.srcs tr.off td { opacity: .5; }
+.srcpic { display: inline-block; vertical-align: middle; margin-right: 6px; }
+.srcpic .mpic { height: 30px; width: 34px; display: inline-flex; }

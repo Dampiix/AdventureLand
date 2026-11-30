@@ -288,13 +288,14 @@
   }
 
   // ---- Monsters (Control): every monster with its picture; tap to pick, the picks in order become the farm list ----
-  var monsters = null, farmPick = null, monFilter = { text: "", reach: false, sort: "hp" };
+  var monsters = null, farmPick = null, monFilter = { text: "", reach: false, safe: false, sort: "hp" }, model = null;
+  var md = function (k) { return model && model.monsters ? model.monsters[k] : null; };
   function farmText(v) {
     if (v == null) return "the bot decides";
     return (Array.isArray(v) ? v : [v]).map(function (k, i) { return (Array.isArray(v) ? i + 1 + ". " : "") + monName(k) + " (" + k + ")"; }).join(", ");
   }
   function subnav(on) {
-    return "<div class='subnav'><a href='#/control'" + (on === "control" ? " class='on'" : "") + ">Switches</a><a href='#/control/monsters'" + (on === "monsters" ? " class='on'" : "") + ">Monsters</a></div>";
+    return "<div class='subnav'><a href='#/control'" + (on === "control" ? " class='on'" : "") + ">Switches</a><a href='#/control/monsters'" + (on === "monsters" ? " class='on'" : "") + ">Monsters</a><a href='#/control/items'" + (on === "items" ? " class='on'" : "") + ">Items</a></div>";
   }
   function monPicture(m, box) {
     var s = m.sprite;
@@ -318,23 +319,27 @@
     var keys = Object.keys(monsters).filter(function (k) {
       var m = monsters[k];
       if (monFilter.reach && m.reach !== "ok") return false;
+      if (monFilter.safe && !(md(k) && md(k).ok)) return false;
       if (!text) return true;
       return (m.name + " " + k + " " + m.maps.map(mapName).join(" ")).toLowerCase().indexOf(text) >= 0;
     }).sort(function (a, b) {
       var A = monsters[a], B = monsters[b];
       if (monFilter.sort === "name") return A.name.localeCompare(B.name) || a.localeCompare(b);
       if (monFilter.sort === "xp") return (A.xp || 0) - (B.xp || 0);
+      if (monFilter.sort === "gph") return ((md(b) || {}).goldPerHour || -1) - ((md(a) || {}).goldPerHour || -1);
+      if (monFilter.sort === "xph") return ((md(b) || {}).xpPerHour || -1) - ((md(a) || {}).xpPerHour || -1);
       return (A.hp || 0) - (B.hp || 0);
     });
     var filters = "<div class='filters' style='margin-top:12px'><input id='m-text' placeholder='name, key or map' value='" + esc(monFilter.text) + "'>" +
-      "<select id='m-sort'><option value='hp'" + (monFilter.sort === "hp" ? " selected" : "") + ">by HP</option><option value='xp'" + (monFilter.sort === "xp" ? " selected" : "") + ">by XP</option><option value='name'" + (monFilter.sort === "name" ? " selected" : "") + ">by name</option></select>" +
+      "<select id='m-sort'><option value='hp'" + (monFilter.sort === "hp" ? " selected" : "") + ">by HP</option><option value='xp'" + (monFilter.sort === "xp" ? " selected" : "") + ">by XP</option><option value='name'" + (monFilter.sort === "name" ? " selected" : "") + ">by name</option><option value='gph'" + (monFilter.sort === "gph" ? " selected" : "") + ">by gold/h (model)</option><option value='xph'" + (monFilter.sort === "xph" ? " selected" : "") + ">by XP/h (model)</option></select>" +
+      "<label class='small check'><input id='m-safe' type='checkbox'" + (monFilter.safe ? " checked" : "") + "> safe only</label>" +
       "<label class='small check'><input id='m-reach' type='checkbox'" + (monFilter.reach ? " checked" : "") + "> reachable only</label></div>";
     var grid = "<div class='mgrid'>" + keys.map(function (k) {
       var m = monsters[k], at = picks.indexOf(k), ok = m.reach === "ok";
       return "<div class='mtile" + (ok ? "" : " off") + (at >= 0 ? " picked" : "") + "'" + (ok ? " data-mon='" + esc(k) + "'" : "") + " title='" + esc(ok ? m.name + " (" + k + ")" : m.reach) + "'>" +
         (at >= 0 ? "<span class='mnum'>" + (at + 1) + "</span>" : "") + monPicture(m, 64) +
         "<div class='mname'>" + esc(m.name) + "</div><div class='mkey'>" + esc(k) + "</div>" +
-        "<div class='mstats'>" + (m.hp ? "HP " + human(m.hp) : "") + (m.xp ? " · XP " + human(m.xp) : "") + "</div>" +
+        "<div class='mstats'>" + (m.hp ? "HP " + human(m.hp) : "") + (m.xp ? " · XP " + human(m.xp) : "") + "</div>" + modelLines(k) +
         "<div class='mmaps'>" + (ok ? esc(m.maps.map(mapName).join(", ")) : "<span class='warn'>" + esc(m.reach) + "</span>") + "</div></div>";
     }).join("") + "</div>";
     var bar = "<div class='pickbar'><div class='picks'>" + (picks.length ? picks.map(function (k, i) { return "<span class='chip' data-unpick='" + esc(k) + "'>" + (i + 1) + ". " + esc(monName(k)) + " <span class='mkeyin'>" + esc(k) + "</span> ✕</span>"; }).join("") : "<span class='muted small'>Tap monsters to pick them; the order is the farm list's order.</span>") +
@@ -347,6 +352,8 @@
     if (t) t.oninput = function () { monFilter.text = t.value; var pos = t.selectionStart; forceRender = true; render(); var n = document.getElementById("m-text"); if (n) { n.focus(); n.setSelectionRange(pos, pos); } };
     if (so) so.onchange = function () { monFilter.sort = so.value; so.blur(); render(); };
     if (re) re.onchange = function () { monFilter.reach = re.checked; re.blur(); render(); };
+    var sf = document.getElementById("m-safe");
+    if (sf) sf.onchange = function () { monFilter.safe = sf.checked; sf.blur(); render(); };
     document.querySelectorAll("#page [data-mon]").forEach(function (el) {
       el.onclick = function () {
         if (!farmPick) farmPick = [];
@@ -369,6 +376,90 @@
     var d = document.getElementById("decide");
     if (d) d.onclick = function () { farmPick = []; sendCmd({ cmd: "set", key: "targeting.farm", value: null }, "farm target: the bot decides"); };
   }
+  // The leader's team model on a tile (phase E): safe or why not, abilities, model kills / XP / gold per hour, farmed time.
+  function modelLines(k) {
+    var x = md(k);
+    if (!x) return monsters[k] && monsters[k].reach === "ok" ? "<div class='mmodel muted'>no model yet</div>" : "";
+    var badge = x.ok ? "<span class='safe ok'>✓ safe</span>" : "<span class='safe bad' title='" + esc(x.why || "") + "'>✗ " + esc(shortWhy(x.why)) + "</span>";
+    return "<div class='mmodel'>" + badge +
+      (x.abilities && x.abilities.length ? "<div class='mabil'>" + x.abilities.map(esc).join(", ") + "</div>" : "") +
+      (x.goldPerHour ? "<div><span class='gold'>" + human(x.goldPerHour) + " gold/h</span></div>" : "") +
+      (x.xpPerHour ? "<div>" + human(x.xpPerHour) + " XP/h · " + human(x.killsPerHour) + " kills/h</div>" : "") +
+      (x.farmedMs ? "<div class='muted'>farmed " + dur(x.farmedMs) + "</div>" : "") + "</div>";
+  }
+  function shortWhy(w) { w = String(w || "not safe"); return w.length > 38 ? w.slice(0, 36) + "…" : w; }
+  function loadModel() {
+    getJson("/api/model").then(function (m) { model = m; }).catch(function () { /* tiles without the model */ });
+  }
+
+  // ---- Items (Control): every item; tap one for where it drops; "Farm this item" sets its best sources as the farm list ----
+  var itemFilter = { text: "" }, itemSel = null, itemInfo = null, itemLoading = false;
+  function itemsPage() {
+    var can = steer && steer.canSteer && steer.loggedIn;
+    var head = steerMsg ? "<div class='card small' style='margin-bottom:12px'>" + esc(steerMsg) + "</div>" : "";
+    var text = itemFilter.text.toLowerCase();
+    var keys = Object.keys(names.items).filter(function (k) {
+      return !text || (names.items[k] + " " + k).toLowerCase().indexOf(text) >= 0;
+    }).sort(function (a, b) { return names.items[a].localeCompare(names.items[b]) || a.localeCompare(b); });
+    var detail = "";
+    if (itemSel) {
+      var name = itemName(itemSel);
+      if (itemLoading || !itemInfo || itemInfo.item !== itemSel) detail = "<div class='card'><b>" + esc(name) + "</b> <span class='muted small'>loading…</span></div>";
+      else {
+        var reach = itemInfo.sources.filter(function (x) { return x.reach === "ok"; });
+        var best = bestSources(itemInfo.sources);
+        detail = "<div class='card'><div class='ctl'><div class='itemhead'>" + cell({ name: itemSel, level: 0, q: 1 }) + "<div><b>" + esc(name) + "</b> <span class='mkey'>" + esc(itemSel) + "</span>" +
+          "<div class='muted small'>" + itemInfo.sources.length + " sources, " + reach.length + " reachable" + (itemInfo.modelAt ? "" : " - no team model yet (hours per copy missing)") + "</div></div></div>" +
+          "<div class='btns'>" + (can && best.length ? "<button class='on' id='i-farm'>Farm this item (" + best.map(function (x) { return x.monster; }).join(", ") + ")</button>" : (best.length ? "<a href='#/control'>Log in on Switches to steer</a>" : "<span class='muted small'>no reachable source</span>")) + "</div></div>" +
+          "<table class='srcs'><tr><th>monster</th><th>per kill</th><th>kills/h</th><th>per copy</th><th></th></tr>" +
+          itemInfo.sources.slice(0, 40).map(function (x) {
+            var m = monsters && monsters[x.monster];
+            return "<tr class='" + (x.reach === "ok" ? "" : "off") + "'><td>" + (m ? "<span class='srcpic'>" + monPicture(m, 28) + "</span>" : "") + "<b>" + esc(x.name) + "</b> <span class='mkey'>" + esc(x.monster) + "</span>" +
+              (x.mapWide && !x.own ? " <span class='muted small'>(map-wide drop on " + esc(mapName(x.mapName)) + ")</span>" : "") + "</td>" +
+              "<td>" + chance(x.perKill) + "</td><td>" + (x.killsPerHour ? human(x.killsPerHour) : "–") + "</td><td>" + (x.hoursPerCopy ? dur(x.hoursPerCopy * 3600000) : "–") + "</td>" +
+              "<td class='small'>" + (x.reach !== "ok" ? "<span class='warn'>" + esc(x.reach) + "</span>" : x.safe === false ? "<span class='bad' title='" + esc(x.why || "") + "'>✗ " + esc(shortWhy(x.why)) + "</span>" : x.safe ? "<span class='ok'>✓ safe</span>" : "") + "</td></tr>";
+          }).join("") + "</table></div>";
+      }
+    }
+    var grid = "<div class='igrid'>" + keys.slice(0, 400).map(function (k) {
+      return "<div class='icell" + (k === itemSel ? " sel" : "") + "' data-item='" + esc(k) + "' title='" + esc(names.items[k] + " (" + k + ")") + "'>" + cell({ name: k, level: 0, q: 1 }) + "<div class='iname'>" + esc(names.items[k]) + "</div></div>";
+    }).join("") + "</div>" + (keys.length > 400 ? "<p class='muted small'>" + keys.length + " items - search to narrow down.</p>" : "");
+    return subnav("items") + head + detail + "<div class='filters' style='margin-top:12px'><input id='i-text' placeholder='item name or key' value='" + esc(itemFilter.text) + "'></div>" +
+      "<p class='muted small'>" + keys.length + " items. Tap one to see where it drops - the same chances the bot's drop module uses (tables, chests, boxes, exchanges).</p>" + grid;
+  }
+  // the best reachable sources: safe ones first, fastest per copy (or the highest chance), up to 3
+  function bestSources(list) {
+    return list.filter(function (x) { return x.reach === "ok"; }).sort(function (a, b) {
+      return ((b.safe === true) - (a.safe === true)) || ((a.hoursPerCopy == null) - (b.hoursPerCopy == null)) || ((a.hoursPerCopy || 0) - (b.hoursPerCopy || 0)) || (b.perKill - a.perKill);
+    }).slice(0, 3);
+  }
+  function chance(p) {
+    if (!(p > 0)) return "–";
+    if (p >= 0.1) return (p * 100).toFixed(0) + " %";
+    var n = 1 / p;
+    return "1 in " + (n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e4 ? Math.round(n / 1e3) + "k" : Math.round(n));
+  }
+  function wireItems() {
+    var t = document.getElementById("i-text");
+    if (t) t.oninput = function () { itemFilter.text = t.value; var pos = t.selectionStart; forceRender = true; render(); var n = document.getElementById("i-text"); if (n) { n.focus(); n.setSelectionRange(pos, pos); } };
+    document.querySelectorAll("#page [data-item]").forEach(function (el) {
+      el.onclick = function () {
+        itemSel = el.getAttribute("data-item"); itemLoading = true; render(); window.scrollTo(0, 0);
+        loadModel();
+        getJson("/api/item?name=" + encodeURIComponent(itemSel)).then(function (i) { itemInfo = i; itemLoading = false; render(); })
+          .catch(function (e) { itemLoading = false; steerMsg = "item: " + e.message; render(); });
+      };
+    });
+    var f = document.getElementById("i-farm");
+    if (f) f.onclick = function () {
+      var best = bestSources(itemInfo.sources).map(function (x) { return x.monster; });
+      if (!best.length) return;
+      farmPick = best.slice();
+      var v = best.length === 1 ? best[0] : best;
+      sendCmd({ cmd: "set", key: "targeting.farm", value: v }, "farm " + itemName(itemSel) + ": " + farmText(v));
+    };
+  }
+
   function loadMonsters() {
     if (monsters) return;
     getJson("/api/monsters").then(function (m) { monsters = m; render(); }).catch(function (e) { steerMsg = "monsters: " + e.message; render(); });
@@ -382,18 +473,20 @@
     if (h === "run") return { page: "run" };
     if (h === "control") return { page: "control" };
     if (h === "control/monsters") return { page: "monsters" };
+    if (h === "control/items") return { page: "items" };
     return { page: "overview" };
   }
   var forceRender = false;
   function render() {
     var r = route(), now = Date.now();
-    document.querySelectorAll("nav a").forEach(function (a) { a.className = a.getAttribute("data-page") === (r.page === "char" ? "overview" : r.page === "monsters" ? "control" : r.page) ? "on" : ""; });
+    document.querySelectorAll("nav a").forEach(function (a) { a.className = a.getAttribute("data-page") === (r.page === "char" ? "overview" : (r.page === "monsters" || r.page === "items") ? "control" : r.page) ? "on" : ""; });
     var el = document.getElementById("page");
     var focus = document.activeElement && document.activeElement.id === "f-text";
     // Control: no redraw while a choice or the password field has the focus (the 5 s refresh would drop it)
-    var busy = !forceRender && (r.page === "control" || r.page === "monsters") && document.activeElement && el.contains(document.activeElement) && /^(SELECT|INPUT)$/.test(document.activeElement.tagName);
-    if (!busy) el.innerHTML = r.page === "char" ? characterPage(r.name, now) : r.page === "drops" ? dropsPage() : r.page === "run" ? runPage(now) : r.page === "control" ? controlPage() : r.page === "monsters" ? monstersPage() : overview(now);
-    if ((r.page === "control" || r.page === "monsters") && !busy) wireControl();
+    var busy = !forceRender && (r.page === "control" || r.page === "monsters" || r.page === "items") && document.activeElement && el.contains(document.activeElement) && /^(SELECT|INPUT)$/.test(document.activeElement.tagName);
+    if (!busy) el.innerHTML = r.page === "char" ? characterPage(r.name, now) : r.page === "drops" ? dropsPage() : r.page === "run" ? runPage(now) : r.page === "control" ? controlPage() : r.page === "monsters" ? monstersPage() : r.page === "items" ? itemsPage() : overview(now);
+    if ((r.page === "control" || r.page === "monsters" || r.page === "items") && !busy) wireControl();
+    if (r.page === "items" && !busy) wireItems();
     if (r.page === "monsters" && !busy) wireMonsters();
     forceRender = false;
     if (r.page === "drops") {
@@ -410,7 +503,7 @@
   function load() {
     Promise.all([getJson("/api/live"), getJson("/api/report")]).then(function (res) {
       live = res[0]; report = res[1]; lastOk = Date.now();
-      if (/^(control|monsters)$/.test(route().page)) loadSteer();
+      if (/^(control|monsters|items)$/.test(route().page)) { loadSteer(); loadModel(); }
       document.getElementById("error").style.display = "none";
       render();
     }).catch(function (e) {
@@ -419,7 +512,7 @@
       el.style.display = "block";
     });
   }
-  window.addEventListener("hashchange", function () { picked = ""; steerMsg = ""; render(); if (/^(control|monsters)$/.test(route().page)) { loadSteer(); loadMonsters(); } });
+  window.addEventListener("hashchange", function () { picked = ""; steerMsg = ""; render(); if (/^(control|monsters|items)$/.test(route().page)) { loadSteer(); loadMonsters(); loadModel(); } });
   // A tap on an item cell shows its name under the sheet (phones have no hover); kept across the 5 s refresh.
   var picked = "";
   document.getElementById("page").addEventListener("click", function (e) {
@@ -436,7 +529,7 @@
     if (el && picked) { el.textContent = picked; el.className = "picked small"; }
   };
   getJson("/api/names").then(function (n) { names = n; render(); }).catch(function () { /* keys instead of names */ });
-  if (/^(control|monsters)$/.test(route().page)) { loadSteer(); loadMonsters(); }
+  if (/^(control|monsters|items)$/.test(route().page)) { loadSteer(); loadMonsters(); loadModel(); }
   load();
   setInterval(load, 5000);
 })();

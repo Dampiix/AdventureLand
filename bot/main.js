@@ -329,6 +329,11 @@ function startBot() {
         // The web app's state file (v1.240.67, docs/headless/WEBAPP.md phase B): live/<name>.json every 5 s.
         try { BOT_UTIL.createLive(BOT_CONFIG, BOT_UTIL, { entry: function () { return ctx.teamEntry; } }).start(); }
         catch (e) { BOT_UTIL.log("live", "not started: " + BOT_UTIL.errReason(e), "orange"); }
+        // The team's view of every monster (v1.240.71, phase E): the leader only, live/team-model.json every 60 s.
+        if (ctx.party && ctx.party.enabled && ctx.party.isLeader) {
+            try { BOT_UTIL.createLiveModel(BOT_CONFIG, BOT_UTIL, { targeting: function () { return ctx.targeting; }, teamStats: function () { return ctx.teamStats; } }).start(); }
+            catch (e) { BOT_UTIL.log("live", "team model not started: " + BOT_UTIL.errReason(e), "orange"); }
+        }
         return;
     }
     if (character.name === BOT_CONFIG.leader) startTeam();

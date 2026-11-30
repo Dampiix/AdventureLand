@@ -85,6 +85,7 @@ writeFileSync(path.join(dir, "game_files", "18327", "data.js"), "var G = { items
     "maps: { winterland: { name: 'Winterland', monsters: [{ type: 'arcticbee' }] }, desertland: { name: 'Desertland', monsters: [{ type: 'gscorpion' }] }, crypt: { name: 'Crypt', instance: true, monsters: [{ type: 'crypt_bat' }] }, old_main: { name: 'Old Town', ignore: true, monsters: [{ type: 'xscorpion' }] } }, " +
     "sprites: { mcustom1: { file: '/images/tiles/monsters/custom1.png?v=6', columns: 4, rows: 2, matrix: [['arcticbee', null, null, 'gscorpion'], ['xscorpion']] }, armor1: { type: 'armor', file: '/x.png', columns: 1, rows: 1, matrix: [['crypt_bat']] } }, " +
     "images: { '/images/tiles/monsters/custom1.png': { width: 720, height: 512 }, '/x.png': { width: 10, height: 10 } }, " +
+    "drops: { monsters: { gscorpion: [[0.01, 'gem0'], [0.5, 'seashell']], arcticbee: [[0.5, 'open', 'box1']], crypt_bat: [[1, 'gem0']] }, box1: [[3, 'gem0'], [1, 'x']], maps: { desertland: [[0.001, 'gem0']] } }, " +
     "positions: { gem0: ['', 13, 25], fireblade: ['', 1, 8], emberseal: ['items40', 3, 1], shade_helmet: ['', 0, 31], other: ['', 1, 1] }, " +
     "imagesets: { pack_20: { size: 20, rows: 64, columns: 16, file: '/images/tiles/items/pack_20vt8.png' }, items40: { size: 20, rows: 4, columns: 10, file: '/images/tiles/items/items_40_remastered.png?v=2' } } };");
 const nm = JSON.parse((await get("/api/names")).text);
@@ -104,6 +105,19 @@ check(/Cave of Many Dreams/.test(ms.cave_darkmage.reach) && ms.crypt_bat.reach.i
 const gs = ms.gscorpion.sprite;
 check(gs && gs.sheet === "m_mcustom1" && gs.W === 720 && gs.w === 60 && gs.h === 64 && gs.x === 3 * 180 + 60 && gs.y === 0, "picture: the middle frame of its block, as the game cuts it (720 / (4 x 3) = 60 wide; no dimensions: the whole frame)");
 check(ms.crypt_bat.sprite === null, "an armor sheet is no monster picture");
+// phase E: the leader's team model and where an item drops (the bot's drop arithmetic)
+check(JSON.parse((await get("/api/model")).text).at === null, "GET /api/model without the leader's file: empty");
+writeFileSync(path.join(dir, "live", "team-model.json"), JSON.stringify({ at: 123, leader: "VizPri", monsters: { gscorpion: { ok: true, killsPerHour: 400, goldPerHour: 1e6 }, arcticbee: { ok: false, why: "abilities: burn", killsPerHour: 1000 } } }));
+check(JSON.parse((await get("/api/model")).text).monsters.gscorpion.killsPerHour === 400, "GET /api/model: the leader's team model");
+check(JSON.parse((await get("/api/live")).text).characters.every((c) => c.name !== undefined && !c.monsters), "the model file is not taken for a character's state file");
+const gem = JSON.parse((await get("/api/item?name=gem0")).text);
+const src = Object.fromEntries(gem.sources.map((x) => [x.monster, x]));
+check(gem.name === "Raw Emerald" && Math.abs(src.gscorpion.perKill - 0.011) < 1e-9 && src.gscorpion.own === 0.01 && src.gscorpion.mapName === "desertland",
+    "GET /api/item: the monster's own drop plus the map-wide drop of its map (0.01 + 0.001)");
+check(Math.abs(src.arcticbee.perKill - 0.375) < 1e-9, "a drop through a table ('open'): 0.5 x 3/4");
+check(Math.abs(src.gscorpion.hoursPerCopy - 1 / (0.011 * 400)) < 1e-9 && src.arcticbee.hoursPerCopy !== null, "hours per copy from the model's kills per hour");
+check(gem.sources[0].reach === "ok" && gem.sources[gem.sources.length - 1].monster === "crypt_bat", "reachable sources first, the instance-only one last");
+check((await get("/api/item?name=nothing")).status === 404, "an unknown item: 404");
 // sprite sheets: from the cache folder (no internet in the test), only names from the game data
 mkdirSync(path.join(dir, "web-cache"));
 writeFileSync(path.join(dir, "web-cache", "18327-pack_20.png"), Buffer.from([137, 80, 78, 71]));

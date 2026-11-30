@@ -18,6 +18,7 @@ const status = require("./status.js");
 const caracal = require("./caracal.js");
 const live = require("./live.js");
 const liveSettings = require("./live-settings.js");
+const liveModel = require("./live-model.js");
 
 module.exports = {
     courageOf: combatMath.courageOf,
@@ -38,6 +39,7 @@ module.exports = {
     createCaracal: caracal, // v1.240.62: hops, watchdog and commands under caracAL (main.js, only there)
     createLive: live,       // v1.240.67: the web app's state file under caracAL (main.js, only there)
     createLiveSettings: liveSettings, // v1.240.69: settings from the web app without a restart (main.js, under caracAL)
+    createLiveModel: liveModel,       // v1.240.71: the leader's team view of every monster for the web app (main.js, under caracAL)
     underCaracal: basics.underCaracal,
     deriveTeam: team.deriveTeam,
     shortName: names.shortName,
