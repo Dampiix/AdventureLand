@@ -3,7 +3,7 @@
 One bot for a whole Adventure Land team: up to three fighters and one merchant, all running the same code.
 The fighters farm, hunt bosses and level up; the merchant supplies them, sells, banks, trades with other players and upgrades their gear.
 
-> **Version:** `1.240.60-pilot` (`bot/config.js` → `version`) · **Teams:** `Dmpx…` (main account) and `Viz…` (second account) · **Code:** `bot/` → in-game CODE slots 20–44
+> **Version:** `1.240.61-pilot` (`bot/config.js` → `version`) · **Teams:** `Dmpx…` (main account) and `Viz…` (second account) · **Code:** `bot/` → in-game CODE slots 20–44
 
 ## Repository
 
@@ -136,7 +136,7 @@ Saving a slot does not change running code. Reload each character:
 
 Since v1.240.60 the bot can also run headless under [caracAL](https://github.com/numbereself/caracAL) (plan and phases: [`docs/headless/PLAN.md`](docs/headless/PLAN.md)). caracAL runs one local entry file per character, [`headless/caracal/bot.js`](headless/caracal/bot.js); it loads the same CODE slots from the server (so `deploy-bot.mjs` stays the way to ship code) with its own `require_code`, because caracAL's `eval` runs at global scope and the game's `require_code` fails there.
 
-`util.underCaracal()` (true only when `parent.caracAL` exists) is the one switch. Under caracAL: caracAL starts every character from its `config.js`, so no `start_character`, watchdog, hop watcher or leader rescue; the market query uses the full address and the auth cookie. The Steam / browser client is unchanged.
+`util.underCaracal()` (true only when `parent.caracAL` exists) is the one switch. Under caracAL: caracAL starts every character from its `config.js`, so no `start_character`, watchdog, hop watcher or leader rescue; the market query uses the full address and the auth cookie; without a leader heartbeat (caracAL keeps its own storage, apart from Steam) the team's home server is the one caracAL logged in to (v1.240.61), not `pontyRound.home` (now EU IV). The Steam / browser client is unchanged.
 
 ```powershell
 node scripts/caracal.mjs start

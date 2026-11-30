@@ -3,6 +3,8 @@
 // Split out of lib/util.js (module plan, pilot step 2); util.js re-exports it unchanged.
 // =====================================================================
 
+const basics = require("./basics.js"); // underCaracal (v1.240.61)
+
 // Decision journal (player request 2026-11-21): why and when the team changes its spot. The
 // game log keeps ~200 lines without times; this keeps the last 400 decisions with a timestamp
 // per character in the storage ("bot_journal:<name>": [[ms, text], ...]).
@@ -55,11 +57,14 @@ function heartbeat() {
 // moved to another server by hand and the merchant would have hopped straight back to EU III):
 // where the leader runs, from its last heartbeat (any age - a leader restart must not send the
 // merchant to the configured server), else merchantRole.pontyRound.home.
+// Under caracAL without a leader heartbeat (v1.240.61, player decision 2026-11-30: e.g. the merchant alone headless, its
+// storage apart from the Steam leader's): the server caracAL logged in to, from its config - not the configured one.
 function teamServer(config) {
     try {
         const b = get("bot_beat:" + config.leader);
         if (b && b.server) return b.server;
     } catch (e) { /* storage unavailable */ }
+    if (basics.underCaracal() && parent.server_region && parent.server_identifier) return parent.server_region + " " + parent.server_identifier;
     const pr = (config.merchantRole && config.merchantRole.pontyRound) || {};
     return (pr.home || ["EU", "III"]).join(" ");
 }

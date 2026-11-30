@@ -21,7 +21,7 @@ function setWishes(name, entry) {
 }
 
 const config = {
-    version: "1.240.60-pilot",
+    version: "1.240.61-pilot",
 
     // One account per player (2026-11-25, docs/architecture/team-config.md). A new character goes into
     // account.characters; who plays together is leader + team. How a character was started decides its mode: the leader
@@ -790,7 +790,7 @@ const config = {
         pontyRound: {
             enabled: true,
             // Home = the leader's server (util.teamServer); this one only until the leader's first heartbeat is stored.
-            home: ["EU", "III"],
+            home: ["EU", "IV"], // EU IV since the team moved there (player decision 2026-11-30, was EU III)
             // Every server, PvP ones too (worth the risk); the home server is skipped automatically.
             servers: [["EU", "I"], ["EU", "II"], ["EU", "III"], ["EU", "IV"], ["US", "I"], ["US", "II"], ["US", "III"], ["US", "IV"], ["US", "V"], ["ASIA", "I"], ["ASIA", "II"],
                 ["EU", "PVP"], ["US", "PVP"]],

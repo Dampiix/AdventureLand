@@ -20,6 +20,22 @@ check(basics.underCaracal() === true, "parent.caracAL set: caracAL");
 delete globalThis.parent;
 check(require(path.join(root, "bot", "lib", "util.js")).underCaracal === basics.underCaracal, "util re-exports underCaracal");
 
+// 1b) the team's home server (v1.240.61): the leader's beat, else under caracAL the server caracAL logged in to, else config
+const storage = require(path.join(root, "bot", "lib", "storage.js"));
+const store = {};
+globalThis.get = (k) => (k in store ? store[k] : null);
+globalThis.set = (k, v) => { store[k] = v; };
+const cfg = { leader: "VizPri", merchantRole: { pontyRound: { home: ["EU", "IV"] } } };
+globalThis.parent = { server_region: "US", server_identifier: "II" };
+check(storage.teamServer(cfg) === "EU IV", "Steam, no leader beat: config home (" + storage.teamServer(cfg) + ")");
+globalThis.parent.caracAL = {};
+check(storage.teamServer(cfg) === "US II", "caracAL, no leader beat: the server caracAL logged in to (" + storage.teamServer(cfg) + ")");
+store["bot_beat:VizPri"] = { at: 1, server: "EU I" };
+check(storage.teamServer(cfg) === "EU I", "caracAL with a leader beat: the leader's server");
+delete globalThis.parent.caracAL;
+check(storage.teamServer(cfg) === "EU I", "Steam with a leader beat: the leader's server (unchanged)");
+delete globalThis.parent; delete globalThis.get; delete globalThis.set;
+
 // 2) the entry: slots from the fake server, bot_main at global scope
 const slots = {
     bot_main: 'const LIB = require_code("bot_lib");\nvar MAIN_VALUE = LIB.twice(21);\nfunction on_cm(n, d) { return "cm:" + n; }',
