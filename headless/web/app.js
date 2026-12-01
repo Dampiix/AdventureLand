@@ -82,6 +82,10 @@
     var cs = characters();
     var team = { chests: 0, gold: 0, span: 0 };
     cs.forEach(function (c) { if (c.live && c.live.chests) { team.chests += c.live.chests.count; team.gold += c.live.chests.gold; team.span = Math.max(team.span, c.live.chests.spanMs || 0); } });
+    // The opener only sees its own share of a chest's gold. One account's fighters in a party share equally (the game's
+    // party docs; the merchant gets none), so the team got share x our fighters in the leader's party (2026-12-01).
+    var leader = (cs.filter(function (c) { return c.live && c.live.role === "leader"; })[0] || {}).name;
+    team.fighters = cs.filter(function (c) { return c.live && c.live.role !== "merchant" && (c.name === leader || (leader && c.live.party === leader)); }).length || 1;
     var html = "<div class='grid'>" + cs.map(function (c) {
       var L = c.live, R = c.run, s = state(c, now);
       var head = "<h2><span><span class='dot bg-" + s.cls + "'></span>" + esc(c.name) + "</span><span>" +
@@ -102,7 +106,8 @@
     }).join("") + "</div>";
     var facts = [];
     facts.push(fact("Chests opened", team.chests + " <span class='muted small'>(last " + dur(team.span) + ")</span>", "big"));
-    facts.push(fact("Chest gold", "<span class='gold'>" + human(team.gold) + "</span> <span class='muted small'>(last " + dur(team.span) + ")</span>", "big"));
+    facts.push(fact("Team chest gold", "<span class='gold'>" + human(team.gold * team.fighters) + "</span> <span class='muted small'>(last " + dur(team.span) + ")</span>" +
+      "<div class='muted small'>opener's share " + human(team.gold) + " × " + team.fighters + " fighters (equal split)</div>", "big"));
     if (report && report.merchantGold) facts.push(fact("Merchant gold", "<span class='gold'>" + human(report.merchantGold.now) + "</span>", "big"));
     if (report) {
       facts.push(fact("Deaths", report.deaths && report.deaths.count ? "<span class='bad'>" + report.deaths.count + "</span>" : "<span class='ok'>none</span>", "big"));
@@ -173,7 +178,7 @@
     }));
     return "<div class='filters'><select id='f-who'>" + opts.join("") + "</select><input id='f-text' placeholder='item or monster' value='" + esc(dropFilter.text) + "'></div>" +
       "<div class='card'><ul class='list'>" + (list.length ? list.slice(0, 300).map(function (x) { return dropLine(x, true); }).join("") : "<li class='muted'>no drops" + (all.length ? " for this filter" : " yet") + "</li>") +
-      "</ul></div><p class='muted small'>The last 50 drops per character since its bot started - the items we looted and the gold of the chests we opened.</p>";
+      "</ul></div><p class='muted small'>The last 50 drops per character since its bot started - the items we looted and the gold of the chests we opened (the opener's own share; each of our fighters in the party got the same).</p>";
   }
 
   function runPage(now) {
