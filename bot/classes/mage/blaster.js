@@ -10,7 +10,8 @@
 // Interface: createBlaster(deps, options) -> { tick(), fight(target) -> true when it took the turn }
 //   deps: game, members(), log, errReason, distanceTo, kiteRisk, attackersOnMe, courageOf, weaponPower, isDoublehand,
 //         noArea(m), foreignOnlyBlocks(m), isBoss(m), bossEventActive(), manualBlocks(), packVerdict(strongest, n)
-//         (null when not available), holdWeapons(ms), equipBatch(batch)
+//         (null when not available), holdWeapons(ms), equipBatch(batch), blasterNames() (the AoE swap set's mainhand,
+//         best first; null: options.names)
 //   options: see DEFAULTS
 // =====================================================================
 
@@ -36,12 +37,22 @@ module.exports = function createBlaster(deps, options) {
 
     let blBusy = false, packSeenAt = 0, blLogAt = 0;
     function travelling() { const s = game.path(); return !!(s && s.moving); }
-    function isBlaster(i) { return !!(i && (bl.names || ["gstaff"]).includes(i.name)); }
+    // The Blaster weapons, best first: the mage's AoE swap set (deps.blasterNames, gearPlan.swapSets, v1.240.75 - read each
+    // time, the web app edits it live); bl.names only without a set.
+    function blasterNames() {
+        const fromSet = deps.blasterNames ? deps.blasterNames() : null;
+        return fromSet || bl.names || ["gstaff"];
+    }
+    function isBlaster(i) { return !!(i && blasterNames().includes(i.name)); }
+    // The bag's best Blaster: the set's order first, then the higher level.
     function blasterIndex() {
-        const me = game.me();
+        const me = game.me(), names = blasterNames();
         let best = -1;
         me.items.forEach(function (it, i) {
-            if (isBlaster(it) && (best === -1 || (it.level || 0) > (me.items[best].level || 0))) best = i;
+            if (!isBlaster(it)) return;
+            const b = best === -1 ? null : me.items[best];
+            const r = names.indexOf(it.name) - (b ? names.indexOf(b.name) : 0);
+            if (!b || r < 0 || (r === 0 && (it.level || 0) > (b.level || 0))) best = i;
         });
         return best;
     }
@@ -196,7 +207,7 @@ module.exports = function createBlaster(deps, options) {
             packSeenAt = Date.now();
             // A two-hander needs an empty offhand: the book comes off first, then the Blaster goes on.
             if (me.slots && me.slots.offhand) await game.unequipSlot("offhand");
-            const now = me.items.findIndex(function (it) { return isBlaster(it); });
+            const now = blasterIndex();
             await deps.equipBatch([{ num: now !== -1 ? now : idx, slot: "mainhand" }]);
             if (Date.now() - blLogAt > 10 * 1000) {
                 blLogAt = Date.now();

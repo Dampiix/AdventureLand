@@ -5,6 +5,8 @@
 // outside dependencies come in deps (config, util, comms, workshop).
 // =====================================================================
 
+const liveSettings = require("../../lib/live-settings.js");
+
 module.exports = function install(mer, deps) {
     const config = deps.config;
     const util = deps.util;
@@ -35,8 +37,20 @@ module.exports = function install(mer, deps) {
         return (item.level || 0) <= rule.maxLevel;
     }
 
+    // Pieces a web app gear edit dropped off the plan (v1.240.75): kept 24 h, so a wrong edit can be undone. The store is
+    // read at most every 10 s.
+    let liveStore = null, liveStoreAt = 0;
+    function gearEditProtected(name) {
+        if (Date.now() - liveStoreAt > 10000) {
+            liveStoreAt = Date.now();
+            try { liveStore = get(liveSettings.STORE_KEY); } catch (e) { liveStore = null; }
+        }
+        return liveSettings.recentlyRemoved(liveStore, name);
+    }
+
     function isSellable(item) {
         if (item.l) return false;                      // locked never
+        if (gearEditProtected(item.name)) return false; // just dropped off the gear plan in the web app (24 h)
         // Shiny / titled never - unless its sell entry lists that title (v1.240.54: "cavefound" Reed Scythes, Locktooth).
         if (item.p) { const r = sellRule(item.name); if (!r || !r.titles.includes(item.p)) return false; }
         if (workshop.isReserved(item)) return false;    // a fighter wishes for it

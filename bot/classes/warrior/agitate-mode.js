@@ -5,6 +5,8 @@
 // other through w; outside dependencies come in deps (game, util, config, party, targeting, gear, strike, events).
 // =====================================================================
 
+const swapSets = require("../../gear/swap-sets.js");
+
 module.exports = function install(w, deps) {
     const game = deps.game;
     const util = deps.util;
@@ -82,11 +84,32 @@ module.exports = function install(w, deps) {
         const def = item && game.data().items[item.name];
         return !!(def && def.type === "weapon" && def.explosion > 0);
     }
-    // Bag weapons with splash that our class can hold, highest level first.
+    // Bag weapons with splash that our class can hold: [mainhand, offhand, rest]. With an AoE swap set (gearPlan.swapSets,
+    // v1.240.75, read each time - the web app edits it live) only its pieces, each hand by its own list best first (the
+    // list's order, then the higher level; a found Vampiric Hammer before the Lolipops); without one every splash weapon,
+    // highest level first.
     function splashWeapons() {
-        return game.me().items.map(function (it, num) { return { it: it, num: num }; }).filter(function (x) {
-            return isSplash(x.it) && util.weaponPower(x.it.name, 0, game.me().ctype) > 0;
+        const me = game.me();
+        const all = me.items.map(function (it, num) { return { it: it, num: num }; }).filter(function (x) {
+            return isSplash(x.it) && util.weaponPower(x.it.name, 0, me.ctype) > 0;
         }).sort(function (a, b) { return (b.it.level || 0) - (a.it.level || 0); });
+        const plan = deps.config.gearPlan;
+        if (!swapSets.setFor(plan, "aoe", me.ctype, me.name)) return all;
+        const stat = (game.data().classes[me.ctype] || {}).main_stat;
+        const main = swapSets.names(plan, "aoe", me.ctype, me.name, stat, "mainhand");
+        const off = swapSets.names(plan, "aoe", me.ctype, me.name, stat, "offhand");
+        const pick = function (list, taken) {
+            return all.filter(function (x) { return list.indexOf(x.it.name) !== -1 && taken.indexOf(x) === -1; }).sort(function (a, b) {
+                return list.indexOf(a.it.name) - list.indexOf(b.it.name) || (b.it.level || 0) - (a.it.level || 0);
+            })[0] || null;
+        };
+        const out = [];
+        const m = pick(main, out);
+        if (m) out.push(m);
+        const o = pick(off, out);
+        if (o) out.push(o);
+        all.forEach(function (x) { if (out.indexOf(x) === -1 && (main.indexOf(x.it.name) !== -1 || off.indexOf(x.it.name) !== -1)) out.push(x); });
+        return out;
     }
     function wearingSplash() {
         return isSplash(game.me().slots && game.me().slots.mainhand);

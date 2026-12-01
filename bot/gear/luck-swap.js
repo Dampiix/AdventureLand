@@ -10,7 +10,14 @@ module.exports = function install(gr, deps) {
     const util = deps.util;
     const LS = ((config.classes || {})[character.ctype] || {}).luckSwap || null;
 
-    function luckNames() { return LS && LS.enabled ? (LS.items || []) : []; }
+    const swapSets = require("./swap-sets.js");
+    // The pieces: the character's luck swap set (gearPlan.swapSets, v1.240.75 - read each time: the web app edits it live),
+    // per slot best first, a pair slot's piece twice; luckSwap.items only without a set.
+    function luckNames() {
+        if (!LS || !LS.enabled) return [];
+        const cls = G.classes[character.ctype] || {};
+        return swapSets.luckNames(config.gearPlan, character.ctype, character.name, cls.main_stat) || LS.items || [];
+    }
     // Luck pieces that are only worn by the swap (not the Wanderer's pieces, which are normal gear until replaced).
     function isLuckOnly(name) {
         if (!luckNames().includes(name)) return false;

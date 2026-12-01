@@ -32,7 +32,7 @@ const top = {};
 const add = (n, l) => { if (!n) return; if (n.indexOf("{stat}") !== -1) { ["str", "int", "dex"].forEach((s) => add(n.replace("{stat}", s), l)); return; } if (G.items[n] && typeof l === "number") top[n] = Math.max(top[n] || 0, l); };
 const gp = config.gearPlan;
 Object.values(gp.ladders.slots).forEach((arr) => arr.forEach((e) => (e.ladder || []).forEach((r) => add(r[0], r[1]))));
-(gp.wishes || []).concat(gp.bonus || []).forEach((w) => add(w.item, w.to));
+require(path.join(root, "bot", "gear", "swap-sets.js")).allEntries(gp).forEach((w) => add(w.item, w.to)); // swap sets (v1.240.75)
 Object.values(gp.weapons).forEach((arr) => arr.forEach((n) => add(n, gp.weaponCaps[n] || gp.weaponCaps.default)));
 Object.values(gp.classes).forEach((v) => Object.values(v.modes || {}).forEach((m) => ["mainhand", "offhand"].forEach((s) => (m[s] || []).forEach((e) => add(e[0], e[1])))));
 

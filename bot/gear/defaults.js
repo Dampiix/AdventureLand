@@ -6,7 +6,7 @@ module.exports = {
         enabled: true,
         wishEveryMs: 5 * 60 * 1000, // re-read the guide and resend wishes this often
         maxWishes: 12,  // class chains alone are up to 9; a longer list shifts less (the merchant works through it one by one)
-        // Class wishes for slots the guide leaves empty: the chains of gearPlan.wishes (only the first step not reached).
+        // Class wishes for slots the guide leaves empty: the chains of gearPlan.chainsFor (swap sets; only the first step not reached).
         classWishesEnabled: true,
         classWishes: {}, // fixed wishes per class ("all" for every class): { warrior: [{ name, level }] } - none set now
     },

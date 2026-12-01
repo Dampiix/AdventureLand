@@ -3,7 +3,7 @@
 One bot for a whole Adventure Land team: up to three fighters and one merchant, all running the same code.
 The fighters farm, hunt bosses and level up; the merchant supplies them, sells, banks, trades with other players and upgrades their gear.
 
-> **Version:** `1.240.74-pilot` (`bot/config.js` → `version`) · **Teams:** `Dmpx…` (main account) and `Viz…` (second account) · **Code:** `bot/` → in-game CODE slots 20–44
+> **Version:** `1.240.75-pilot` (`bot/config.js` → `version`) · **Teams:** `Dmpx…` (main account) and `Viz…` (second account) · **Code:** `bot/` → in-game CODE slots 20–44
 
 ## Repository
 
@@ -237,8 +237,7 @@ No config change for solo play (v1.238.4, [team-config.md](docs/architecture/tea
 | Essence and Bones goals | `materialGoals.materials.<material>` (`upTo`, `deliver`, `budget`, `buyCopies`, `sources`) |
 | Items turned into material | `dismantle.names` |
 | Gear ladders per slot and class (gear plan v3) | `gearPlan.ladders` (`enabled`: kill switch) |
-| Carried pieces (mode weapons) | `gearPlan.wishes` |
-| Bonus chains (luck swap sets), v1.238.9 | `gearPlan.bonus` |
+| Swap sets (carried pieces: AoE weapons, luck sets), v1.240.75 - also on the web app's Gear page | `gearPlan.swapSets` |
 | Predefined sets (Wanderer's …), v1.238.10 | `SETS` + `setItems(name)` / `setWishes(name, entry)` at the top of `config.js` |
 | Shop weapon stages | `workshop.gearGoals.stages` (`[7, 8]`) |
 | Never equip | `gear.noEquip` |
@@ -752,15 +751,20 @@ Items that can't be bought come before XP when they are worth more (`drops`).
 **Wishes.** Every 5 min, and at once after a gear change, each fighter sends the merchant:
 - **its wish list:**
   - the progression guide's requests (up to 12) - not for ladder slots;
-  - its carried pieces from `gearPlan.wishes` / `gearPlan.bonus` (mode weapons, luck swap sets);
+  - its carried pieces from its swap sets (`gearPlan.swapSets`: AoE weapons, luck sets; v1.240.75);
 - what it wears (with `p`), its stats (gear plan v3: the evaluation; not while the luck gear or a mode's weapons are on), its class, its XP value, and whether it carries a Tracktrix.
 
 **Gear plan v3** (v1.239, `gearPlan.ladders`, [docs/architecture/gear-plan-v3.md](docs/architecture/gear-plan-v3.md), the per-class overview is `docs/gear-guide/gear-plan.pdf`): armor, cape, offhand quiver, orb and jewelry come from **ladders** - per slot and class the items worst → best, each `[item, max level, stop]`; `{stat}` = the class's main stat.
 - **The evaluation** (`gear/gear-evaluation.js`) values a set of worn pieces with the game's own formulas (server `calculate_player_stats` + damage multiplier): damage per second, the priest healing per second; burn of fire weapons counted (4.12 × the hit per proc, measured 2026-11-26); no target, no zone bonus; ties: armor, resistance, HP. Checked live on the mage: attack, frequency, armor, resistance exact.
 - **The merchant's round** (`roles/workshop/ladders.js`): per fighter and slot, from the back of the ladder, the first rung that beats what the fighter wears now, at the lowest such level, that our copies (or a shop / craft / box base) can reach - one wish `{ name, level, ladder, gain }`; delivered at once. A stop rung worn keeps the earlier rungs away. Rings and earrings: the weaker slot first. Better rungs it can't build are **hunts** (Ponty, players' stands, buy orders, the farm list - in parallel; one copy per item and visit, never more bases than the ladder keeps).
 - **The fighter** (`gear/ladder-equip.js`) puts on the bag piece the same evaluation rates best; never behind a stop rung; carried pieces stay off unless they are a rung of its own ladder (the priest's Wanderer's pieces).
+- **For one character** (v1.240.75): a ladder entry's `for` may name a character (`for: "VizWar"`); it must come before its class's entry - the first entry that matches the character is its ladder.
 - **Kept / sold:** copies on a team fighter's ladder are kept as bases (upgrade items: one per fighter slot + 1; above the max: delivered as they are); armor on a ladder nobody needs any more is sold (`isLadderSpare`).
 - **Read-out:** `BOT_DEBUG_CTX.workshop.ladderState()` (merchant), `BOT_DEBUG_CTX.gear.ladderState()` (fighter).
+
+**Swap sets** (v1.240.75, `gearPlan.swapSets`, `gear/swap-sets.js`, player decision 2026-12-01): what a character carries for a swap and puts on when its class's **rule** says so - `luck`: the priest's luck catch, the mage's kill swap; `aoe`: the warrior's Agitate splash, the mage's Blaster (a class without the rule only carries its set: the ranger's Poucher + Alloy Quiver). A set is `{ for, rule, slots: { slot: [[item, level, standIn], ...] } }`: per slot the pieces best first like a ladder - the first one held goes on; `level` is what the merchant builds it to, `null` = only if found (kept, never wished); `standIn` = only wished for the missing copies of the wished piece above it. Rings and earrings are pairs (each piece twice), a weapon listed for both hands counts twice. Per rule the first set whose `for` matches a character is its set (a character's own set before its class's). They replace `gearPlan.wishes` / `bonus`, `classes.<c>.luckSwap.items`, `classes.mage.blaster.names` and the warrior's "any splash weapon in the bag": the warrior's AoE set is Vampiric Hammer (if found) → orange Lolipop Mace +7 → green one (stand-in) in the main hand, orange → green in the offhand. `gearPlan.chainsFor` turns the sets into the same carried wishes as before (luck sets as bonus). Test: `node scripts/test-gear-edit.cjs <data.js>`.
+
+**Gear page** (web app, v1.240.75): per character its ladders (the worn piece marked, stop rungs, for whom an entry is) and swap sets; logged in, each slot and set can be edited - pieces added from the items that fit the slot, levels, stop / stand-in, order, "every <class>" or "only <name>" (a shared entry is split off, the others keep theirs), a new swap set with its rule, "back to config.js". A save sends the whole slot (or the whole swap set list) as a live setting (`gearPlan.ladders.slots.<slot>`, `gearPlan.swapSets`); the server and the bot check it like `checkLadders` / `checkSwapSets`. Pieces an edit drops off the plan are listed in `bot_live_settings.removed` and the merchant sells none of them for 24 h.
 
 | Slot | Ladder (max level, ! = stop) | For |
 |---|---|---|

@@ -7,14 +7,56 @@
 // objects the modules read, so they see the change on their next step); a cleared key gets config.js's value back.
 // The storage survives restarts and deploys, so a setting stays until it is cleared in the web app.
 // Only keys the bot reads live are on the list (checked 2026-11-30): the farm target, events on/off and per boss,
-// Daisy's hunts, the Ponty round.
+// Daisy's hunts, the Ponty round; v1.240.75: the gear plan's ladder slots and swap sets (the web app's Gear page - the
+// fighters' equip pass, the merchant's ladder round, the luck swap, the Blaster and the warrior's splash read
+// config.gearPlan on every step). Pieces a gear change drops off the plan are listed in bot_live_settings.removed
+// { item: time } - the merchant sells none of them for 24 h (roles/merchant/selling.js), so a wrong edit can be undone.
 // =====================================================================
 
 const STORE_KEY = "bot_live_settings";
+const REMOVED_MS = 24 * 60 * 60 * 1000; // sell protection after a gear change
+const lad = require("../gear/ladders.js");
+const swapSets = require("../gear/swap-sets.js");
 const bool = function (v) { return v === true || v === false; };
 const monster = function (v) { return typeof v === "string" && !!(typeof G !== "undefined" && G.monsters && G.monsters[v]); };
 
-// key (or pattern) -> check(value, config) and what to do after a change
+// The characters a gear `for` may name: the account's (their classes are unknown here - every character checks the same).
+function charNames(config) {
+    const acc = config.account || {}, out = {};
+    (acc.characters || []).concat(acc.merchant ? [acc.merchant] : [], Object.keys(config.characters || {})).forEach(function (n) { out[n] = null; });
+    return out;
+}
+function gameData() { return typeof G !== "undefined" ? G : null; }
+// A ladder slot's entries: the same check as checkLadders (no shadow check: that needs the characters' classes - the
+// web server does it).
+function ladderOk(v, config, key) {
+    const g = gameData();
+    if (!g || !Array.isArray(v) || !v.length || v.length > 20) return false;
+    const slot = key.split(".").pop();
+    const plan = { groups: (config.gearPlan || {}).groups, ladders: { slots: {} } };
+    plan.ladders.slots[slot] = v;
+    return !lad.checkLadders(plan, g, null, { chars: charNames(config), shadow: false }).length;
+}
+function swapSetsOk(v, config) {
+    const g = gameData();
+    if (!g || !Array.isArray(v)) return false;
+    return !swapSets.checkSwapSets({ groups: (config.gearPlan || {}).groups, swapSets: v }, g, null, { chars: charNames(config), shadow: false }).length;
+}
+// The item names a gear value mentions ("{stat}" for all three).
+function gearItems(key, v) {
+    if (key === "gearPlan.swapSets") return swapSets.itemNames(v);
+    const out = {};
+    (Array.isArray(v) ? v : []).forEach(function (e) {
+        ((e && e.ladder) || []).forEach(function (r) {
+            if (!Array.isArray(r) || typeof r[0] !== "string") return;
+            (r[0].indexOf("{stat}") === -1 ? [""] : ["str", "int", "dex"]).forEach(function (st) { out[r[0].replace("{stat}", st)] = true; });
+        });
+    });
+    return Object.keys(out);
+}
+function isGearKey(key) { return /^gearPlan\./.test(String(key)); }
+
+// key (or pattern) -> check(value, config, key) and what to do after a change
 const WHITELIST = [
     // A monster, an ordered list of 1-10 (the first one not blocked - farm-choice.js farmList; v1.240.70, the web app's
     // Monsters page), or null (the bot decides).
@@ -24,6 +66,10 @@ const WHITELIST = [
         exists: function (m, config) { return !!(config.events && config.events.policy && Object.prototype.hasOwnProperty.call(config.events.policy, m[1])); } },
     { key: "hunts.enabled", check: bool },
     { key: "merchantRole.pontyRound.enabled", check: bool },
+    // Gear plan (v1.240.75): one ladder slot's entries (a slot config.js has), the whole swap set list.
+    { pattern: /^gearPlan\.ladders\.slots\.([a-z]+)$/, check: ladderOk,
+        exists: function (m, config) { const l = config.gearPlan && config.gearPlan.ladders; return !!(l && l.slots && Object.prototype.hasOwnProperty.call(l.slots, m[1])); } },
+    { key: "gearPlan.swapSets", check: swapSetsOk },
 ];
 
 function rule(key, config) {
@@ -59,13 +105,14 @@ function createLiveSettings(config, util, hooks) {
     function validate(key, value) {
         const r = rule(String(key || ""), config);
         if (!r) return "not a live setting: " + key;
-        if (!r.check(value, config)) return "value not allowed for " + key + ": " + JSON.stringify(value);
+        if (!r.check(value, config, key)) return "value not allowed for " + key + (isGearKey(key) ? "" : ": " + JSON.stringify(value));
         return null;
     }
     function setLive(key, value, by) {
         const bad = validate(key, value);
         if (bad) return bad;
         const s = read();
+        if (isGearKey(key)) noteRemoved(s, key, getPath(config, key), value);
         s.values[key] = value;
         s.at = Date.now(); s.by = by || character.name;
         store(s);
@@ -75,11 +122,20 @@ function createLiveSettings(config, util, hooks) {
     function clearLive(key, by) {
         const s = read();
         if (!(key in s.values)) return "not set: " + key;
+        if (isGearKey(key)) noteRemoved(s, key, getPath(config, key), key in original ? original[key] : getPath(config, key));
         delete s.values[key];
         s.at = Date.now(); s.by = by || character.name;
         store(s);
         apply();
         return null;
+    }
+    // Pieces the change drops off the plan: not sold for 24 h (s.removed: { item: time }; older ones are dropped).
+    function noteRemoved(s, key, before, after) {
+        const now = Date.now(), keep = gearItems(key, after);
+        const removed = {};
+        Object.keys(s.removed || {}).forEach(function (n) { if (now - s.removed[n] < REMOVED_MS) removed[n] = s.removed[n]; });
+        gearItems(key, before).forEach(function (n) { if (keep.indexOf(n) === -1) removed[n] = now; });
+        s.removed = removed;
     }
     function store(s) { try { set(STORE_KEY, s); } catch (e) { /* storage unavailable */ } } // the game's storage set()
 
@@ -94,7 +150,7 @@ function createLiveSettings(config, util, hooks) {
             if (k in s.values) return;
             setPath(config, k, original[k]);
             delete applied[k];
-            changed.push(k + " back to config (" + JSON.stringify(original[k]) + ")");
+            changed.push(k + " back to config" + (isGearKey(k) ? "" : " (" + JSON.stringify(original[k]) + ")"));
             if ((rule(k, config) || {}).after === "repick" && hooks.repick) hooks.repick();
         });
         Object.keys(s.values).forEach(function (k) {
@@ -104,7 +160,7 @@ function createLiveSettings(config, util, hooks) {
             if (!(k in original)) original[k] = getPath(config, k);
             if (!setPath(config, k, v)) return;
             applied[k] = v;
-            changed.push(k + " = " + JSON.stringify(v));
+            changed.push(isGearKey(k) ? k + " from the web app" : k + " = " + JSON.stringify(v));
             if ((rule(k, config) || {}).after === "repick" && hooks.repick) hooks.repick();
         });
         if (changed.length) util.log("live", "live settings: " + changed.join(", "), "yellow");
@@ -120,3 +176,9 @@ function createLiveSettings(config, util, hooks) {
 module.exports = createLiveSettings;
 module.exports.STORE_KEY = STORE_KEY;
 module.exports.rule = rule;
+module.exports.REMOVED_MS = REMOVED_MS;
+// Is this item protected from selling (dropped off the gear plan by a web app edit within 24 h)? store: bot_live_settings.
+module.exports.recentlyRemoved = function (store, name, now) {
+    const t = store && store.removed && store.removed[name];
+    return !!t && (now || Date.now()) - t < REMOVED_MS;
+};

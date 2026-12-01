@@ -22,6 +22,7 @@ const createBlaster = require("./blaster.js");
 const createBlink = require("./blink.js");
 const createTeamPort = require("./team-port.js");
 const createPickupPort = require("./pickup-port.js");
+const swapSets = require("../../gear/swap-sets.js");
 const createTeamView = require("../../team/team-view.js");
 
 module.exports = function createMage(ctx) {
@@ -57,6 +58,12 @@ module.exports = function createMage(ctx) {
         packVerdict: function (strongest, n) { return ctx.targeting && ctx.targeting.packVerdict ? ctx.targeting.packVerdict(strongest, n) : null; },
         holdWeapons: function (ms) { return ctx.gear.holdWeapons(ms); },
         equipBatch: function (batch) { return ctx.gear.equipBatch(batch); },
+        // The Blaster weapons: the mainhand of our AoE swap set (v1.240.75); null without a set (c.blaster.names then).
+        blasterNames: function () {
+            const plan = ctx.config.gearPlan, me = game.me();
+            if (!swapSets.setFor(plan, "aoe", me.ctype, me.name)) return null;
+            return swapSets.names(plan, "aoe", me.ctype, me.name, (game.data().classes[me.ctype] || {}).main_stat, "mainhand");
+        },
     }, c.blaster);
     const blink = createBlink({
         game: game, log: util.log, errReason: util.errReason, attackersOnMe: util.attackersOnMe, manual: manual,

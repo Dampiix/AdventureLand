@@ -31,6 +31,7 @@ new Function("module", "exports", "require", await readFile(path.join(root, "bot
 const config = cfgModule.exports;
 const plan = config.gearPlan;
 const lad = createRequire(path.join(root, "bot", "gear", "ladders.js"))(path.join(root, "bot", "gear", "ladders.js"));
+const swapEntries = createRequire(path.join(root, "bot", "gear", "swap-sets.js"))(path.join(root, "bot", "gear", "swap-sets.js")).allEntries;
 const chart = JSON.parse(await readFile(path.join(dir, "gear-guide-data.json"), "utf8")); // matched community chart
 // --plan <json>: planned ladders { title, about, notes, ladders: { class: { slot: [[item, max, stop?], ...] } } } over the
 // config's; the output is gear-plan-v2 (current + planned).
@@ -136,9 +137,9 @@ function wornMark(cls, charSlots, name) {
     const lv = charSlots.map((s) => w.slots[s]).filter((i) => i && i.name === name).map((i) => "+" + (i.level || 0));
     return lv.length ? lv.join(" / ") : null;
 }
-// Carried pieces of the class (gearPlan.wishes with carry, gearPlan.bonus) for a ladder slot or a hand.
+// Carried pieces of the class (its swap sets, gear/swap-sets.js; v1.240.75) for a ladder slot or a hand.
 function carriedFor(cls, slot) {
-    return (plan.wishes || []).concat(plan.bonus || []).filter((w) => w.carry && forClasses(w.for).includes(cls) && (w.slot === slot ||
+    return swapEntries(plan).filter((w) => w.carry && forClasses(w.for).includes(cls) && (w.slot === slot ||
         (G.items[w.item] && lad.ladderSlotOf((SLOTS_BY_TYPE[G.items[w.item].type] || [""])[0]) === slot && w.slot !== "mainhand")));
 }
 const SLOTS_BY_TYPE = { weapon: ["mainhand"], shield: ["offhand"], source: ["offhand"], quiver: ["offhand"], misc_offhand: ["offhand"],

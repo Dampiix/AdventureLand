@@ -22,8 +22,8 @@ const names = (l) => l.rungs.map((r) => r.name + "+" + r.level + (r.stop ? "!" :
 // the config as a whole
 check(plan.ladders && plan.ladders.enabled === true && plan.ladders.onSlots === undefined,
     "ladders on, every slot (step 6: no onSlots any more - enabled is the kill switch)");
-check(!plan.shop && !plan.equivalent && !plan.parallel && !plan.found && plan.wishes.every((w) => w.carry),
-    "the old plan is gone: no shop / equivalent / parallel / found, only carried wishes");
+check(!plan.shop && !plan.equivalent && !plan.parallel && !plan.found && !plan.wishes && !plan.bonus && Array.isArray(plan.swapSets),
+    "the old plan is gone: no shop / equivalent / parallel / found, carried pieces only in swap sets (v1.240.75)");
 const problems = checkLadders(plan, G, CLASSES);
 check(problems.length === 0, "checkLadders: no problems" + (problems.length ? " - " + problems.join("; ") : ""));
 
@@ -81,7 +81,7 @@ bad.ladders.slots.orb[0].ladder.push(["notanitem", 1]);
 bad.ladders.slots.amulet[0].ladder[0][1] = 9; // compound items stop at +7
 bad.ladders.slots.belt[0].ladder.push(["helmet", 8]); // a helmet on the belt ladder
 const found = checkLadders(bad, G, CLASSES);
-check(found.some((p) => p.startsWith("helmet[" + (bad.ladders.slots.helmet.length - 1) + "]") && p.includes("no class")), "checkLadders: a shadowed entry");
+check(found.some((p) => p.startsWith("helmet[" + (bad.ladders.slots.helmet.length - 1) + "]") && p.includes("nobody reaches")), "checkLadders: a shadowed entry");
 check(found.some((p) => p.includes("unknown item notanitem")), "checkLadders: an unknown item");
 check(found.some((p) => p.includes("cannot reach +9")), "checkLadders: a level the item can't reach");
 check(found.some((p) => p.includes("is a helmet, not a belt")), "checkLadders: an item in the wrong slot");

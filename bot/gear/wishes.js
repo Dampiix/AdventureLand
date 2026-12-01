@@ -81,7 +81,7 @@ module.exports = function install(gr, deps) {
         const plan = config.gearPlan;
         const table = cfg.classWishes || {};
         const entries = plan && plan.chainsFor
-            ? plan.chainsFor(character.ctype, G.classes[character.ctype] && G.classes[character.ctype].main_stat)
+            ? plan.chainsFor(character.ctype, G.classes[character.ctype] && G.classes[character.ctype].main_stat, character.name)
             : (table.all || []).concat(table[character.ctype] || []);
         return entries.map(function (e) {
             const steps = (e && e.steps ? e.steps : [e]).filter(function (s) {
@@ -97,6 +97,7 @@ module.exports = function install(gr, deps) {
             steps.insteadOf = (e && e.insteadOf) || null; // stand-in for this carried item's missing copies
             steps.alts = (e && e.alts) || []; // alternatives: while one is worn, this chain pauses (gear plan)
             steps.slots = (e && e.slots) || null; // slots the chain fills (both hands for the dual-wielding warrior)
+            steps.found = !!(e && e.found); // a swap set's "only if found" piece (v1.240.75): kept when held, never wished
             return steps;
         }).filter(function (steps) { return steps.length; });
     }
@@ -233,6 +234,7 @@ module.exports = function install(gr, deps) {
     }
     // Wish for a carried chain: the first step no copy in the bag reaches yet.
     function carryWish(steps) {
+        if (steps.found) return null;
         if (steps.whenWorn && !wornReaches(steps.whenWorn)) return null;
         // Finished copies in the bag; below the needed count the next copy is wished.
         const progress = carriedItems().map(function (item) { return chainProgress(steps, item); })

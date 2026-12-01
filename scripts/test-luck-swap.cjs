@@ -63,8 +63,8 @@ const swaps = calls => calls.filter(c => c[0] === "equip_batch");
 
     // ---- mage: the +0 set is the luck set; back as soon as the target is dead ----
     let w = world("mage", "VizMage", WSET.slice(), JSON.parse(JSON.stringify(MAGE_ARMOR)));
-    check(JSON.stringify(w.config.classes.mage.luckSwap.items) === JSON.stringify(["wcap", "wattire", "wbreeches", "wgloves", "wshoes"]) && w.config.classes.mage.luckSwap.enabled === true,
-        "mage: config + defaults give the five Wanderer pieces, enabled");
+    check(JSON.stringify(require(path.join(root, "bot", "gear", "swap-sets.js")).luckNames(w.config.gearPlan, "mage", "VizMage", "int")) === JSON.stringify(["wcap", "wattire", "wbreeches", "wgloves", "wshoes"]) && w.config.classes.mage.luckSwap.enabled === true,
+        "mage: its luck swap set gives the five Wanderer pieces, the defaults enable it");
     parent.entities = { m1: { id: "m1", mtype: "phoenix", hp: 100, dead: false } };
     check(w.gear.luckOn(null, ["m1"]) === true, "luckOn with the target's id");
     await settle();
@@ -125,7 +125,7 @@ const swaps = calls => calls.filter(c => c[0] === "equip_batch");
 
     // ---- wished items stay until better copies are held (player rule 2026-11-28, v1.240.10) ----
     // The live case: the warrior's carried Lolipop wish raised to +8 - its two +7 copies were handed over and burnt.
-    const lol8 = c => c.gearPlan.wishes.forEach(x => { if (/lolipop$/.test(x.item)) x.to = 8; });
+    const lol8 = c => c.gearPlan.swapSets.forEach(s => Object.values(s.slots).forEach(l => l.forEach(r => { if (/lolipop$/.test(r[0])) r[1] = 8; })));
     const WAR = { mainhand: item("fireblade", 7), offhand: item("fireblade", 7) };
     const keepOf = w => character.items.filter(Boolean).map(it => it.name + "+" + it.level + ":" + (w.gear.isReserved(it) ? "keep" : "give")).join(", ");
     w = world("warrior", "VizWar", [item("ololipop", 7), item("ololipop", 7), item("ololipop", 0)], JSON.parse(JSON.stringify(WAR)), lol8);
@@ -212,7 +212,7 @@ const swaps = calls => calls.filter(c => c[0] === "equip_batch");
     // ---- v1.240.58 (player decision 2026-11-30): the Holiday pieces in the priest's luck swap, all of them, +0 ----
     if (!G.items.jinglebell) G.items.jinglebell = { name: "Sleighbell Charm", type: "amulet", set: "holidays", vit: 6, speed: 4 };
     {
-        const cfgP = require(path.join(root, "bot", "config.js")).classes.priest.luckSwap.items;
+        const cfgP = require(path.join(root, "bot", "gear", "swap-sets.js")).luckNames(require(path.join(root, "bot", "config.js")).gearPlan, "priest", "VizPri", "int");
         check(["mearring", "ringhs", "ornamentstaff", "santasbelt", "jinglebell"].every(n => cfgP.includes(n)) && cfgP.indexOf("mearring") < cfgP.indexOf("cloverstud"),
             "config: Holiday pieces in the priest's luck swap, Mistletoe Earrings before the Clover Studs");
         const wSlots = { helmet: item("wcap", 8), chest: item("wattire", 8), pants: item("wbreeches", 8), gloves: item("wgloves", 8), shoes: item("wshoes", 8),

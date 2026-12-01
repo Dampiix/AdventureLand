@@ -1,35 +1,42 @@
 // =====================================================================
 // gear/ladders.js - a class's ladders from gearPlan.ladders (gear plan v3, docs/architecture/gear-plan-v3.md).
 // Pure: config in, ladders out - the merchant's round and the fighter's equip pass read the same result.
-//   laddersFor(plan, ctype, mainStat) -> { slot: { slot, pair, rungs: [{ name, level, stop }] } }
-//     one ladder per slot: the first entry whose `for` matches the class (a class, a group of plan.groups, a list of
-//     both; no `for` = every class). "{stat}" becomes the main stat. Rings and earrings are pairs (entry.pair overrides).
-//   checkLadders(plan, G, classes) -> [problem, ...]: unknown items, levels above what an item can reach, an entry no
-//     class reaches (shadowed by an earlier one), a malformed rung - empty when the config is sound.
+//   laddersFor(plan, ctype, mainStat, name) -> { slot: { slot, pair, rungs: [{ name, level, stop }] } }
+//     one ladder per slot: the first entry whose `for` matches the character (a class, a group of plan.groups, a
+//     character's name - v1.240.75, the web app's Gear page -, a list of them; no `for` = everyone). "{stat}" becomes
+//     the main stat. Rings and earrings are pairs (entry.pair overrides).
+//   checkLadders(plan, G, classes, opts) -> [problem, ...]: unknown items, levels above what an item can reach, a
+//     malformed rung, an unknown class / group / character - and (opts.shadow, default on) an entry nobody reaches
+//     (an earlier one takes them all). opts.chars: { name: ctype or null } - the characters a `for` may name.
 //   nextRung(args) -> { index, name, level, stat, gain } | null: the merchant's round for one fighter and slot (plan 5.1).
 //   canReach(def, levels, target, buyable): whether our copies (levels) can become one copy at target.
 //   slotsOf(slot) -> the character slots of a ladder slot (ring: ring1, ring2); ladderSlotOf(characterSlot).
+//   matches(plan, f, ctype, name), reachable(def), fitsSlot(def, slot), unknownMembers, SLOTS: shared with
+//   gear/swap-sets.js.
 // =====================================================================
 
 const PAIRS = { ring: true, earring: true };
+// The ladder slots (character slots without the pair number); offhand takes shields, quivers, sources, misc offhands.
+const SLOTS = ["helmet", "chest", "pants", "gloves", "shoes", "cape", "mainhand", "offhand", "orb", "ring", "earring", "amulet", "belt"];
 
 function members(plan, f) {
     const groups = (plan && plan.groups) || {};
     return (Array.isArray(f) ? f : [f]).reduce(function (out, x) { return out.concat(groups[x] || [x]); }, []);
 }
-function matches(plan, f, ctype) {
+function matches(plan, f, ctype, name) {
     if (f == null) return true;
-    return members(plan, f).indexOf(ctype) !== -1;
+    const m = members(plan, f);
+    return (ctype != null && m.indexOf(ctype) !== -1) || (name != null && m.indexOf(name) !== -1);
 }
 function rung(r, mainStat) {
     return { name: String(r[0]).replace("{stat}", mainStat || ""), level: r[1], stop: r[2] === true };
 }
 
-function laddersFor(plan, ctype, mainStat) {
+function laddersFor(plan, ctype, mainStat, name) {
     const lad = plan && plan.ladders, out = {};
     if (!lad || !lad.slots) return out;
     Object.keys(lad.slots).forEach(function (slot) {
-        const entry = (lad.slots[slot] || []).find(function (e) { return matches(plan, e.for, ctype); });
+        const entry = (lad.slots[slot] || []).find(function (e) { return matches(plan, e.for, ctype, name); });
         if (!entry) return;
         out[slot] = {
             slot: slot,
@@ -47,37 +54,72 @@ function reachable(def) {
     if (def.compound) return 7;
     return 0;
 }
+// Does an item of this definition go into this ladder slot?
+function fitsSlot(def, slot) {
+    if (!def) return false;
+    if (slot === "mainhand") return def.type === "weapon";
+    if (slot === "offhand") return ["weapon", "quiver", "source", "misc_offhand", "shield"].indexOf(def.type) !== -1;
+    return def.type === slot;
+}
+// The main stats a target can have: a class its own, a character of unknown class all three ("{stat}" must exist for each).
+function statsOf(G, ctype) {
+    if (ctype && G.classes[ctype]) return [G.classes[ctype].main_stat || ""];
+    return ["str", "int", "dex"];
+}
+// Unknown members of a `for`: neither a class, nor a group of classes, nor one of chars ({ name: ctype or null }).
+function unknownMembers(plan, f, G, chars) {
+    const groups = (plan && plan.groups) || {};
+    if (f == null) return [];
+    return (Array.isArray(f) ? f : [f]).filter(function (x) {
+        if (typeof x !== "string") return true;
+        if (groups[x]) return groups[x].some(function (c) { return !G.classes[c]; });
+        return !G.classes[x] && !Object.prototype.hasOwnProperty.call(chars || {}, x);
+    });
+}
 
-function checkLadders(plan, G, classes) {
+function checkLadders(plan, G, classes, opts) {
+    opts = opts || {};
+    const chars = opts.chars || {};
+    const shadow = opts.shadow !== false;
     const problems = [];
     const lad = plan && plan.ladders;
     if (!lad || !lad.slots) return ["gearPlan.ladders.slots missing"];
     classes = classes || Object.keys(G.classes).filter(function (c) { return c !== "merchant"; });
     Object.keys(lad.slots).forEach(function (slot) {
-        const entries = lad.slots[slot] || [];
+        if (SLOTS.indexOf(slot) === -1) { problems.push(slot + ": not a ladder slot"); return; }
+        const entries = lad.slots[slot];
+        if (!Array.isArray(entries)) { problems.push(slot + ": not a list of entries"); return; }
+        // Targets: every class and every known character; a character is claimed by an entry for it or for its class.
         const claimed = {};
         entries.forEach(function (e, i) {
             const where = slot + "[" + i + "]";
-            const reached = classes.filter(function (c) { return matches(plan, e.for, c) && !claimed[c]; });
-            if (!reached.length) problems.push(where + ": no class reaches this entry (an earlier one takes them all)");
-            reached.forEach(function (c) { claimed[c] = true; });
-            members(plan, e.for == null ? [] : e.for).forEach(function (m) {
-                if (e.for != null && !G.classes[m]) problems.push(where + ": unknown class or group " + m);
-            });
+            if (!e || typeof e !== "object") { problems.push(where + ": not an entry"); return; }
+            unknownMembers(plan, e.for, G, chars).forEach(function (m) { problems.push(where + ": unknown class, group or character " + m); });
+            const reached = [];
+            classes.forEach(function (c) { if (!claimed["c:" + c] && matches(plan, e.for, c, null)) reached.push({ key: "c:" + c, ctype: c }); });
+            Object.keys(chars).forEach(function (n) { if (!claimed["n:" + n] && matches(plan, e.for, chars[n], n)) reached.push({ key: "n:" + n, ctype: chars[n] }); });
+            if (shadow && !reached.length) problems.push(where + ": nobody reaches this entry (an earlier one takes them all)");
+            reached.forEach(function (t) { claimed[t.key] = true; });
             if (!Array.isArray(e.ladder) || !e.ladder.length) { problems.push(where + ": empty ladder"); return; }
-            const names = reached.length ? reached : classes;
+            const stats = [];
+            (reached.length ? reached.map(function (t) { return t.ctype; }) : classes).forEach(function (c) {
+                statsOf(G, c).forEach(function (s) { if (stats.indexOf(s) === -1) stats.push(s); });
+            });
             e.ladder.forEach(function (r, j) {
-                if (!Array.isArray(r) || typeof r[0] !== "string" || typeof r[1] !== "number" || (r[2] != null && typeof r[2] !== "boolean")) {
+                if (!Array.isArray(r) || r.length < 2 || r.length > 3 || typeof r[0] !== "string" || typeof r[1] !== "number" ||
+                    r[1] < 0 || Math.floor(r[1]) !== r[1] || (r[2] != null && typeof r[2] !== "boolean")) {
                     problems.push(where + " rung " + j + ": not [item, level, stop?]");
                     return;
                 }
-                names.forEach(function (c) {
-                    const name = r[0].replace("{stat}", G.classes[c].main_stat || "");
+                const seen = {};
+                stats.forEach(function (st) {
+                    const name = r[0].replace("{stat}", st);
+                    if (seen[name]) return;
+                    seen[name] = true;
                     const def = G.items[name];
-                    if (!def) problems.push(where + " rung " + j + " (" + c + "): unknown item " + name);
-                    else if (def.type !== slot && !(PAIRS[slot] && def.type === slot) && !(slot === "offhand" && ["quiver", "source", "misc_offhand", "shield"].indexOf(def.type) !== -1))
-                        problems.push(where + " rung " + j + " (" + c + "): " + name + " is a " + def.type + ", not a " + slot);
-                    else if (r[1] > reachable(def)) problems.push(where + " rung " + j + " (" + c + "): " + name + " cannot reach +" + r[1]);
+                    if (!def) problems.push(where + " rung " + j + ": unknown item " + name);
+                    else if (!fitsSlot(def, slot)) problems.push(where + " rung " + j + ": " + name + " is a " + def.type + ", not a " + slot);
+                    else if (r[1] > reachable(def)) problems.push(where + " rung " + j + ": " + name + " cannot reach +" + r[1]);
                 });
             });
         });
@@ -140,4 +182,5 @@ function nextRung(a) {
 }
 
 module.exports = { laddersFor: laddersFor, checkLadders: checkLadders, nextRung: nextRung, canReach: canReach,
-    slotsOf: slotsOf, ladderSlotOf: ladderSlotOf };
+    slotsOf: slotsOf, ladderSlotOf: ladderSlotOf, matches: matches, reachable: reachable, fitsSlot: fitsSlot,
+    unknownMembers: unknownMembers, SLOTS: SLOTS, PAIRS: PAIRS };

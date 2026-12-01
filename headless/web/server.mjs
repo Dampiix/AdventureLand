@@ -10,6 +10,8 @@
 //   GET /api/monsters every monster: name, key, HP, XP, maps, reachable or why not, its picture's place (Monsters page)
 //   GET /img/<set>.png  a game sprite sheet (items: G.imagesets, monsters: m_<G.sprites>), fetched once from adventure.land into <caracAL>/web-cache
 //   GET /api/settings what the Control page shows: config.js and the live settings, logged in or not (phase D)
+//   GET /api/gear     the Gear page (v1.240.75): ladders and swap sets from config.js and live, the characters' classes
+//                     and worn gear, the items that fit each slot, problems, the sell protection list
 //   POST /api/login, /api/logout, /api/command   steering with the password from headless.json (steer.mjs, phase D)
 //   GET /api/health   { ok, now }
 // Watching needs no login; steering needs the password (none set: steering is off).
@@ -145,11 +147,48 @@ async function spriteSheet(dir, set) {
     return buf;
 }
 
-// Steering (phase D, steer.mjs): login / logout and commands, JSON bodies up to 4 KB. A command needs the login cookie
+// The characters a gear `for` may name, with their classes (state files; the account's others with an unknown class).
+export function gearChars(dir) {
+    const out = {};
+    const acc = steer.repoConfig().account || {};
+    (acc.characters || []).concat(acc.merchant ? [acc.merchant] : []).forEach((n) => { out[n] = null; });
+    readLive(dir).forEach((c) => { if (c && c.name) out[c.name] = c.ctype || null; });
+    return out;
+}
+function gearCtx(dir) { gameNames(dir); return { G: namesCache && namesCache.G, chars: gearChars(dir) }; }
+// What the Gear page shows (v1.240.75).
+export function gearView(dir) {
+    const cfg = steer.repoConfig(), gp = cfg.gearPlan || {};
+    const ctx = gearCtx(dir), G = ctx.G;
+    const store = readStore(dir) || {};
+    const ls = store.bot_live_settings || { values: {} };
+    const live = {};
+    Object.keys(ls.values || {}).forEach((k) => { if (/^gearPlan\./.test(k)) live[k] = ls.values[k]; });
+    const slots = {};
+    Object.keys((gp.ladders && gp.ladders.slots) || {}).forEach((s) => { const k = "gearPlan.ladders.slots." + s; slots[s] = k in live ? live[k] : gp.ladders.slots[s]; });
+    const sets = "gearPlan.swapSets" in live ? live["gearPlan.swapSets"] : (gp.swapSets || []);
+    const eff = { groups: gp.groups, ladders: { slots: slots }, swapSets: sets };
+    const items = {};
+    const fit = ["weapon", "shield", "quiver", "source", "misc_offhand", "helmet", "chest", "pants", "gloves", "shoes", "cape", "orb", "ring", "earring", "amulet", "belt"];
+    if (G) Object.keys(G.items).forEach((k) => { const d = G.items[k]; if (d && fit.includes(d.type) && !d.ignore) items[k] = [d.type, steer.lad.reachable(d)]; });
+    const now = Date.now(), removed = {};
+    Object.keys(ls.removed || {}).forEach((n) => { if (now - ls.removed[n] < 24 * 3600 * 1000) removed[n] = ls.removed[n]; });
+    return {
+        config: { slots: (gp.ladders && gp.ladders.slots) || {}, swapSets: gp.swapSets || [] },
+        live: live, slots: slots, swapSets: sets, groups: gp.groups || {}, order: steer.lad.SLOTS,
+        rules: steer.swapSets.RULES, hints: steer.swapSets.hints(eff, ctx.chars),
+        problems: G ? steer.lad.checkLadders(eff, G, null, { chars: ctx.chars }).concat(steer.swapSets.checkSwapSets(eff, G, null, { chars: ctx.chars })) : ["no game data"],
+        mainStats: G ? Object.fromEntries(Object.keys(G.classes).map((c) => [c, G.classes[c].main_stat || ""])) : {},
+        characters: readLive(dir).filter((c) => c.ctype && c.ctype !== "merchant").map((c) => ({ name: c.name, ctype: c.ctype, level: c.level, slots: c.slots || {}, items: (c.items || []).filter(Boolean) })),
+        chars: ctx.chars, items: items, removed: removed,
+    };
+}
+
+// Steering (phase D, steer.mjs): login / logout and commands, JSON bodies up to 64 KB (a whole swap set list). A command needs the login cookie
 // and the X-Viz header (a page of another site can't send it), and goes to the bots as a command file.
 function steerRequest(dir, req, res, route, send) {
     let body = "", tooBig = false;
-    req.on("data", (d) => { body += d; if (body.length > 4096) { tooBig = true; req.destroy(); } });
+    req.on("data", (d) => { body += d; if (body.length > 65536) { tooBig = true; req.destroy(); } });
     req.on("end", () => {
         if (tooBig) return;
         let data = {};
@@ -170,7 +209,7 @@ function steerRequest(dir, req, res, route, send) {
             return setTimeout(() => json(401, { error: "wrong password" }), 800); // slows guessing down
         }
         if (!steer.loggedIn(req, s)) return json(401, { error: "log in first" });
-        const made = steer.makeCommand(data, steer.repoConfig(), gameNames(dir).monsters);
+        const made = steer.makeCommand(data, steer.repoConfig(), gameNames(dir).monsters, gearCtx(dir));
         if (made.error) return json(400, { error: made.error });
         steer.writeCommand(dir, made.command);
         return json(200, { ok: true, sent: made.command });
@@ -213,6 +252,7 @@ export function createServer(dir) {
             if (url.pathname === "/api/report") return send(200, "application/json; charset=utf-8", JSON.stringify(collect(dir)));
             if (url.pathname === "/api/live") return send(200, "application/json; charset=utf-8", JSON.stringify({ now: Date.now(), characters: readLive(dir) }));
             if (url.pathname === "/api/settings") return send(200, "application/json; charset=utf-8", JSON.stringify(steer.settingsView(steer.repoConfig(), readStore(dir), settings(dir), req)));
+            if (url.pathname === "/api/gear") return send(200, "application/json; charset=utf-8", JSON.stringify(gearView(dir)));
             if (url.pathname === "/api/health") return send(200, "application/json; charset=utf-8", JSON.stringify({ ok: true, now: Date.now() }));
             return send(404, "text/plain; charset=utf-8", "not found");
         } catch (e) {

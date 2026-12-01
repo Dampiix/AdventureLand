@@ -130,3 +130,24 @@ table.srcs td { border-top: 1px solid var(--line); padding: 5px 4px; vertical-al
 table.srcs tr.off td { opacity: .5; }
 .srcpic { display: inline-block; vertical-align: middle; margin-right: 6px; }
 .srcpic .mpic { height: 30px; width: 34px; display: inline-flex; }
+
+/* Gear (v1.240.75): ladders and swap sets, rungs as the game's item cells */
+.gslot { margin-bottom: 10px; }
+.rungs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 6px; }
+.rung { position: relative; background: #000; padding: 2px; border-radius: 4px; }
+.rung.worn { box-shadow: 0 0 0 2px var(--ok); }
+.rbadge { position: absolute; top: -7px; right: -4px; font-size: 10px; line-height: 14px; padding: 0 4px; border-radius: 99px; background: var(--warn); color: #000; }
+.rarrow { color: var(--muted); font-size: 18px; }
+.pill.own { color: var(--ok); border-color: var(--ok); }
+.srow { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 4px; margin-top: 4px; }
+.sname { width: 74px; }
+.editor { border-top: 1px dashed var(--line); margin-top: 10px; padding-top: 6px; }
+.card.editor { border: 1px solid var(--accent); }
+.erow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 4px 0; border-top: 1px solid var(--line); }
+.erow .slot { transform: scale(.8); margin: -5px; }
+.ename { flex: 1; min-width: 110px; font-size: 14px; }
+.erow select, .editor select { font: inherit; font-size: 14px; padding: 4px 6px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--text); }
+.erow button { padding: 4px 9px; }
+.eslot { margin-top: 8px; padding: 6px 8px; border-radius: 8px; background: var(--soft); }
+.gpick { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 6px; }
+.warnbox { border-color: var(--warn); margin-bottom: 12px; }

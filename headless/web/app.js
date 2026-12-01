@@ -1,4 +1,5 @@
-// The web app's pages (docs/headless/WEBAPP.md phase C, 2026-11-30): Overview, a page per character, Drops, Run.
+// The web app's pages (docs/headless/WEBAPP.md phase C, 2026-11-30): Overview, a page per character, Drops, Run;
+// Control (phase D/E) and Gear (v1.240.75: ladders and swap sets).
 // Reads /api/live (the bots' state files), /api/report (caracAL's log and storage) and /api/names (display names from the
 // game data) - it only watches. Every text from the game or the log is escaped before it is shown.
 (function () {
@@ -478,6 +479,310 @@
     getJson("/api/monsters").then(function (m) { monsters = m; render(); }).catch(function (e) { steerMsg = "monsters: " + e.message; render(); });
   }
 
+  // ---- Gear (v1.240.75, player request 2026-12-01): ladders and swap sets per character / class, edited live ----
+  // /api/gear: config.js's and the live values, the characters' classes and worn gear, the items per slot. A save sends
+  // the whole slot (or the whole swap set list) as a live setting; the server and the bot check it like checkLadders.
+  var gear = null, gearEdit = null, gearSearch = "";
+  var SLOT_NAME = { helmet: "Helmet", chest: "Armor", pants: "Pants", gloves: "Gloves", shoes: "Shoes", cape: "Cape", mainhand: "Main hand",
+    offhand: "Offhand", orb: "Orb", ring: "Rings", earring: "Earrings", amulet: "Amulet", belt: "Belt" };
+  var clone = function (x) { return JSON.parse(JSON.stringify(x)); };
+  function gMembers(f) { var g = (gear && gear.groups) || {}; return (Array.isArray(f) ? f : [f]).reduce(function (o, x) { return o.concat(g[x] || [x]); }, []); }
+  function gMatches(f, ctype, name) { if (f == null) return true; var m = gMembers(f); return (!!ctype && m.indexOf(ctype) >= 0) || (!!name && m.indexOf(name) >= 0); }
+  function forText(f) {
+    if (f == null) return "everyone";
+    return (Array.isArray(f) ? f : [f]).map(function (x) { return gear.groups[x] ? x + " (" + gear.groups[x].join(", ") + ")" : x; }).join(", ");
+  }
+  function resolveItem(n, ctype) { return String(n).replace("{stat}", (gear.mainStats || {})[ctype] || ""); }
+  function fitsSlot(key, slot) {
+    var it = gear.items[key]; if (!it) return false;
+    if (slot === "mainhand") return it[0] === "weapon";
+    if (slot === "offhand") return ["weapon", "quiver", "source", "misc_offhand", "shield"].indexOf(it[0]) >= 0;
+    return it[0] === slot;
+  }
+  function maxLevel(key) { var it = gear.items[key]; return it ? Math.max(0, it[1]) : 0; }
+  function gearChar(name) {
+    var cs = (gear && gear.characters) || [];
+    return cs.filter(function (c) { return c.name === name; })[0] || cs.filter(function (c) { return c.name === (steer && steer.leader); })[0] || cs[0] || null;
+  }
+  function wornIn(c, slot) {
+    var keys = slot === "ring" || slot === "earring" ? [slot + "1", slot + "2"] : [slot];
+    return keys.map(function (k) { return c.slots[k]; }).filter(Boolean);
+  }
+  function canEdit() { return steer && steer.canSteer && steer.loggedIn; }
+  // The ladder entry a character uses in a slot, and the class's own (first by class, a character entry skipped).
+  function ladderEntry(slot, c) { var l = gear.slots[slot] || []; for (var i = 0; i < l.length; i++) if (gMatches(l[i].for, c.ctype, c.name)) return { i: i, e: l[i] }; return null; }
+  function classEntry(slot, c) { var l = gear.slots[slot] || []; for (var i = 0; i < l.length; i++) if (gMatches(l[i].for, c.ctype, null)) return { i: i, e: l[i] }; return null; }
+  function ownEntry(slot, c) { var l = gear.slots[slot] || []; for (var i = 0; i < l.length; i++) if (l[i].for === c.name) return { i: i, e: l[i] }; return null; }
+  function setsOf(c) {
+    var seen = {}, out = [];
+    (gear.swapSets || []).forEach(function (s, i) { if (s && !seen[s.rule] && gMatches(s.for, c.ctype, c.name)) { seen[s.rule] = true; out.push({ i: i, s: s }); } });
+    return out;
+  }
+  function liveTag(key) { return gear.live && Object.prototype.hasOwnProperty.call(gear.live, key) ? "<span class='pill live'>live</span>" : "<span class='pill'>config.js</span>"; }
+  function scopeTag(f, c) { return "<span class='pill" + (f === c.name ? " own" : "") + "'>" + esc(f === c.name ? "only " + c.name : "for " + forText(f)) + "</span>"; }
+  function rungBox(name, level, opts) {
+    opts = opts || {};
+    return "<div class='rung" + (opts.worn ? " worn" : "") + "'>" + cell({ name: name, level: level || 0 }) +
+      (opts.badge ? "<span class='rbadge'>" + esc(opts.badge) + "</span>" : "") + "</div>";
+  }
+  function gearPage() {
+    var head = steerMsg ? "<div class='card small' style='margin-bottom:12px'>" + esc(steerMsg) + "</div>" : "";
+    if (!gear) return head + "<div class='card muted'>loading…</div>";
+    var c = gearChar(route().name);
+    if (!c) return head + "<div class='card muted'>No fighter has a state file yet.</div>";
+    var tabs = "<div class='subnav'>" + gear.characters.map(function (x) {
+      return "<a href='#/gear/" + encodeURIComponent(x.name) + "'" + (x.name === c.name ? " class='on'" : "") + ">" + esc(x.name) + " <span class='small'>" + esc(x.ctype) + "</span></a>";
+    }).join("") + "</div>";
+    var probs = gear.problems && gear.problems.length ? "<div class='card small warnbox'><b>Problems in the gear plan</b><ul class='list'>" + gear.problems.slice(0, 8).map(function (p) { return "<li>" + esc(p) + "</li>"; }).join("") + "</ul></div>" : "";
+    var login = canEdit() ? "" : "<div class='card small muted' style='margin-bottom:12px'>Watching only - <a href='#/control'>log in on Control</a> to edit.</div>";
+    var ladders = "<section><h3>Ladders <span class='muted small'>worst → best; the merchant builds the best rung that beats what is worn</span></h3>" +
+      (gear.order.filter(function (s) { return gear.slots[s]; }).map(function (slot) { return ladderCard(slot, c); }).join("")) + "</section>";
+    var sets = setsOf(c);
+    var swaps = "<section><h3>Swap sets <span class='muted small'>carried in the bag, put on when the class's rule says so</span></h3>" +
+      sets.map(function (x) { return setCard(x, c); }).join("") +
+      (gearEdit && gearEdit.kind === "set" && gearEdit.index === -1 ? setEditor(c) : "") +
+      (canEdit() && !(gearEdit && gearEdit.kind === "set") ? "<button data-gact='addset'>+ Add swap set</button>" : "") +
+      ("gearPlan.swapSets" in (gear.live || {}) && canEdit() ? " <button data-gclear='gearPlan.swapSets'>Swap sets back to config.js</button>" : "") + "</section>";
+    var rm = Object.keys(gear.removed || {});
+    var prot = rm.length ? "<p class='small muted'>Dropped off the plan, not sold until " + rm.map(function (n) { return esc(itemName(n)) + " (" + hhmm(gear.removed[n] + 24 * 3600 * 1000) + ")"; }).join(", ") + ".</p>" : "";
+    return head + tabs + probs + login + "<div class='muted small'>" + esc(c.name) + " · " + esc(c.ctype) + " · level " + c.level + "</div>" + ladders + swaps + prot +
+      "<div id='picked' class='picked muted small'>Tap an item for its name.</div>";
+  }
+  function ladderCard(slot, c) {
+    var key = "gearPlan.ladders.slots." + slot;
+    var at = ladderEntry(slot, c);
+    var worn = wornIn(c, slot);
+    var editing = gearEdit && gearEdit.kind === "ladder" && gearEdit.slot === slot;
+    var rungs = at ? (at.e.ladder || []) : [];
+    var row = rungs.length ? rungs.map(function (r) {
+      var n = resolveItem(r[0], c.ctype);
+      var w = worn.filter(function (x) { return x.name === n; });
+      return rungBox(n, r[1], { worn: w.length, badge: r[2] ? "stop" : "" });
+    }).join("<span class='rarrow'>›</span>") : "<span class='muted small'>no ladder</span>";
+    var wornTxt = worn.length ? "worn: " + worn.map(function (x) { return itemName(x.name) + " +" + (x.level || 0); }).join(", ") : "nothing worn";
+    return "<div class='card gslot'><div class='ctl'><div><b>" + esc(SLOT_NAME[slot] || slot) + "</b> " + (at ? scopeTag(at.e.for, c) : "") + " " + liveTag(key) +
+      "<div class='muted small'>" + esc(wornTxt) + "</div></div><div class='btns'>" +
+      (canEdit() && !editing ? "<button data-gedit='" + slot + "'>Edit</button>" : "") +
+      (canEdit() && !editing && key in (gear.live || {}) ? "<button data-gclear='" + key + "'>config.js</button>" : "") + "</div></div>" +
+      "<div class='rungs'>" + row + "</div>" + (editing ? ladderEditor(slot, c) : "") + "</div>";
+  }
+  function levelOptions(key, level, allowNull) {
+    var max = maxLevel(key), out = allowNull ? "<option value='null'" + (level === null ? " selected" : "") + ">only if found</option>" : "";
+    for (var l = 0; l <= max; l++) out += "<option value='" + l + "'" + (level === l ? " selected" : "") + ">+" + l + "</option>";
+    return out;
+  }
+  function pieceSearch(slot, c, tag) {
+    var text = gearSearch.toLowerCase();
+    var list = Object.keys(gear.items).filter(function (k) {
+      return fitsSlot(k, slot) && (!text || (itemName(k) + " " + k).toLowerCase().indexOf(text) >= 0);
+    }).sort(function (a, b) { return itemName(a).localeCompare(itemName(b)); });
+    return "<div class='filters' style='margin:8px 0 4px'><input id='g-search' data-gslot='" + slot + "' placeholder='add a piece: name or key' value='" + esc(gearSearch) + "'></div>" +
+      (text ? "<div class='gpick'>" + list.slice(0, 24).map(function (k) {
+        return "<div class='icell' data-gadd='" + esc(k) + "' data-gaddslot='" + slot + "' title='" + esc(itemName(k) + " (" + k + ")") + "'>" + cell({ name: k, level: 0 }) + "<div class='iname'>" + esc(itemName(k)) + "</div></div>";
+      }).join("") + (list.length > 24 ? "<span class='muted small'>" + list.length + " fit - type more</span>" : list.length ? "" : "<span class='muted small'>nothing fits this slot</span>") + "</div>" : "");
+  }
+  function scopeChoice(c) {
+    return "<div class='btns' style='margin:8px 0'><span class='muted small'>applies to</span>" +
+      "<button data-gscope='class' class='" + (gearEdit.scope === "class" ? "on" : "") + "'>every " + esc(c.ctype) + "</button>" +
+      "<button data-gscope='char' class='" + (gearEdit.scope === "char" ? "on" : "") + "'>only " + esc(c.name) + "</button></div>";
+  }
+  function ladderEditor(slot, c) {
+    var e = gearEdit;
+    var cls = classEntry(slot, c);
+    var note = e.scope === "class" && cls && cls.e.for !== c.ctype ? "<div class='muted small'>The class shares this ladder with " + esc(forText(cls.e.for)) + " - saving gives every " + esc(c.ctype) + " its own entry; the others keep theirs.</div>" : "";
+    var rows = e.rungs.map(function (r, i) {
+      var n = resolveItem(r[0], c.ctype);
+      return "<div class='erow'>" + cell({ name: n, level: r[1] }) + "<div class='ename'>" + esc(itemName(n)) + (r[0] !== n ? " <span class='mkeyin'>" + esc(r[0]) + "</span>" : "") + "</div>" +
+        "<select data-glv='" + i + "'>" + levelOptions(n, r[1], false) + "</select>" +
+        "<label class='small check'><input type='checkbox' data-gstop='" + i + "'" + (r[2] ? " checked" : "") + "> stop</label>" +
+        "<button data-gmove='" + i + ":-1'" + (i ? "" : " disabled") + ">↑</button><button data-gmove='" + i + ":1'" + (i < e.rungs.length - 1 ? "" : " disabled") + ">↓</button><button data-gdel='" + i + "'>✕</button></div>";
+    }).join("");
+    var own = ownEntry(slot, c);
+    return "<div class='editor'>" + scopeChoice(c) + note + (rows || "<div class='muted small'>no rungs yet</div>") + pieceSearch(slot, c) +
+      "<div class='muted small'>A stop rung is never undone once worn. Levels: the highest the merchant builds it to.</div>" +
+      "<div class='btns' style='margin-top:8px'><button class='on' data-gact='saveladder'" + (e.rungs.length ? "" : " disabled") + ">Save</button><button data-gact='cancel'>Cancel</button>" +
+      (e.scope === "char" && own ? "<button data-gact='dropown'>Back to the class ladder</button>" : "") + "</div></div>";
+  }
+  function setCard(x, c) {
+    var s = x.s, rule = gear.rules[s.rule] || { label: s.rule, classes: [] };
+    if (gearEdit && gearEdit.kind === "set" && gearEdit.index === x.i) return setEditor(c);
+    var hint = rule.classes.indexOf(c.ctype) < 0 ? "<div class='small warn'>A " + esc(c.ctype) + " has no " + esc(rule.label) + " swap yet - the pieces are only carried.</div>" : "";
+    var rows = gear.order.filter(function (k) { return s.slots && s.slots[k]; }).map(function (k) {
+      return "<div class='srow'><span class='muted small sname'>" + esc(SLOT_NAME[k] || k) + "</span><div class='rungs'>" + s.slots[k].map(function (r) {
+        var n = resolveItem(r[0], c.ctype);
+        return rungBox(n, r[1] == null ? 0 : r[1], { badge: r[1] == null ? "if found" : r[2] ? "stand-in" : "" });
+      }).join("<span class='rarrow'>›</span>") + "</div></div>";
+    }).join("");
+    return "<div class='card gslot'><div class='ctl'><div><b>" + esc(rule.label) + "</b> " + scopeTag(s.for, c) + "<div class='muted small'>" + esc(rule.about || "") + "</div>" + hint + "</div>" +
+      "<div class='btns'>" + (canEdit() && !gearEdit ? "<button data-gset='" + x.i + "'>Edit</button>" : "") + "</div></div>" + rows +
+      "<div class='muted small' style='margin-top:4px'>Each slot: the first piece held goes on (left first).</div></div>";
+  }
+  function setEditor(c) {
+    var e = gearEdit;
+    var used = setsOf(c).filter(function (x) { return x.i !== e.index; }).map(function (x) { return x.s.rule; });
+    var rules = Object.keys(gear.rules).map(function (r) {
+      return "<option value='" + r + "'" + (r === e.rule ? " selected" : "") + (used.indexOf(r) >= 0 ? " disabled" : "") + ">" + esc(gear.rules[r].label) + (used.indexOf(r) >= 0 ? " (has one)" : "") + "</option>";
+    }).join("");
+    var rule = gear.rules[e.rule] || { classes: [] };
+    var hint = rule.classes && rule.classes.indexOf(c.ctype) < 0 ? "<div class='small warn'>A " + esc(c.ctype) + " has no " + esc(rule.label || e.rule) + " swap yet - the pieces would only be carried.</div>" : "";
+    var orig = e.index >= 0 ? gear.swapSets[e.index] : null;
+    var note = e.scope === "class" && orig && orig.for !== c.ctype && orig.for !== c.name ? "<div class='muted small'>This set is shared with " + esc(forText(orig.for)) + " - saving gives every " + esc(c.ctype) + " its own copy; the others keep theirs.</div>" : "";
+    var slots = gear.order.filter(function (k) { return e.slots[k]; }).map(function (k) {
+      var rows = e.slots[k].map(function (r, i) {
+        var n = resolveItem(r[0], c.ctype);
+        return "<div class='erow'>" + cell({ name: n, level: r[1] || 0 }) + "<div class='ename'>" + esc(itemName(n)) + "</div>" +
+          "<select data-gslv='" + k + ":" + i + "'>" + levelOptions(n, r[1], true) + "</select>" +
+          "<label class='small check' title='Only wished for the missing copies of the wished piece above it'><input type='checkbox' data-gsin='" + k + ":" + i + "'" + (r[2] ? " checked" : "") + (i ? "" : " disabled") + "> stand-in</label>" +
+          "<button data-gsmove='" + k + ":" + i + ":-1'" + (i ? "" : " disabled") + ">↑</button><button data-gsmove='" + k + ":" + i + ":1'" + (i < e.slots[k].length - 1 ? "" : " disabled") + ">↓</button><button data-gsdel='" + k + ":" + i + "'>✕</button></div>";
+      }).join("");
+      return "<div class='eslot'><div class='ctl'><b>" + esc(SLOT_NAME[k] || k) + "</b><div class='btns'>" + (e.addTo === k ? "" : "<button data-gsaddto='" + k + "'>+ piece</button>") + "<button data-gsdrop='" + k + "'>remove slot</button></div></div>" +
+        (rows || "<div class='muted small'>empty - add a piece</div>") + (e.addTo === k ? pieceSearch(k, c) : "") + "</div>";
+    }).join("");
+    var free = gear.order.filter(function (k) { return !e.slots[k]; });
+    return "<div class='card gslot editor'><div class='ctl'><div><b>" + (e.index === -1 ? "New swap set" : "Edit swap set") + "</b></div></div>" +
+      "<div class='btns'><span class='muted small'>rule</span><select id='g-rule'>" + rules + "</select></div>" + hint + scopeChoice(c) + note + slots +
+      "<div class='btns' style='margin-top:8px'><select id='g-newslot'><option value=''>+ slot …</option>" + free.map(function (k) { return "<option value='" + k + "'>" + esc(SLOT_NAME[k] || k) + "</option>"; }).join("") + "</select></div>" +
+      "<div class='muted small' style='margin-top:6px'>Per slot the first piece held goes on. Level: what the merchant builds it to; \"only if found\": kept when we have one, never wished. Rings and earrings: each piece twice.</div>" +
+      "<div class='btns' style='margin-top:8px'><button class='on' data-gact='saveset'>Save</button><button data-gact='cancel'>Cancel</button>" +
+      (e.index >= 0 ? "<button data-gact='delset'>Delete set</button>" : "") + "</div></div>";
+  }
+  function slotItems(entries) {
+    var out = {};
+    (entries || []).forEach(function (e) { (e.ladder || []).forEach(function (r) { out[r[0]] = true; }); });
+    return out;
+  }
+  function setItems(list) {
+    var out = {};
+    (list || []).forEach(function (s) { Object.keys(s.slots || {}).forEach(function (k) { (s.slots[k] || []).forEach(function (r) { out[r[0]] = true; }); }); });
+    return out;
+  }
+  function droppedNote(before, after) {
+    var gone = Object.keys(before).filter(function (n) { return !after[n]; });
+    return gone.length ? "\n\nOff the plan now: " + gone.map(function (n) { return itemName(n.replace("{stat}", "")) + " (" + n + ")"; }).join(", ") + ".\nThe merchant won't sell them for 24 h." : "";
+  }
+  function sendGear(key, value, label, before, after) {
+    if (!confirm("Save " + label + "?" + droppedNote(before, after))) return;
+    gearEdit = null; gearSearch = "";
+    sendCmd({ cmd: "set", key: key, value: value }, label);
+    setTimeout(loadGear, 3500);
+  }
+  function startLadderEdit(slot, c, scope) {
+    var own = ownEntry(slot, c), cls = classEntry(slot, c);
+    if (!scope) scope = own && ladderEntry(slot, c).e === own.e ? "char" : "class";
+    var src = scope === "char" ? (own || cls) : cls;
+    gearEdit = { kind: "ladder", slot: slot, scope: scope, rungs: src ? clone(src.e.ladder || []) : [] };
+    gearSearch = "";
+  }
+  function saveLadder(c) {
+    var e = gearEdit, before = gear.slots[e.slot] || [], entries = clone(before);
+    var ladder = e.rungs.map(function (r) { return r[2] ? [r[0], r[1], true] : [r[0], r[1]]; });
+    if (e.scope === "char") {
+      entries = entries.filter(function (x) { return x.for !== c.name; });
+      entries.unshift({ for: c.name, ladder: ladder });
+    } else {
+      var i = -1;
+      for (var j = 0; j < entries.length; j++) if (gMatches(entries[j].for, c.ctype, null)) { i = j; break; }
+      if (i >= 0 && entries[i].for === c.ctype) entries[i] = Object.assign({}, entries[i], { ladder: ladder });
+      else if (i >= 0) entries.splice(i, 0, { for: c.ctype, ladder: ladder });
+      else entries.push({ for: c.ctype, ladder: ladder });
+    }
+    sendGear("gearPlan.ladders.slots." + e.slot, entries, (SLOT_NAME[e.slot] || e.slot) + " ladder (" + (e.scope === "char" ? c.name : "every " + c.ctype) + ")", slotItems(before), slotItems(entries));
+  }
+  function dropOwnLadder(c) {
+    var before = gear.slots[gearEdit.slot] || [];
+    var entries = before.filter(function (x) { return x.for !== c.name; });
+    sendGear("gearPlan.ladders.slots." + gearEdit.slot, entries, (SLOT_NAME[gearEdit.slot] || gearEdit.slot) + ": " + c.name + " back to the " + c.ctype + " ladder", slotItems(before), slotItems(entries));
+  }
+  function startSetEdit(index, c, scope) {
+    var s = index >= 0 ? gear.swapSets[index] : null;
+    var used = setsOf(c).map(function (x) { return x.s.rule; });
+    if (!scope) scope = s && s.for === c.name ? "char" : "class";
+    gearEdit = { kind: "set", index: index, scope: scope, rule: s ? s.rule : (Object.keys(gear.rules).filter(function (r) { return used.indexOf(r) < 0; })[0] || Object.keys(gear.rules)[0]),
+      slots: s ? clone(s.slots || {}) : {}, addTo: null };
+    gearSearch = "";
+  }
+  function saveSet(c) {
+    var e = gearEdit, before = gear.swapSets || [], list = clone(before);
+    var slots = {};
+    Object.keys(e.slots).forEach(function (k) {
+      var l = e.slots[k].map(function (r, i) { return r[2] && i ? [r[0], r[1], true] : [r[0], r[1]]; });
+      if (l.length) slots[k] = l;
+    });
+    if (!Object.keys(slots).length) { steerMsg = "a swap set needs at least one piece"; render(); return; }
+    var orig = e.index >= 0 ? list[e.index] : null;
+    var how = {};
+    if (orig && orig.how) Object.keys(orig.how).forEach(function (n) { if (Object.keys(slots).some(function (k) { return slots[k].some(function (r) { return r[0] === n; }); })) how[n] = orig.how[n]; });
+    var set = { for: e.scope === "char" ? c.name : c.ctype, rule: e.rule, slots: slots };
+    if (Object.keys(how).length) set.how = how;
+    var firstFor = function (pred) { for (var j = 0; j < list.length; j++) if (list[j] && list[j].rule === e.rule && pred(list[j])) return j; return -1; };
+    if (orig && orig.for === set.for) list[e.index] = set;               // its own set (the class's or the character's)
+    else if (e.scope === "char") list.unshift(set);                       // the character's own, before its class's
+    else {
+      if (orig && orig.for === c.name) list.splice(e.index, 1);           // its own set becomes the class's
+      var i = firstFor(function (x) { return gMatches(x.for, c.ctype, null); });
+      if (i >= 0 && list[i].for === c.ctype) list[i] = set; else if (i >= 0) list.splice(i, 0, set); else list.push(set);
+    }
+    sendGear("gearPlan.swapSets", list, (gear.rules[e.rule] || {}).label + " swap set (" + (e.scope === "char" ? c.name : "every " + c.ctype) + ")", setItems(before), setItems(list));
+  }
+  function deleteSet(c) {
+    var before = gear.swapSets || [], s = before[gearEdit.index];
+    var list = before.filter(function (_, i) { return i !== gearEdit.index; });
+    sendGear("gearPlan.swapSets", list, "deleting the " + ((gear.rules[s.rule] || {}).label || s.rule) + " swap set for " + forText(s.for), setItems(before), setItems(list));
+  }
+  function wireGear() {
+    var c = gear && gearChar(route().name);
+    if (!c) return;
+    var on = function (sel, fn) { document.querySelectorAll("#page " + sel).forEach(function (el) { el.onclick = function (ev) { fn(el, ev); }; }); };
+    var redraw = function () { forceRender = true; render(); };
+    on("[data-gedit]", function (el) { startLadderEdit(el.getAttribute("data-gedit"), c); redraw(); });
+    on("[data-gset]", function (el) { startSetEdit(Number(el.getAttribute("data-gset")), c); redraw(); });
+    on("[data-gclear]", function (el) { var k = el.getAttribute("data-gclear"); if (confirm(k + " back to config.js?")) { sendCmd({ cmd: "clear", key: k }, k + " back to config.js"); setTimeout(loadGear, 3500); } });
+    on("[data-gscope]", function (el) {
+      var sc = el.getAttribute("data-gscope");
+      if (gearEdit.kind === "ladder") startLadderEdit(gearEdit.slot, c, sc); else { gearEdit.scope = sc; }
+      redraw();
+    });
+    on("[data-gact]", function (el) {
+      var a = el.getAttribute("data-gact");
+      if (a === "cancel") { gearEdit = null; gearSearch = ""; }
+      else if (a === "saveladder") return saveLadder(c);
+      else if (a === "dropown") return dropOwnLadder(c);
+      else if (a === "addset") startSetEdit(-1, c);
+      else if (a === "saveset") return saveSet(c);
+      else if (a === "delset") { if (confirm("Delete this swap set for " + forText(gear.swapSets[gearEdit.index].for) + "?")) return deleteSet(c); return; }
+      redraw();
+    });
+    // ladder rows
+    document.querySelectorAll("#page [data-glv]").forEach(function (el) { el.onchange = function () { gearEdit.rungs[Number(el.getAttribute("data-glv"))][1] = Number(el.value); el.blur(); redraw(); }; });
+    document.querySelectorAll("#page [data-gstop]").forEach(function (el) { el.onchange = function () { gearEdit.rungs[Number(el.getAttribute("data-gstop"))][2] = el.checked; el.blur(); redraw(); }; });
+    on("[data-gmove]", function (el) { var p = el.getAttribute("data-gmove").split(":"), i = Number(p[0]), j = i + Number(p[1]); var r = gearEdit.rungs; r.splice(j, 0, r.splice(i, 1)[0]); redraw(); });
+    on("[data-gdel]", function (el) { gearEdit.rungs.splice(Number(el.getAttribute("data-gdel")), 1); redraw(); });
+    // set rows
+    var at = function (v) { var p = v.split(":"); return { k: p[0], i: Number(p[1]), d: Number(p[2] || 0) }; };
+    document.querySelectorAll("#page [data-gslv]").forEach(function (el) { el.onchange = function () { var x = at(el.getAttribute("data-gslv")); gearEdit.slots[x.k][x.i][1] = el.value === "null" ? null : Number(el.value); el.blur(); redraw(); }; });
+    document.querySelectorAll("#page [data-gsin]").forEach(function (el) { el.onchange = function () { var x = at(el.getAttribute("data-gsin")); gearEdit.slots[x.k][x.i][2] = el.checked; el.blur(); redraw(); }; });
+    on("[data-gsmove]", function (el) { var x = at(el.getAttribute("data-gsmove")), r = gearEdit.slots[x.k]; r.splice(x.i + x.d, 0, r.splice(x.i, 1)[0]); redraw(); });
+    on("[data-gsdel]", function (el) { var x = at(el.getAttribute("data-gsdel")); gearEdit.slots[x.k].splice(x.i, 1); redraw(); });
+    on("[data-gsaddto]", function (el) { gearEdit.addTo = el.getAttribute("data-gsaddto"); gearSearch = ""; redraw(); });
+    on("[data-gsdrop]", function (el) { delete gearEdit.slots[el.getAttribute("data-gsdrop")]; redraw(); });
+    var rs = document.getElementById("g-rule");
+    if (rs) rs.onchange = function () { gearEdit.rule = rs.value; rs.blur(); redraw(); };
+    var ns = document.getElementById("g-newslot");
+    if (ns) ns.onchange = function () { if (ns.value) { gearEdit.slots[ns.value] = []; gearEdit.addTo = ns.value; gearSearch = ""; } ns.blur(); redraw(); };
+    // adding a piece
+    var gs = document.getElementById("g-search");
+    if (gs) gs.oninput = function () { gearSearch = gs.value; var pos = gs.selectionStart; redraw(); var n = document.getElementById("g-search"); if (n) { n.focus(); n.setSelectionRange(pos, pos); } };
+    on("[data-gadd]", function (el) {
+      var k = el.getAttribute("data-gadd"), slot = el.getAttribute("data-gaddslot");
+      if (gearEdit.kind === "ladder") gearEdit.rungs.push([k, Math.min(maxLevel(k), maxLevel(k) >= 12 ? 8 : 4)]);
+      else gearEdit.slots[slot].push([k, 0]);
+      gearSearch = ""; redraw();
+    });
+  }
+  function loadGear() {
+    getJson("/api/gear").then(function (g) { gear = g; render(); }).catch(function (e) { steerMsg = "gear: " + e.message; render(); });
+  }
+
   // ---- routing and refresh ----
   function route() {
     var h = location.hash.replace(/^#\/?/, "");
@@ -487,6 +792,8 @@
     if (h === "control") return { page: "control" };
     if (h === "control/monsters") return { page: "monsters" };
     if (h === "control/items") return { page: "items" };
+    if (h === "gear") return { page: "gear", name: null };
+    if (/^gear\//.test(h)) return { page: "gear", name: decodeURIComponent(h.slice(5)) };
     return { page: "overview" };
   }
   var forceRender = false;
@@ -496,11 +803,12 @@
     var el = document.getElementById("page");
     var focus = document.activeElement && document.activeElement.id === "f-text";
     // Control: no redraw while a choice or the password field has the focus (the 5 s refresh would drop it)
-    var busy = !forceRender && (r.page === "control" || r.page === "monsters" || r.page === "items") && document.activeElement && el.contains(document.activeElement) && /^(SELECT|INPUT)$/.test(document.activeElement.tagName);
-    if (!busy) el.innerHTML = r.page === "char" ? characterPage(r.name, now) : r.page === "drops" ? dropsPage() : r.page === "run" ? runPage(now) : r.page === "control" ? controlPage() : r.page === "monsters" ? monstersPage() : r.page === "items" ? itemsPage() : overview(now);
+    var busy = !forceRender && (r.page === "control" || r.page === "monsters" || r.page === "items" || r.page === "gear") && document.activeElement && el.contains(document.activeElement) && /^(SELECT|INPUT)$/.test(document.activeElement.tagName);
+    if (!busy) el.innerHTML = r.page === "char" ? characterPage(r.name, now) : r.page === "drops" ? dropsPage() : r.page === "run" ? runPage(now) : r.page === "control" ? controlPage() : r.page === "monsters" ? monstersPage() : r.page === "items" ? itemsPage() : r.page === "gear" ? gearPage() : overview(now);
     if ((r.page === "control" || r.page === "monsters" || r.page === "items") && !busy) wireControl();
     if (r.page === "items" && !busy) wireItems();
     if (r.page === "monsters" && !busy) wireMonsters();
+    if (r.page === "gear" && !busy) wireGear();
     forceRender = false;
     if (r.page === "drops") {
       var sel = document.getElementById("f-who"), inp = document.getElementById("f-text");
@@ -517,6 +825,7 @@
     Promise.all([getJson("/api/live"), getJson("/api/report")]).then(function (res) {
       live = res[0]; report = res[1]; lastOk = Date.now();
       if (/^(control|monsters|items)$/.test(route().page)) { loadSteer(); loadModel(); }
+      if (route().page === "gear" && !gearEdit) { loadSteer(); loadGear(); }
       document.getElementById("error").style.display = "none";
       render();
     }).catch(function (e) {
@@ -525,7 +834,7 @@
       el.style.display = "block";
     });
   }
-  window.addEventListener("hashchange", function () { picked = ""; steerMsg = ""; render(); if (/^(control|monsters|items)$/.test(route().page)) { loadSteer(); loadMonsters(); loadModel(); } });
+  window.addEventListener("hashchange", function () { picked = ""; steerMsg = ""; gearEdit = null; gearSearch = ""; forceRender = true; render(); if (/^(control|monsters|items)$/.test(route().page)) { loadSteer(); loadMonsters(); loadModel(); } if (route().page === "gear") { loadSteer(); loadGear(); } });
   // A tap on an item cell shows its name under the sheet (phones have no hover); kept across the 5 s refresh.
   var picked = "";
   document.getElementById("page").addEventListener("click", function (e) {
@@ -543,6 +852,7 @@
   };
   getJson("/api/names").then(function (n) { names = n; render(); }).catch(function () { /* keys instead of names */ });
   if (/^(control|monsters|items)$/.test(route().page)) { loadSteer(); loadMonsters(); loadModel(); }
+  if (route().page === "gear") { loadSteer(); loadGear(); }
   load();
   setInterval(load, 5000);
 })();

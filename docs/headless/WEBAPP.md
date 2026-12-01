@@ -109,6 +109,7 @@ modules (`node:http`, server-sent events for live updates), so `pnpm install` in
 | **Monsters** | every monster from the game data with our model values (gold/h, XP/h, safety verdict, abilities, where it lives); "set as farm target" for the team or one character |
 | **Items** | pick an item → where it drops, our current wish list → "farm this" (`drops.wish`) |
 | **Control** | the whitelisted switches (§4.1), live settings with "back to config", buttons for `/manual`, Ponty now, release / take |
+| **Gear** (v1.240.75) | per character its ladders and swap sets; edit a slot or a set for the class or only this character, add a swap set with its rule (luck, aoe) |
 
 The game data for the pages comes from caracAL's copy of the game files (`game_files/<version>/data.js`).
 
@@ -201,3 +202,12 @@ an item's sources with chance per kill, kills/h and time per copy; "Farm this it
 sources within 30 days per copy as the farm list (Super Mittens: none - the only safe source needs ~400,000 days).
 Instead of the planned `drops.wish` setting: the farm list, so the player sees which monsters get set.
 Live: 88 monsters modelled, 60 safe; the model's 405 kills/h at gscorpion against 612 measured (splash not modelled).
+
+**Gear page, 2026-12-01 (v1.240.75, player request):** `/api/gear` (config.js's and the live ladders and swap sets,
+the characters' classes and worn gear from their state files, the items per slot with their highest level, problems,
+the sell protection list); the page `#/gear/<name>`. Live keys `gearPlan.ladders.slots.<slot>` (slots config.js has)
+and `gearPlan.swapSets`; the server checks with the bot's `checkLadders` / `checkSwapSets` plus the shadow check (it knows
+the classes), the bot without it (the same result on every character). Command bodies up to 64 KB. Pieces dropped by an
+edit: `bot_live_settings.removed`, not sold for 24 h. Checked in the browser on a second server instance with a test
+folder and test password (both edits came out as the expected command files; one fed to the bot's live settings).
+Tests: `scripts/test-gear-edit.cjs`, `/api/gear` and the gear commands in `scripts/test-headless-run.mjs`.

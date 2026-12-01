@@ -34,7 +34,7 @@ module.exports = function install(gr, deps) {
         return ev;
     }
     function mainStat() { return (G.classes[character.ctype] || {}).main_stat; }
-    function ladders() { return lad.laddersFor(plan(), character.ctype, mainStat()); }
+    function ladders() { return lad.laddersFor(plan(), character.ctype, mainStat(), character.name); }
 
     // Does the ladder round run for this slot (ladder slot "ring" or character slot "ring1")?
     function ladderRuns(slot) {

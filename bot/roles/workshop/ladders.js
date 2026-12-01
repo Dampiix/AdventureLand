@@ -57,15 +57,15 @@ module.exports = function install(wks, deps) {
     }
     function laddersOf(f) {
         const c = wks.classes[f];
-        return c && G.classes[c] ? lad.laddersFor(plan(), c, mainStat(f)) : {};
+        return c && G.classes[c] ? lad.laddersFor(plan(), c, mainStat(f), f) : {};
     }
 
-    // Carried / bonus items of the fighter's class (gearPlan wishes and bonus with carry): their wishes stay.
+    // Carried items of the fighter (its swap sets, gearPlan.chainsFor): their wishes stay.
     function carriedNames(f) {
         const c = wks.classes[f];
         if (!c || !plan().chainsFor) return {};
         const out = {};
-        plan().chainsFor(c, mainStat(f)).forEach(function (e) {
+        plan().chainsFor(c, mainStat(f), f).forEach(function (e) {
             if (e && e.carry) (e.steps || []).forEach(function (st) { out[st.name] = true; });
         });
         return out;

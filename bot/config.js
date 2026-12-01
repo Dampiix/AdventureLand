@@ -7,21 +7,22 @@
 // =====================================================================
 
 // ---- gear sets (2026-11-26, player decision) ------------------------------------------------------------------------
-// Predefined sets, used by name below: luck swap item lists (setItems) and gear plan entries (setWishes), so a set is
-// written in one place and several classes can share it. Later e.g. a default kit every class gets (Winged Boots).
+// Predefined sets, used by name below: swap set slots (setSlots, gearPlan.swapSets), so a set is written in one place
+// and several classes can share it. Later e.g. a default kit every class gets (Winged Boots).
 const SETS = {
     // Wanderer's set: +16 luck for all five pieces (set bonus - the level adds none), +10 % gold for four.
     wanderers: { helmet: "wcap", chest: "wattire", pants: "wbreeches", gloves: "wgloves", shoes: "wshoes" },
 };
-// The set's item names, slot order as listed.
-function setItems(name) { return Object.keys(SETS[name]).map(function (slot) { return SETS[name][slot]; }); }
-// One gear plan entry per piece: { slot, item } plus the given fields (to, carry, for, how, ...).
-function setWishes(name, entry) {
-    return Object.keys(SETS[name]).map(function (slot) { return Object.assign({ slot: slot, item: SETS[name][slot] }, entry); });
+// A swap set's slots from a predefined set: { slot: [[item, level]] } (gear/swap-sets.js).
+function setSlots(name, level) {
+    const out = {};
+    Object.keys(SETS[name]).forEach(function (slot) { out[slot] = [[SETS[name][slot], level]]; });
+    return out;
 }
+const swapSets = require("./gear/swap-sets.js");
 
 const config = {
-    version: "1.240.74-pilot",
+    version: "1.240.75-pilot",
 
     // One account per player (2026-11-25, docs/architecture/team-config.md). A new character goes into
     // account.characters; who plays together is leader + team. How a character was started decides its mode: the leader
@@ -218,13 +219,7 @@ const config = {
     // Classes: our item names and chosen modes; the thresholds and timings are in classes/<class>/defaults.js.
     classes: {
         priest: {
-            // Luck swap: these pieces go on with the luck catch; a piece listed twice fills both slots (two Clover Studs).
-            // Holiday set (v1.240.58, player decision 2026-11-30): +0 pieces, all of them (no cap - the player's choice: not
-            // dependent on finding the right four; note the server gives the set bonus, luck +6, only at exactly 4 pieces).
-            // Mistletoe Earrings (luck 8) before the Clover Studs (6), which fill the earring slots meanwhile; the book stays
-            // off (Shield M in the offhand).
-            luckSwap: { items: ["mshield", "rabbitsfoot"].concat(setItems("wanderers"), ["mearring", "mearring", "cloverstud", "cloverstud",
-                "ringhs", "ringhs", "ornamentstaff", "santasbelt", "jinglebell"]) },
+            // Luck swap: the pieces are the priest's luck swap set (gearPlan.swapSets, v1.240.75).
         },
         warrior: {
             swordSwap: { names: ["swordofthedead"] }, // Swords of the Dead on targets that die in a few hits
@@ -237,9 +232,7 @@ const config = {
             },
         },
         mage: {
-            blaster: { names: ["gstaff"] }, // the Blaster weapon
-            // Luck swap (2026-11-26): a +0 Wanderer's set - the luck is the set bonus (+16 for all five), the level adds none.
-            luckSwap: { items: setItems("wanderers") },
+            // The Blaster weapons and the luck swap pieces: the mage's swap sets (gearPlan.swapSets, v1.240.75).
         },
     },
 
@@ -273,9 +266,9 @@ const config = {
     // =================================================================
     // Gear plan: the ONE place for our gear progression. Armor, cape, orb and jewelry: `ladders` (gear plan v3,
     // docs/architecture/gear-plan-v3.md); weapons: `weapons` / `weaponCaps` and the class modes; carried pieces:
-    // `wishes` with carry and `bonus` (chainsFor, called by gear/). scripts/gear-plan-guide.mjs renders the block as
-    // docs/gear-guide/gear-plan.pdf.
-    // Items: "{stat}" = the class's main stat (str/int/dex). `for`: a class or a group.
+    // `swapSets` (gear/swap-sets.js, chainsFor, called by gear/). scripts/gear-plan-guide.mjs renders the block as
+    // docs/gear-guide/gear-plan.pdf. The web app's Gear page edits ladders and swap sets as live settings (v1.240.75).
+    // Items: "{stat}" = the class's main stat (str/int/dex). `for`: a class, a group or a character's name.
     // =================================================================
     gearPlan: {
         version: "3.1",
@@ -313,6 +306,11 @@ const config = {
                 "Wanderer's set only for the priest (chest opener, luck catch); spare copies are sold once its goals are done.",
                 "Rugged +0 copies nobody wears and nobody wishes are sold (e.g. Rugged Coats after the warrior's Dracul's Attire).",
             ],
+            "2026-12-01": [
+                "Swap sets: per character or class, a rule (luck, aoe) says when they go on, per slot the pieces best first like a ladder - the old wishes / bonus / luckSwap.items / blaster.names are gone.",
+                "Warrior AoE set: Vampiric Hammer (found only) before the orange Lolipop Mace, the green one as stand-in; offhand orange, then green.",
+                "Ladders and swap sets are edited in the web app's Gear page (live settings); a ladder entry may name a character. Removed pieces are not sold for 24 h.",
+            ],
             "2026-11-27": [
                 "Armor steps from the armor tier list (every piece against the shop piece +8): reachable steps to the end goals, max levels before the legendary grade, no Darkforge (legendary from +8).",
                 "Warrior: helmet Heavy then Band of Fury, chest Dracul's Attire then Spike's Attire, pants Heavy then Pants of the Fallen Master +7.",
@@ -344,15 +342,17 @@ const config = {
             opener: ["priest"], // the chest opener and luck catcher: the only class on the Wanderer's set
             damage: ["warrior", "ranger", "rogue", "mage", "paladin"], // everyone but the healer (gear plan v3 ladders)
         },
-        // Class wish chains for one class ({ name, level } or { steps: [...], replace, anytime, ... }); used by gear/ classChains.
-        chainsFor: function (ctype, mainStat) {
+        // Class wish chains for one character ({ name, level } or { steps: [...], replace, anytime, ... }); used by gear/
+        // classChains and the workshop. The carried pieces come from the character's swap sets (v1.240.75).
+        chainsFor: function (ctype, mainStat, name) {
             const groups = this.groups;
             const inGroup = function (f) {
                 if (!f) return true;
                 return (Array.isArray(f) ? f : [f]).some(function (x) { return x === ctype || (groups[x] || []).includes(ctype); });
             };
             const res = function (n) { return n.replace('{stat}', mainStat || ''); };
-            return this.wishes.concat(this.bonus || []).filter(function (w) { return inGroup(w.for); }).map(function (w) {
+            const own = (this.wishes || []).concat(this.bonus || []).filter(function (w) { return inGroup(w.for); });
+            return own.concat(swapSets.chainEntries(this, ctype, mainStat, name)).map(function (w) {
                 if (w.single) return { name: res(w.item), level: w.to };
                 let steps;
                 if (w.steps) steps = w.steps.map(function (s) { return { name: res(s[0]), level: s[1] }; });
@@ -369,6 +369,8 @@ const config = {
                 if (w.count) e.count = w.count;
                 if (w.insteadOf) e.insteadOf = w.insteadOf;
                 if (w.slots) e.slots = w.slots;
+                if (w.found) e.found = true;
+                if (w.rule) e.rule = w.rule;
                 return e;
             });
         },
@@ -387,38 +389,43 @@ const config = {
         // Crafted only when every ingredient is in stock (never a reason to farm; market.buy keeps materials coming) - the
         // ladder round counts these as bases it can get.
         craftFromStock: ["wcap", "wattire", "wbreeches", "wgloves", "wshoes"],
-        // Carried pieces (gear plan v3: everything worn comes from the ladders): kept in the bag for a mode. `item` + `to`,
-        // `count` copies, `insteadOf`: a stand-in for another carried item.
-        wishes: [
-            // Ranger AoE: Poucher and Alloy Quiver are held in the bag for a later AoE mode.
-            { slot: "mainhand", item: "pouchbow", to: 7, carry: true, for: "ranger", how: "craft: bow + Pouch of Poof" },
-            { slot: "offhand", item: "alloyquiver", to: 0, carry: true, for: "ranger", how: "drop: targetrons 1:4,000" },
-            // Warrior Agitate mode: two orange Lolipop Maces carried; green ones stand in (weapons: gearPlan.weapons).
+        // Swap sets (v1.240.75, player decision 2026-12-01; gear/swap-sets.js): what a character carries for a swap and
+        // puts on when its class's rule says so - luck: the priest's luck catch, the mage's kill swap; aoe: the warrior's
+        // Agitate splash, the mage's Blaster (the ranger only carries its set: no AoE mode yet). Per slot the pieces best
+        // first, [item, level, standIn]: the first one held goes on; level = what the merchant builds it to, null = only
+        // if found (kept, never wished); standIn: only for the missing copies of the wished piece above it. Rings and
+        // earrings are pairs (each piece twice), a weapon in both hands counts twice. The merchant builds and keeps them
+        // (chainsFor); the luck sets are bonus wishes. how: for the gear plan PDF. Editable in the web app (live layer).
+        swapSets: [
+            // Warrior Agitate mode: a found Vampiric Hammer first, then two orange Lolipop Maces; green ones stand in.
             // to 7 again for now (v1.240.9, player decision 2026-11-28: paused after the first Primling attempts); +8 was v1.240.6.
-            { slot: "mainhand", item: "ololipop", to: 7, carry: true, count: 2, for: "warrior", how: "drop: Jr." },
-            { slot: "mainhand", item: "glolipop", to: 7, carry: true, count: 2, insteadOf: "ololipop", for: "warrior", how: "drop: Green Jr." },
-            // Mage Blaster (classes.mage.blaster), carried. to: 0 - upgraded by hand with Primlings, never by the workshop.
-            { slot: "mainhand", item: "gstaff", to: 0, carry: true, for: "mage", how: "craft: staff +8 + Essence of Greed (crafted 2026-11-23)" },
-        ],
-        // Bonus (2026-11-26, player decision): what a class carries for an extra, not for its own strength - the luck swap
-        // sets so far. Same entry format as `wishes`; the bot reads both (bonus after the wishes, chainsFor), the workshop
-        // already treats these as bonus wishes (no measurable gain), and the gear plan PDF shows them in a block of their own.
-        bonus: [
-            // Priest luck swap set: carried, never worn by the equip pass - classes.priest.luckSwap puts them on.
-            { slot: "orb", item: "rabbitsfoot", to: 0, carry: true, for: "priest", how: "120 Fun Tokens" },
-            { slot: "offhand", item: "mshield", to: 7, carry: true, for: "priest", how: "10 Fun Tokens (after the Rabbit's Foot: workshop.tokenOrder)" },
-            { slot: "earring", item: "cloverstud", to: 0, carry: true, count: 2, for: "priest", how: "craft: vit earring +2 + verdant core + 40 ash leaf + 40 spores + 5 green slime (x2, one per earring slot)" },
-            // Holiday set pieces for the priest's luck swap (v1.240.58, player decision 2026-11-30): +0, only for the 4-piece bonus.
-            { slot: "earring", item: "mearring", to: 0, carry: true, count: 2, for: "priest", how: "Mistletoe exchange (Faith), very rare" },
-            { slot: "ring", item: "ringhs", to: 0, carry: true, count: 2, for: "priest", how: "Grinch drop" },
-            { slot: "mainhand", item: "ornamentstaff", to: 0, carry: true, for: "priest", how: "Candy Cane / Mistletoe / Ornament exchange" },
-            { slot: "belt", item: "santasbelt", to: 0, carry: true, for: "priest", how: "Candy Cane / Mistletoe / Ornament exchange" },
-            { slot: "amulet", item: "jinglebell", to: 0, carry: true, for: "priest", how: "Grinch drop" },
-            // Priest: the Wanderer's set as a swap set too - its worn / carried +8 pieces count, so this only wishes a
-            // missing piece (+0).
-            ...setWishes("wanderers", { to: 0, carry: true, for: "priest", how: "Ponty / craft (the worn +8 pieces count)" }),
-            // Mage luck swap set (2026-11-26): a +0 Wanderer's set, carried - classes.mage.luckSwap puts it on for a kill.
-            ...setWishes("wanderers", { to: 0, carry: true, for: "mage", how: "Ponty / craft" }),
+            { for: "warrior", rule: "aoe", slots: {
+                mainhand: [["vhammer", null], ["ololipop", 7], ["glolipop", 7, true]],
+                offhand: [["ololipop", 7], ["glolipop", 7, true]] },
+                how: { vhammer: "found only", ololipop: "drop: Jr.", glolipop: "drop: Green Jr." } },
+            // Mage Blaster (classes.mage.blaster). +0 - upgraded by hand with Primlings, never by the workshop.
+            { for: "mage", rule: "aoe", slots: { mainhand: [["gstaff", 0]] },
+                how: { gstaff: "craft: staff +8 + Essence of Greed (crafted 2026-11-23)" } },
+            // Ranger AoE: Poucher and Alloy Quiver are held in the bag for a later AoE mode.
+            { for: "ranger", rule: "aoe", slots: { mainhand: [["pouchbow", 7]], offhand: [["alloyquiver", 0]] },
+                how: { pouchbow: "craft: bow + Pouch of Poof", alloyquiver: "drop: targetrons 1:4,000" } },
+            // Priest luck swap set (2026-11-22): the Wanderer's set (its worn / carried +8 pieces count, so only a missing piece
+            // is wished at +0), Shield M (the book stays off), Rabbit's Foot, Clover Studs. Holiday pieces (v1.240.58, player
+            // decision 2026-11-30): +0, all of them (the server gives their set bonus, luck +6, only at exactly 4 pieces);
+            // Mistletoe Earrings (luck 8) before the Clover Studs (6), which fill the earring slots meanwhile.
+            { for: "priest", rule: "luck", slots: Object.assign(setSlots("wanderers", 0), {
+                mainhand: [["ornamentstaff", 0]], offhand: [["mshield", 7]], orb: [["rabbitsfoot", 0]], ring: [["ringhs", 0]],
+                earring: [["mearring", 0], ["cloverstud", 0]], amulet: [["jinglebell", 0]], belt: [["santasbelt", 0]] }),
+                how: { wcap: "Ponty / craft (the worn +8 pieces count)", wattire: "Ponty / craft (the worn +8 pieces count)",
+                    wbreeches: "Ponty / craft (the worn +8 pieces count)", wgloves: "Ponty / craft (the worn +8 pieces count)",
+                    wshoes: "Ponty / craft (the worn +8 pieces count)", rabbitsfoot: "120 Fun Tokens",
+                    mshield: "10 Fun Tokens (after the Rabbit's Foot: workshop.tokenOrder)",
+                    cloverstud: "craft: vit earring +2 + verdant core + 40 ash leaf + 40 spores + 5 green slime (x2, one per earring slot)",
+                    mearring: "Mistletoe exchange (Faith), very rare", ringhs: "Grinch drop", jinglebell: "Grinch drop",
+                    ornamentstaff: "Candy Cane / Mistletoe / Ornament exchange", santasbelt: "Candy Cane / Mistletoe / Ornament exchange" } },
+            // Mage luck swap set (2026-11-26): a +0 Wanderer's set - the luck is the set bonus (+16 for all five), the level adds none.
+            { for: "mage", rule: "luck", slots: setSlots("wanderers", 0),
+                how: { wcap: "Ponty / craft", wattire: "Ponty / craft", wbreeches: "Ponty / craft", wgloves: "Ponty / craft", wshoes: "Ponty / craft" } },
         ],
         // Gear plan v3 (docs/architecture/gear-plan-v3.md, player decisions 2026-11-26): per slot one ladder per class,
         // worst -> best, each rung [item, max level, stop]. The merchant builds, from the back, the first rung whose item

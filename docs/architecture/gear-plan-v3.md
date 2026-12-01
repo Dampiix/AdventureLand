@@ -1,5 +1,9 @@
 # Gear plan v3 – ladders per slot and the gear evaluation
 
+> v1.240.75 (2026-12-01): `wishes` / `bonus` (carried pieces), `classes.<c>.luckSwap.items` and `classes.mage.blaster.names`
+> became **swap sets** (`gearPlan.swapSets`, `gear/swap-sets.js`); a ladder entry may name a character. Both are edited on
+> the web app's Gear page (README §20).
+
 Status: **steps 1 - 6 built** (2026-11-26, branch `gear-plan-v3`, live; the old way is gone - v1.239.3): the evaluation (`gear/gear-evaluation.js`,
 checked live on the mage: attack / frequency / armor / resistance exact; burn measured), the ladder config
 (`gearPlan.ladders`, `gear/ladders.js`, guide pages) and the merchant's ladder round (`roles/workshop/ladders.js`,

@@ -80,7 +80,8 @@ check(noNames.version === null && Object.keys(noNames.items).length === 0, "GET 
 mkdirSync(path.join(dir, "game_files", "18300"), { recursive: true });
 mkdirSync(path.join(dir, "game_files", "18327"), { recursive: true });
 writeFileSync(path.join(dir, "game_files", "18300", "data.js"), "var G = { items: { gem0: { name: 'Old Name' } }, monsters: {}, maps: {} };");
-writeFileSync(path.join(dir, "game_files", "18327", "data.js"), "var G = { items: { gem0: { name: 'Raw Emerald' }, x: {}, fireblade: { name: 'Fiery Blade', upgrade: {} }, emberseal: { name: 'Ember Seal', skin: 'emberseal', compound: {} } }, " +
+writeFileSync(path.join(dir, "game_files", "18327", "data.js"), "var G = { items: { gem0: { name: 'Raw Emerald' }, x: {}, fireblade: { name: 'Fiery Blade', type: 'weapon', upgrade: {} }, emberseal: { name: 'Ember Seal', skin: 'emberseal', type: 'ring', compound: {} }, helmet: { name: 'Helmet', type: 'helmet', upgrade: {} } }, " +
+    "classes: { warrior: { main_stat: 'str' }, merchant: { main_stat: 'dex' } }, " +
     "monsters: { arcticbee: { name: 'Arctic Bee', hp: 1000, xp: 500 }, gscorpion: { name: 'Scorpion', hp: 2000, skin: 'gscorpion' }, xscorpion: { name: 'Scorpion' }, cave_darkmage: { name: 'Dark Mage' }, crypt_bat: { name: 'Bat' } }, " +
     "maps: { winterland: { name: 'Winterland', monsters: [{ type: 'arcticbee' }] }, desertland: { name: 'Desertland', monsters: [{ type: 'gscorpion' }] }, crypt: { name: 'Crypt', instance: true, monsters: [{ type: 'crypt_bat' }] }, old_main: { name: 'Old Town', ignore: true, monsters: [{ type: 'xscorpion' }] } }, " +
     "sprites: { mcustom1: { file: '/images/tiles/monsters/custom1.png?v=6', columns: 4, rows: 2, matrix: [['arcticbee', null, null, 'gscorpion'], ['xscorpion']] }, armor1: { type: 'armor', file: '/x.png', columns: 1, rows: 1, matrix: [['crypt_bat']] } }, " +
@@ -162,8 +163,20 @@ const man = await postJ("/api/command", { cmd: "manual", on: true }, C);
 check(man.status === 200 && man.json.sent.to === "VizPri" && man.json.sent.args[0] === "on", "manual on: to the leader");
 check((await postJ("/api/command", { cmd: "release", name: "Stranger" }, C)).status === 400 && (await postJ("/api/command", { cmd: "release", name: "VizWar" }, C)).status === 200, "release: our characters only");
 check((await postJ("/api/command", { cmd: "eval", code: "x" }, C)).status === 400, "any other command: refused");
-const big = await fetch(base + "/api/command", { method: "POST", headers: Object.assign({ "Content-Type": "application/json" }, C), body: "x".repeat(5000) }).then((r) => r.status).catch(() => "closed");
-check(big !== 200, "a body over 4 KB: not taken (" + big + ")");
+// v1.240.75: the Gear page - ladder slots and swap sets as live settings, checked like the bot does
+const gv = JSON.parse((await get("/api/gear")).text);
+check(gv.slots.helmet && gv.items.helmet && gv.items.helmet[1] === 12 && gv.items.emberseal[0] === "ring" && Array.isArray(gv.swapSets) && gv.rules.luck && gv.rules.aoe,
+    "GET /api/gear: the ladders, the swap sets, the rules, the items per slot with their highest level");
+check((await postJ("/api/command", { cmd: "set", key: "gearPlan.ladders.slots.helmet", value: [{ for: "VizWar", ladder: [["helmet", 8]] }, { ladder: [["helmet", 8]] }] }, C)).status === 200,
+    "a helmet ladder with an entry for one character: sent");
+check((await postJ("/api/command", { cmd: "set", key: "gearPlan.ladders.slots.helmet", value: [{ ladder: [["emberseal", 2]] }] }, C)).status === 400, "a ring on the helmet ladder: refused");
+check((await postJ("/api/command", { cmd: "set", key: "gearPlan.ladders.slots.helmet", value: [{ for: "Stranger", ladder: [["helmet", 8]] }] }, C)).status === 400, "a character that isn't ours: refused");
+check((await postJ("/api/command", { cmd: "set", key: "gearPlan.ladders.slots.mainhand", value: [{ ladder: [["fireblade", 8]] }] }, C)).status === 400, "a slot config.js has no ladder for: refused");
+check((await postJ("/api/command", { cmd: "set", key: "gearPlan.swapSets", value: [{ for: "warrior", rule: "aoe", slots: { mainhand: [["fireblade", 8]] } }] }, C)).status === 200, "swap sets: sent");
+check((await postJ("/api/command", { cmd: "set", key: "gearPlan.swapSets", value: [{ for: "warrior", rule: "whenever", slots: { mainhand: [["fireblade", 8]] } }] }, C)).status === 400, "swap sets with an unknown rule: refused");
+check((await postJ("/api/command", { cmd: "clear", key: "gearPlan.swapSets" }, C)).status === 200, "swap sets back to config.js: sent");
+const big = await fetch(base + "/api/command", { method: "POST", headers: Object.assign({ "Content-Type": "application/json" }, C), body: "x".repeat(70000) }).then((r) => r.status).catch(() => "closed");
+check(big !== 200, "a body over 64 KB: not taken (" + big + ")");
 check((await postJ("/api/logout", {}, C)).cookie.includes("Max-Age=0"), "log out: the cookie is cleared");
 
 // a request from outside the home network (the handler sees the socket's address)

@@ -32,6 +32,12 @@ export function loginCookie(s) {
 }
 export function logoutCookie() { return COOKIE + "=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0"; }
 
+// The bot's own gear plan code (v1.240.75): the same checks the bot runs, plus the shadow check (the server knows the
+// characters' classes from their state files).
+const botRequire = createRequire(path.join(REPO, "bot", "gear", "ladders.js"));
+export const lad = botRequire(path.join(REPO, "bot", "gear", "ladders.js"));
+export const swapSets = botRequire(path.join(REPO, "bot", "gear", "swap-sets.js"));
+
 // config.js as the repo has it (what a cleared live setting goes back to); read once.
 let cfgCache = null;
 export function repoConfig() {
@@ -41,7 +47,31 @@ export function repoConfig() {
 
 // The live settings the web app may change - the same list as bot/lib/live-settings.js.
 export const LIVE_KEYS = ["targeting.farm", "events.enabled", "hunts.enabled", "merchantRole.pontyRound.enabled"];
-export function checkSetting(key, value, cfg, monsters) {
+// Gear plan keys (v1.240.75, the Gear page): one ladder slot config.js has, or the whole swap set list.
+export function gearKey(key, cfg) {
+    if (key === "gearPlan.swapSets") return true;
+    const m = /^gearPlan\.ladders\.slots\.([a-z]+)$/.exec(String(key));
+    const slots = cfg.gearPlan && cfg.gearPlan.ladders && cfg.gearPlan.ladders.slots;
+    return !!(m && slots && Object.prototype.hasOwnProperty.call(slots, m[1]));
+}
+// gear: { G, chars: { name: ctype or null } }. Returns the problems joined, or null.
+export function checkGear(key, value, cfg, gear) {
+    if (!gear || !gear.G) return "no game data on the server";
+    const groups = (cfg.gearPlan || {}).groups;
+    let problems;
+    if (key === "gearPlan.swapSets") {
+        if (!Array.isArray(value)) return "a list of swap sets";
+        problems = swapSets.checkSwapSets({ groups: groups, swapSets: value }, gear.G, null, { chars: gear.chars || {} });
+    } else {
+        if (!Array.isArray(value) || !value.length || value.length > 20) return "a list of 1-20 ladder entries";
+        const slots = {};
+        slots[key.split(".").pop()] = value;
+        problems = lad.checkLadders({ groups: groups, ladders: { slots: slots } }, gear.G, null, { chars: gear.chars || {} });
+    }
+    return problems.length ? problems.slice(0, 5).join("; ") : null;
+}
+export function checkSetting(key, value, cfg, monsters, gear) {
+    if (gearKey(key, cfg)) return checkGear(key, value, cfg, gear);
     if (key === "targeting.farm") {
         const one = (v) => typeof v === "string" && !!monsters[v];
         if (value === null || one(value)) return null;
@@ -59,6 +89,7 @@ export function checkSetting(key, value, cfg, monsters) {
 
 export function isLiveKey(key, cfg) {
     if (LIVE_KEYS.includes(key)) return true;
+    if (gearKey(key, cfg)) return true;
     const m = /^events\.policy\.([a-z0-9_]+)$/.exec(String(key));
     return !!(m && cfg.events && cfg.events.policy && Object.prototype.hasOwnProperty.call(cfg.events.policy, m[1]));
 }
@@ -83,12 +114,12 @@ export function settingsView(cfg, store, s, req) {
 }
 
 // A command from the page -> the command file the bots read. Returns { file, text } or { error }.
-export function makeCommand(body, cfg, monsters) {
+export function makeCommand(body, cfg, monsters, gear) {
     const cmd = body && body.cmd;
     const chars = ((cfg.account || {}).characters || []).concat((cfg.account || {}).merchant ? [cfg.account.merchant] : []);
     let c;
     if (cmd === "set") {
-        const bad = checkSetting(body.key, body.value, cfg, monsters);
+        const bad = checkSetting(body.key, body.value, cfg, monsters, gear);
         if (bad) return { error: "set " + body.key + ": " + bad };
         c = { to: "*", cmd: "set", args: [body.key, JSON.stringify(body.value)] };
     } else if (cmd === "clear") {
