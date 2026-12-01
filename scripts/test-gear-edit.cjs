@@ -2,6 +2,7 @@
 // swap sets (gear/swap-sets.js) in place of wishes / bonus / luckSwap.items / blaster.names - the same wishes and luck
 // lists as before -, the warrior's splash weapons and the mage's Blaster in the set's order, the live settings for
 // ladder slots and swap sets, and the 24 h sell protection for pieces an edit drops.
+// Swap sets read worst -> best like the ladders (v1.240.76).
 // Run: node scripts/test-gear-edit.cjs <G data.js>
 const fs = require("fs");
 const path = require("path");
@@ -56,12 +57,12 @@ check(swap.names(own, "aoe", "warrior", "VizWar", "str", "mainhand").join() === 
     "a character's own set before its class's");
 const bad = clone(plan);
 bad.swapSets[0].slots.mainhand.push(["helmet", 8]);
-bad.swapSets[0].slots.offhand.unshift(["glolipop", 7, true]);
+bad.swapSets[0].slots.offhand.push(["glolipop", 7, true]);
 bad.swapSets.push({ for: "warrior", rule: "sometime", slots: { mainhand: [["blade", 1]] } });
 bad.swapSets.push({ for: "warrior", rule: "aoe", slots: { mainhand: [["blade", 1]] } });
 const found = swap.checkSwapSets(bad, G, null, {});
 check(found.some((p) => /helmet is a helmet, not a mainhand/.test(p)), "checkSwapSets: an item in the wrong slot");
-check(found.some((p) => /a stand-in needs a wished piece above it/.test(p)), "checkSwapSets: a stand-in first");
+check(found.some((p) => /a stand-in needs a better wished piece after it/.test(p)), "checkSwapSets: a stand-in as the best piece");
 check(found.some((p) => /unknown rule sometime/.test(p)), "checkSwapSets: an unknown rule");
 check(found.some((p) => /nobody gets this set/.test(p)), "checkSwapSets: a second warrior AoE set is shadowed");
 
@@ -117,7 +118,7 @@ check(found.some((p) => /nobody gets this set/.test(p)), "checkSwapSets: a secon
     check(/not a live setting/.test(ls.set("gearPlan.ladders.slots.mainhand", [{ ladder: [["blade", 8]] }])), "a slot config.js has no ladder for: refused");
     check(/value not allowed/.test(ls.set("gearPlan.ladders.slots.helmet", [{ for: "Stranger", ladder: [["helmet", 8]] }])), "a character that isn't ours: refused");
     const sets2 = clone(cfg.gearPlan.swapSets);
-    sets2[0].slots.mainhand = [["ololipop", 7], ["glolipop", 7, true]]; // hammer out
+    sets2[0].slots.mainhand = [["glolipop", 7, true], ["ololipop", 7]]; // hammer out
     check(ls.set("gearPlan.swapSets", sets2) === null && swap.names(cfg.gearPlan, "aoe", "warrior", "VizWar", "str", "mainhand").join() === "ololipop,glolipop", "swap sets set live");
     check(live.recentlyRemoved(store.bot_live_settings, "vhammer") && live.recentlyRemoved(store.bot_live_settings, "fury"), "the hammer protected too, the earlier one still");
     check(/value not allowed/.test(ls.set("gearPlan.swapSets", [{ rule: "aoe", slots: { mainhand: [["nosuchitem", 1]] } }])), "swap sets with an unknown item: refused");

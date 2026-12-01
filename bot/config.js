@@ -22,7 +22,7 @@ function setSlots(name, level) {
 const swapSets = require("./gear/swap-sets.js");
 
 const config = {
-    version: "1.240.75-pilot",
+    version: "1.240.76-pilot",
 
     // One account per player (2026-11-25, docs/architecture/team-config.md). A new character goes into
     // account.characters; who plays together is leader + team. How a character was started decides its mode: the leader
@@ -309,6 +309,7 @@ const config = {
             "2026-12-01": [
                 "Swap sets: per character or class, a rule (luck, aoe) says when they go on, per slot the pieces best first like a ladder - the old wishes / bonus / luckSwap.items / blaster.names are gone.",
                 "Warrior AoE set: Vampiric Hammer (found only) before the orange Lolipop Mace, the green one as stand-in; offhand orange, then green.",
+                "Swap sets read worst -> best like the ladders (v1.240.76): green Lolipop, orange Lolipop, Vampiric Hammer.",
                 "Ladders and swap sets are edited in the web app's Gear page (live settings); a ladder entry may name a character. Removed pieces are not sold for 24 h.",
             ],
             "2026-11-27": [
@@ -391,17 +392,18 @@ const config = {
         craftFromStock: ["wcap", "wattire", "wbreeches", "wgloves", "wshoes"],
         // Swap sets (v1.240.75, player decision 2026-12-01; gear/swap-sets.js): what a character carries for a swap and
         // puts on when its class's rule says so - luck: the priest's luck catch, the mage's kill swap; aoe: the warrior's
-        // Agitate splash, the mage's Blaster (the ranger only carries its set: no AoE mode yet). Per slot the pieces best
-        // first, [item, level, standIn]: the first one held goes on; level = what the merchant builds it to, null = only
-        // if found (kept, never wished); standIn: only for the missing copies of the wished piece above it. Rings and
+        // Agitate splash, the mage's Blaster (the ranger only carries its set: no AoE mode yet). Per slot the pieces worst
+        // -> best like the ladders (v1.240.76), [item, level, standIn]: the best one held goes on; level = what the merchant
+        // builds it to, null = only if found (kept, never wished); standIn: only for the missing copies of the next better
+        // wished piece. Rings and
         // earrings are pairs (each piece twice), a weapon in both hands counts twice. The merchant builds and keeps them
         // (chainsFor); the luck sets are bonus wishes. how: for the gear plan PDF. Editable in the web app (live layer).
         swapSets: [
-            // Warrior Agitate mode: a found Vampiric Hammer first, then two orange Lolipop Maces; green ones stand in.
+            // Warrior Agitate mode: green Lolipop Maces stand in for the two orange ones; a found Vampiric Hammer is best.
             // to 7 again for now (v1.240.9, player decision 2026-11-28: paused after the first Primling attempts); +8 was v1.240.6.
             { for: "warrior", rule: "aoe", slots: {
-                mainhand: [["vhammer", null], ["ololipop", 7], ["glolipop", 7, true]],
-                offhand: [["ololipop", 7], ["glolipop", 7, true]] },
+                mainhand: [["glolipop", 7, true], ["ololipop", 7], ["vhammer", null]],
+                offhand: [["glolipop", 7, true], ["ololipop", 7]] },
                 how: { vhammer: "found only", ololipop: "drop: Jr.", glolipop: "drop: Green Jr." } },
             // Mage Blaster (classes.mage.blaster). +0 - upgraded by hand with Primlings, never by the workshop.
             { for: "mage", rule: "aoe", slots: { mainhand: [["gstaff", 0]] },
@@ -412,10 +414,10 @@ const config = {
             // Priest luck swap set (2026-11-22): the Wanderer's set (its worn / carried +8 pieces count, so only a missing piece
             // is wished at +0), Shield M (the book stays off), Rabbit's Foot, Clover Studs. Holiday pieces (v1.240.58, player
             // decision 2026-11-30): +0, all of them (the server gives their set bonus, luck +6, only at exactly 4 pieces);
-            // Mistletoe Earrings (luck 8) before the Clover Studs (6), which fill the earring slots meanwhile.
+            // Mistletoe Earrings (luck 8) over the Clover Studs (6), which fill the earring slots meanwhile.
             { for: "priest", rule: "luck", slots: Object.assign(setSlots("wanderers", 0), {
                 mainhand: [["ornamentstaff", 0]], offhand: [["mshield", 7]], orb: [["rabbitsfoot", 0]], ring: [["ringhs", 0]],
-                earring: [["mearring", 0], ["cloverstud", 0]], amulet: [["jinglebell", 0]], belt: [["santasbelt", 0]] }),
+                earring: [["cloverstud", 0], ["mearring", 0]], amulet: [["jinglebell", 0]], belt: [["santasbelt", 0]] }),
                 how: { wcap: "Ponty / craft (the worn +8 pieces count)", wattire: "Ponty / craft (the worn +8 pieces count)",
                     wbreeches: "Ponty / craft (the worn +8 pieces count)", wgloves: "Ponty / craft (the worn +8 pieces count)",
                     wshoes: "Ponty / craft (the worn +8 pieces count)", rabbitsfoot: "120 Fun Tokens",

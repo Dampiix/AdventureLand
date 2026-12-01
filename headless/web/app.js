@@ -538,7 +538,7 @@
     var ladders = "<section><h3>Ladders <span class='muted small'>worst → best; the merchant builds the best rung that beats what is worn</span></h3>" +
       (gear.order.filter(function (s) { return gear.slots[s]; }).map(function (slot) { return ladderCard(slot, c); }).join("")) + "</section>";
     var sets = setsOf(c);
-    var swaps = "<section><h3>Swap sets <span class='muted small'>carried in the bag, put on when the class's rule says so</span></h3>" +
+    var swaps = "<section><h3>Swap sets <span class='muted small'>worst → best, carried in the bag, put on when the class's rule says so</span></h3>" +
       sets.map(function (x) { return setCard(x, c); }).join("") +
       (gearEdit && gearEdit.kind === "set" && gearEdit.index === -1 ? setEditor(c) : "") +
       (canEdit() && !(gearEdit && gearEdit.kind === "set") ? "<button data-gact='addset'>+ Add swap set</button>" : "") +
@@ -615,7 +615,7 @@
     }).join("");
     return "<div class='card gslot'><div class='ctl'><div><b>" + esc(rule.label) + "</b> " + scopeTag(s.for, c) + "<div class='muted small'>" + esc(rule.about || "") + "</div>" + hint + "</div>" +
       "<div class='btns'>" + (canEdit() && !gearEdit ? "<button data-gset='" + x.i + "'>Edit</button>" : "") + "</div></div>" + rows +
-      "<div class='muted small' style='margin-top:4px'>Each slot: the first piece held goes on (left first).</div></div>";
+      "<div class='muted small' style='margin-top:4px'>Each slot worst → best: the best piece held goes on.</div></div>";
   }
   function setEditor(c) {
     var e = gearEdit;
@@ -632,7 +632,7 @@
         var n = resolveItem(r[0], c.ctype);
         return "<div class='erow'>" + cell({ name: n, level: r[1] || 0 }) + "<div class='ename'>" + esc(itemName(n)) + "</div>" +
           "<select data-gslv='" + k + ":" + i + "'>" + levelOptions(n, r[1], true) + "</select>" +
-          "<label class='small check' title='Only wished for the missing copies of the wished piece above it'><input type='checkbox' data-gsin='" + k + ":" + i + "'" + (r[2] ? " checked" : "") + (i ? "" : " disabled") + "> stand-in</label>" +
+          "<label class='small check' title='Only wished for the missing copies of the next better wished piece'><input type='checkbox' data-gsin='" + k + ":" + i + "'" + (r[2] ? " checked" : "") + (i < e.slots[k].length - 1 ? "" : " disabled") + "> stand-in</label>" +
           "<button data-gsmove='" + k + ":" + i + ":-1'" + (i ? "" : " disabled") + ">↑</button><button data-gsmove='" + k + ":" + i + ":1'" + (i < e.slots[k].length - 1 ? "" : " disabled") + ">↓</button><button data-gsdel='" + k + ":" + i + "'>✕</button></div>";
       }).join("");
       return "<div class='eslot'><div class='ctl'><b>" + esc(SLOT_NAME[k] || k) + "</b><div class='btns'>" + (e.addTo === k ? "" : "<button data-gsaddto='" + k + "'>+ piece</button>") + "<button data-gsdrop='" + k + "'>remove slot</button></div></div>" +
@@ -642,7 +642,7 @@
     return "<div class='card gslot editor'><div class='ctl'><div><b>" + (e.index === -1 ? "New swap set" : "Edit swap set") + "</b></div></div>" +
       "<div class='btns'><span class='muted small'>rule</span><select id='g-rule'>" + rules + "</select></div>" + hint + scopeChoice(c) + note + slots +
       "<div class='btns' style='margin-top:8px'><select id='g-newslot'><option value=''>+ slot …</option>" + free.map(function (k) { return "<option value='" + k + "'>" + esc(SLOT_NAME[k] || k) + "</option>"; }).join("") + "</select></div>" +
-      "<div class='muted small' style='margin-top:6px'>Per slot the first piece held goes on. Level: what the merchant builds it to; \"only if found\": kept when we have one, never wished. Rings and earrings: each piece twice.</div>" +
+      "<div class='muted small' style='margin-top:6px'>Per slot worst → best like a ladder: the best piece held goes on. Level: what the merchant builds it to; \"only if found\": kept when we have one, never wished. Stand-in: only for the missing copies of the next better piece. Rings and earrings: each piece twice.</div>" +
       "<div class='btns' style='margin-top:8px'><button class='on' data-gact='saveset'>Save</button><button data-gact='cancel'>Cancel</button>" +
       (e.index >= 0 ? "<button data-gact='delset'>Delete set</button>" : "") + "</div></div>";
   }
@@ -705,7 +705,7 @@
     var e = gearEdit, before = gear.swapSets || [], list = clone(before);
     var slots = {};
     Object.keys(e.slots).forEach(function (k) {
-      var l = e.slots[k].map(function (r, i) { return r[2] && i ? [r[0], r[1], true] : [r[0], r[1]]; });
+      var l = e.slots[k].map(function (r, i, all) { return r[2] && i < all.length - 1 ? [r[0], r[1], true] : [r[0], r[1]]; });
       if (l.length) slots[k] = l;
     });
     if (!Object.keys(slots).length) { steerMsg = "a swap set needs at least one piece"; render(); return; }

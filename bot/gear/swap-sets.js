@@ -7,10 +7,11 @@
 //            set that matches a character is its set (a character's own set before its class's: put it first).
 //     rule:  RULES below - WHEN the set goes on is the class's code (luck: the priest's luck catch, the mage's kill
 //            swap; aoe: the warrior's Agitate splash, the mage's Blaster). A class without the rule only carries it.
-//     slots: per ladder slot (mainhand, offhand, helmet, ..., ring, earring) the pieces best first, like a ladder:
-//            the first one we hold goes on. level: what the merchant builds it to; null = only if found (kept, never
-//            wished). standIn: true = only wished for the missing copies of the wished piece above it (green Lolipop
-//            for the orange one). Rings and earrings are pairs: each piece twice; an item in both hands: twice.
+//     slots: per ladder slot (mainhand, offhand, helmet, ..., ring, earring) the pieces worst -> best, like a ladder
+//            (v1.240.76, player decision 2026-12-01: the same direction everywhere): the best one we hold goes on.
+//            level: what the merchant builds it to; null = only if found (kept, never wished). standIn: true = only
+//            wished for the missing copies of the next better wished piece (green Lolipop for the orange one).
+//            Rings and earrings are pairs: each piece twice; an item in both hands: twice.
 //   The merchant builds / keeps the pieces (chainEntries -> gearPlan.chainsFor: carried wishes, the luck sets as bonus).
 // Pure: plan in, lists out. checkSwapSets(plan, G, classes, opts) -> problems (like checkLadders); hints() -> notes.
 // =====================================================================
@@ -43,9 +44,9 @@ function slotKeys(set) {
     const slots = (set && set.slots) || {};
     return lad.SLOTS.filter(function (k) { return Array.isArray(slots[k]); }).concat(Object.keys(slots).filter(function (k) { return lad.SLOTS.indexOf(k) === -1; }));
 }
-// One slot's pieces, best first: { name, level (null: only if found), standIn }.
+// One slot's pieces, best first (stored worst -> best): { name, level (null: only if found), standIn }.
 function rungsOf(set, slot, mainStat) {
-    return (((set && set.slots) || {})[slot] || []).map(function (r) {
+    return (((set && set.slots) || {})[slot] || []).slice().reverse().map(function (r) {
         return { name: String(r[0]).replace("{stat}", mainStat || ""), level: r[1] == null ? null : r[1], standIn: r[2] === true };
     });
 }
@@ -75,7 +76,7 @@ function luckNames(plan, ctype, name, mainStat) {
 function entriesOf(set, mainStat) {
     const by = {}, order = [];
     slotKeys(set).forEach(function (k) {
-        let lead = null; // the last wished piece that is not a stand-in, in this slot
+        let lead = null; // the next better wished piece that is not a stand-in, in this slot
         rungsOf(set, k, mainStat).forEach(function (r) {
             let e = by[r.name];
             if (!e) {
@@ -148,8 +149,8 @@ function checkSwapSets(plan, G, classes, opts) {
                     problems.push(at + ": not [item, level or null, standIn?]");
                     return;
                 }
-                if (r[2] === true && !rungs.slice(0, j).some(function (x) { return Array.isArray(x) && x[1] != null && x[2] !== true; }))
-                    problems.push(at + ": a stand-in needs a wished piece above it");
+                if (r[2] === true && !rungs.slice(j + 1).some(function (x) { return Array.isArray(x) && x[1] != null && x[2] !== true; }))
+                    problems.push(at + ": a stand-in needs a better wished piece after it");
                 const seen = {};
                 (r[0].indexOf("{stat}") === -1 ? [""] : stats).forEach(function (st) {
                     const n = r[0].replace("{stat}", st);
