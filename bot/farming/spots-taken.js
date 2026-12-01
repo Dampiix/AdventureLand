@@ -80,24 +80,41 @@ module.exports = function install(tgt, deps) {
         here.forEach(function (e) { if (!tgt.strangerSince[e.name]) tgt.strangerSince[e.name] = now; });
         const others = here.filter(function (e) { return now - tgt.strangerSince[e.name] >= (cfg.occupiedAfterMs || 20000); });
         if (others.length < (cfg.occupiedBy || 1)) return;
-        // Shared, not taken (player decision 2026-11-21): a lone bot farming single giant scorpions
-        // left more than enough for us, but the spot counted as taken after 20 s. While we had a target
-        // at least stayIfBusy of the last shareWindowMs, we stay; judged once shareMinMs of it is known.
-        const busy = busyShare(cfg.shareWindowMs || 2 * 60 * 1000);
-        if (cfg.stayIfBusy && busy.ms < (cfg.shareMinMs || 60 * 1000)) return; // not enough known yet
-        if (cfg.stayIfBusy && busy.share >= cfg.stayIfBusy) {
-            const who = others.map(function (e) { return e.name; }).join(", ");
+        const who = others.map(function (e) { return e.name; }).join(", ");
+        const forMin = Math.round((cfg.occupiedForMs || 20 * 60 * 1000) / 60000);
+        // A free spot of the same monster left (v1.240.73, player report 2026-12-01: a rogue farmed the 8-bat spot in the
+        // cave, we always got a bat or two and stayed - worse for both while four other bat spots were free): go there now,
+        // no sharing test.
+        const free = freeSpots(s.type).filter(function (o) { return spotKey(o) !== spotKey(s); });
+        if (free.length) {
+            tgt.sharedLogged = "";
+            tgt.occupiedUntil[spotKey(s)] = now + (cfg.occupiedForMs || 20 * 60 * 1000);
+            const next = free.sort(function (a, b) { return (b.map === s.map) - (a.map === s.map) || b.count - a.count; })[0];
+            util.log("target", "spot " + s.map + " " + s.x + "," + s.y + " is taken by " + who + " - a free " + s.type + " spot is left (" +
+                next.map + " " + next.x + "," + next.y + ", " + next.count + "), going there; this one skipped for " + forMin + " min", "orange");
+            return;
+        }
+        // The last spot of the monster, shared (player decision 2026-11-21: a lone bot farming single giant scorpions left
+        // more than enough for us): we stay while our kills reach stayIfKills of what the team kills alone (v1.240.73 - the
+        // old test "we had a target 75 % of the time" held us at the bats with a bat or two in reach and few kills).
+        // Judged once shareMinMs on the spot is known.
+        const busy = busyShare(cfg.shareWindowMs || 3 * 60 * 1000); // trims the busy log to the window (killRate's start)
+        if (cfg.stayIfKills && busy.ms < (cfg.shareMinMs || 2 * 60 * 1000)) return; // not enough known yet
+        const rate = cfg.stayIfKills ? killRate(s) : null; // no stayIfKills: taken at once
+        if (rate && rate.expected > 0 && rate.perHour >= cfg.stayIfKills * rate.expected) {
             if (tgt.sharedLogged !== who + "|" + spotKey(s)) {
                 tgt.sharedLogged = who + "|" + spotKey(s);
-                util.log("target", "spot " + s.map + " " + s.x + "," + s.y + " shared with " + who + " - staying, we had a target " + Math.round(busy.share * 100) + "% of the time", "white");
+                util.log("target", "spot " + s.map + " " + s.x + "," + s.y + " shared with " + who + " - staying, our kills " + rate.perHour + "/h are " +
+                    Math.round(rate.perHour / rate.expected * 100) + "% of the " + rate.expected + "/h we make alone", "white");
             }
             return;
         }
         tgt.sharedLogged = "";
         tgt.occupiedUntil[spotKey(s)] = Date.now() + (cfg.occupiedForMs || 20 * 60 * 1000);
-        util.log("target", "spot " + s.map + " " + s.x + "," + s.y + " is taken by " + others.map(function (e) { return e.name; }).join(", ") +
-            (cfg.stayIfBusy ? " (we had a target " + Math.round(busy.share * 100) + "% of " + Math.round(busy.ms / 1000) + " s, need " + Math.round(cfg.stayIfBusy * 100) + "%)" : "") +
-            " - another one for " + Math.round((cfg.occupiedForMs || 20 * 60 * 1000) / 60000) + " min", "orange");
+        util.log("target", "spot " + s.map + " " + s.x + "," + s.y + " is taken by " + who +
+            (rate ? " (our kills " + rate.perHour + "/h over " + Math.round(rate.ms / 1000) + " s, " + (rate.expected > 0 ? Math.round(rate.perHour / rate.expected * 100) + "% of the " +
+                rate.expected + "/h we make alone" : "no expected rate") + ", need " + Math.round(cfg.stayIfKills * 100) + "%)" : "") +
+            " - another one for " + forMin + " min", "orange");
         // Every spot of our farm target taken (2026-11-18: squigtoads have a single spot, bots on
         // it, the rogue stood there on "find"): skip the monster like a crowded one, pick again.
         if (tgt.farm && tgt.farm.monster && !tgt.farm.any && allSpotsTaken(tgt.farm.monster)) {
@@ -110,9 +127,8 @@ module.exports = function install(tgt, deps) {
     // A spot whose whole spawn (rage zone) the team can't take counts as taken like a too-strong one (v1.238.1): the
     // 9 mummies in Spooky Town were "free" while level3 / level4 were too strong, so the mummies stayed a choice and the
     // team walked to the rage box and stuck there.
-    function allSpotsTaken(type, ignoreStrong) {
-        const now = Date.now();
-        let any = false, free = false;
+    function allSpots(type) {
+        const out = [];
         Object.keys(G.maps).forEach(function (m) {
             const map = G.maps[m];
             if (map.ignore || map.instance) return;
@@ -120,14 +136,42 @@ module.exports = function install(tgt, deps) {
                 if (pack.type !== type) return;
                 const boxes = pack.boundaries ? pack.boundaries : pack.boundary ? [[m].concat(pack.boundary)] : [];
                 boxes.forEach(function (b) {
-                    any = true;
-                    const spot = { map: b[0], x: Math.round((b[1] + b[3]) / 2), y: Math.round((b[2] + b[4]) / 2) };
-                    if (!(tgt.occupiedUntil[spotKey(spot)] > now) && (ignoreStrong || (!(tgt.strongSpotUntil[spotKey(spot)] > now) &&
-                        !(tgt.failingSpawnAt && tgt.failingSpawnAt(type, spot))))) free = true;
+                    out.push({ map: b[0], x: Math.round((b[1] + b[3]) / 2), y: Math.round((b[2] + b[4]) / 2), count: pack.count || 1 });
                 });
             });
         });
-        return any && !free;
+        return out;
+    }
+    // Spots of a monster that are not taken, not too strong and whose spawn does not fail (ignoreStrong: other players only).
+    function freeSpots(type, ignoreStrong) {
+        const now = Date.now();
+        return allSpots(type).filter(function (spot) {
+            return !(tgt.occupiedUntil[spotKey(spot)] > now) && (ignoreStrong || (!(tgt.strongSpotUntil[spotKey(spot)] > now) &&
+                !(tgt.failingSpawnAt && tgt.failingSpawnAt(type, spot))));
+        });
+    }
+    function allSpotsTaken(type, ignoreStrong) {
+        return allSpots(type).length > 0 && freeSpots(type, ignoreStrong).length === 0;
+    }
+    // Our team's kills per hour on the spot since we stand there (the busy log starts when we arrive), against what the
+    // team makes alone: the web app's model (team attack x frequency over the HP, +1.5 s per kill), capped by the spot's
+    // respawns (count x 3600 / respawn s). A kill is ours when the monster's last target was one of our characters
+    // (fighter.js "death" notes).
+    function killRate(s) {
+        const now = Date.now();
+        const since = tgt.busyLog.length ? tgt.busyLog[0][0] : now;
+        const ms = Math.max(1, now - since);
+        const kills = ((parent.__botKills || []).filter(function (k) {
+            return k.t >= since && k.mtype === s.type && !!config.characters[k.target];
+        })).length;
+        const def = G.monsters[s.type] || {};
+        let team = [];
+        try { team = deps.teamStats && deps.teamStats.teamStats ? deps.teamStats.teamStats() || [] : []; } catch (e) { team = []; }
+        if (!team.length) team = [{ attack: character.attack, frequency: character.frequency }];
+        const dps = team.reduce(function (sum, f) { return sum + (f.attack || 0) * (f.frequency || 1); }, 0);
+        let expected = dps > 0 && def.hp ? 3600 / (def.hp / dps + 1.5) : 0;
+        if (def.respawn > 0 && s.count) expected = Math.min(expected, s.count * 3600 / def.respawn);
+        return { kills: kills, ms: ms, perHour: Math.round(kills * 3600000 / ms), expected: Math.round(expected) };
     }
     // Where to walk for a farm target: the spawn pack on its map (guide routes name one),
     // else the biggest pack of that monster anywhere. smart_move("cgoo") picked the nearest
@@ -165,7 +209,7 @@ module.exports = function install(tgt, deps) {
         // one anyway - only a forced target (config, event) gets that far (v1.238.1: the test with the mummies as the
         // config target walked to the 9-mummy rage box once level3 / level4 were too strong).
         const pickSpot = bestFree || bestSafe || best;
-        if (pickSpot) tgt.lastSpot = { map: pickSpot.map, x: pickSpot.x, y: pickSpot.y, type: type };
+        if (pickSpot) tgt.lastSpot = { map: pickSpot.map, x: pickSpot.x, y: pickSpot.y, type: type, count: pickSpot.count };
         return pickSpot ? { map: pickSpot.map, x: pickSpot.x, y: pickSpot.y } : null;
     }
     function saveStrong() { try { set(STRONG_KEY, tgt.strongSpots); } catch (e) { /* storage unavailable */ } }
@@ -249,6 +293,8 @@ module.exports = function install(tgt, deps) {
         releaseFreedSpots: releaseFreedSpots,
         checkOccupied: checkOccupied,
         allSpotsTaken: allSpotsTaken,
+        freeSpots: freeSpots,
+        killRate: killRate,
         spotFor: spotFor,
         markCrowded: markCrowded,
         reportSearch: reportSearch,

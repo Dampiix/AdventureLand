@@ -124,7 +124,8 @@ const SCENARIOS = [
     { name: "solo, no guide data", solo: true, routes: [], monsters: [mon("m1", "gscorpion", 380, -1420)], steps: 3 },
     { name: "a strange player on our spot", routes: [{ monster: "gscorpion", map: "desertland", safe: true, cycle: 30 }],
         monsters: [mon("m1", "gscorpion", 380, -1420, { target: "Stranger" })],
-        players: [{ id: "Stranger", name: "Stranger", x: 390, y: -1430, real_x: 390, real_y: -1430, hp: 5000, max_hp: 5000, ctype: "warrior", party: null }], steps: 8 },
+        players: [{ id: "Stranger", name: "Stranger", x: 390, y: -1430, real_x: 390, real_y: -1430, hp: 5000, max_hp: 5000, ctype: "warrior", party: null }], steps: 8,
+        targeting: { stayIfKills: 0 } }, // the old file knew no sharing (v1.240.73 judges kills after 2 min: test-spot-share.cjs)
 ];
 
 function run(load, sc) {

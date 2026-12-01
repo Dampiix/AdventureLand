@@ -51,8 +51,9 @@ module.exports = {
         crowdedForMs: 60 * 60 * 1000,  // then use the guide's next choice for this long,
         // Another player within occupiedRadius px of our spot: skipped for occupiedForMs; free again after occupiedFreeMs alone.
         occupiedBy: 1, occupiedRadius: 300, occupiedAfterMs: 20000, occupiedForMs: 60 * 60 * 1000, occupiedFreeMs: 30 * 1000,
-        // Shared, not taken: we stay while we had a target stayIfBusy of the last shareWindowMs.
-        stayIfBusy: 0.75, shareWindowMs: 2 * 60 * 1000, shareMinMs: 60 * 1000,
+        // A free spot of the same monster left: we go there at once. On the last one we stay while our kills over the
+        // last shareWindowMs (judged after shareMinMs on the spot) reach stayIfKills of what the team kills alone (v1.240.73).
+        stayIfKills: 0.5, shareWindowMs: 3 * 60 * 1000, shareMinMs: 2 * 60 * 1000,
         crowdedMaxMs: 6 * 60 * 60 * 1000, // doubled each time the same spot is crowded again within a day
     },
 

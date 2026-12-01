@@ -3,7 +3,7 @@
 One bot for a whole Adventure Land team: up to three fighters and one merchant, all running the same code.
 The fighters farm, hunt bosses and level up; the merchant supplies them, sells, banks, trades with other players and upgrades their gear.
 
-> **Version:** `1.240.72-pilot` (`bot/config.js` → `version`) · **Teams:** `Dmpx…` (main account) and `Viz…` (second account) · **Code:** `bot/` → in-game CODE slots 20–44
+> **Version:** `1.240.73-pilot` (`bot/config.js` → `version`) · **Teams:** `Dmpx…` (main account) and `Viz…` (second account) · **Code:** `bot/` → in-game CODE slots 20–44
 
 ## Repository
 
@@ -182,7 +182,7 @@ No config change for solo play (v1.238.4, [team-config.md](docs/architecture/tea
 | Force a target for one character | `team.farm: { VizRng: "bee" }` |
 | Fallback when the progression guide has no answer | `targeting.fallback: "goo"` |
 | Rare monsters attacked first | `targeting.rare.types` |
-| Take a crowded or shared spot sooner or later | `targeting.crowdedAfterMs`, `crowdedForMs`, `occupiedForMs`, `stayIfBusy` |
+| Take a crowded or shared spot sooner or later | `targeting.crowdedAfterMs`, `crowdedForMs`, `occupiedForMs`, `stayIfKills` |
 | Waypoints for dangerous routes | `travel.via: { spookytown: "halloween" }` (there), `travel.leaveVia: { spookytown: "halloween" }` (back) |
 
 ### Bosses and events
@@ -546,7 +546,8 @@ The solo pack checks count the attack loss when a pull goes over our courage. Si
 
 **Taken by another player.**
 - Another player's character within 300 px of our spot for 20 s takes the spot. We then leave it alone for 60 min (`occupiedForMs`).
-- **Shared, not taken:** while we had a target at least 75 % of the last 2 min (`stayIfBusy`), we stay. Walking counts as idle.
+- **A free spot of the same monster left** (v1.240.73): we go there at once, no sharing test (2026-12-01: a rogue farmed the 8-bat spot in the cave, a bat or two stayed in reach, we stayed - worse for both while four bat spots were free).
+- **Shared, not taken** (the last spot of the monster): we stay while our team's kills there reach 50 % (`stayIfKills`) of what the team makes alone - team attack x frequency over the HP + 1.5 s per kill, capped by the spot's respawns (count x 3600 / respawn s). Judged over the last 3 min on the spot once 2 min are known (`shareWindowMs`, `shareMinMs`). A kill is ours when the monster's last target was one of us. Replaces "we had a target 75 % of the time" (`stayIfBusy`). Test: `node scripts/test-spot-share.cjs`.
 - A taken spot we stand on with no foreign fighter for 30 s is free again.
 
 **Crowded.**
