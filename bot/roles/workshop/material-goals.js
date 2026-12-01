@@ -54,6 +54,18 @@ module.exports = function install(wks, deps) {
                     // Offhand: only a second weapon (dual wield) - shields, books and quivers stay.
                     if (slot === "offhand" && !(w && G.items[w.name] && G.items[w.name].type === "weapon")) return;
                     const wornPowerHere = w ? util.weaponPower(w.name, w.level || 0, cls) : 0;
+                    // Weapon ladders (v1.240.77): this hand's ladder says which material weapons and up to which level -
+                    // its rungs made from this material that beat the worn weapon at the rung's level; the later rung first.
+                    const rungs = wks.weaponLadder ? wks.weaponLadder(f, slot) : null;
+                    if (rungs) {
+                        rungs.forEach(function (r, i) {
+                            if (!names.includes(r.name)) return;
+                            if (slot === "mainhand" ? !util.weaponPower(r.name, 0, cls) : !(G.classes[cls].offhand || {})[G.items[r.name].wtype]) return;
+                            if (util.weaponPower(r.name, r.level, cls) <= wornPowerHere) return;
+                            out.push({ fighter: f, slot: slot, name: r.name, level: r.level, prio: rungs.length - i });
+                        });
+                        return;
+                    }
                     if (list) {
                         list.forEach(function (name, i) {
                             if (!names.includes(name)) return;

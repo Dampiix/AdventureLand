@@ -3,6 +3,9 @@
 > v1.240.75 (2026-12-01): `wishes` / `bonus` (carried pieces), `classes.<c>.luckSwap.items` and `classes.mage.blaster.names`
 > became **swap sets** (`gearPlan.swapSets`, `gear/swap-sets.js`); a ladder entry may name a character. Both are edited on
 > the web app's Gear page (README §20).
+> v1.240.77 (2026-12-01, branch `weapon-ladders`): **weapons** have ladders too (section 12 done): `slots.mainhand` per class,
+> a weapon `offhand` for the dual wielders, switch `ladders.weapons`; material weapons stay with the material goals,
+> which read the same ladders (README §20).
 
 Status: **steps 1 - 6 built** (2026-11-26, branch `gear-plan-v3`, live; the old way is gone - v1.239.3): the evaluation (`gear/gear-evaluation.js`,
 checked live on the mage: attack / frequency / armor / resistance exact; burn measured), the ladder config

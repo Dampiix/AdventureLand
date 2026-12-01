@@ -41,6 +41,8 @@ module.exports = function install(wks, deps) {
                 if (!target || !def || !def.upgrade || !wks.sellerOf(w.name) || (w.level || 0) < g.fromLevel || (w.level || 0) >= target) return;
                 // A drop weapon is being readied for this fighter: its shop weapon stays as it is.
                 if (slot === "mainhand" && wks.weaponPlans().some(function (p) { return p.fighter === f; })) return;
+                // Weapon ladders (v1.240.77): the ladder round builds this hand's shop weapon.
+                if ((slot === "mainhand" || slot === "offhand") && wks.weaponLadder && wks.weaponLadder(f, slot)) return;
                 // Stat armor: the worn piece's stat, else the fighter's main stat.
                 const cls = wks.classes[f] && G.classes[wks.classes[f]];
                 const stat = def.stat ? (w.stat || (cfg.mainStatOnArmor && cls ? cls.main_stat : null)) : null;

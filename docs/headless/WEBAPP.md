@@ -211,3 +211,7 @@ the classes), the bot without it (the same result on every character). Command b
 edit: `bot_live_settings.removed`, not sold for 24 h. Checked in the browser on a second server instance with a test
 folder and test password (both edits came out as the expected command files; one fed to the bot's live settings).
 Tests: `scripts/test-gear-edit.cjs`, `/api/gear` and the gear commands in `scripts/test-headless-run.mjs`.
+
+**Weapon ladders, 2026-12-01 (v1.240.77):** the Gear page shows the main hand (and the dual wielders' weapon offhand)
+like any ladder; Control → Switches has "Weapon ladders" (live key `gearPlan.ladders.weapons`) to go back to the old
+weapon system without a deploy.

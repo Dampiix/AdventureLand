@@ -31,6 +31,7 @@ module.exports = function install(wks, deps) {
     // The shop weapon to build for a fighter that wears a drop weapon, or null: the
     // class's starting weapon (staff, mace, bow), if at upTo it beats the worn one.
     function shopWeaponGoal(f) {
+        if (wks.weaponLadder && wks.weaponLadder(f, "mainhand")) return null; // weapon ladders (v1.240.77): the ladder round
         const m = wks.worn[f] && wks.worn[f].mainhand;
         const ctype = wks.classes[f];
         if (!m || !ctype || wks.sellerOf(m.name)) return null; // nothing or a shop weapon in hand: normal goals

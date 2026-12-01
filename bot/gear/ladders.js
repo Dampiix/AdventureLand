@@ -12,7 +12,8 @@
 //   canReach(def, levels, target, buyable): whether our copies (levels) can become one copy at target.
 //   slotsOf(slot) -> the character slots of a ladder slot (ring: ring1, ring2); ladderSlotOf(characterSlot).
 //   matches(plan, f, ctype, name), reachable(def), fitsSlot(def, slot), unknownMembers, SLOTS: shared with
-//   gear/swap-sets.js.
+//   gear/swap-sets.js. slotsOfItem(def): the ladder slots an item can go to (a weapon: mainhand and offhand - weapon
+//   ladders, v1.240.77); isWeaponLadder(rungs, G): a ladder with weapons on it (the warrior's dual-wield offhand).
 // =====================================================================
 
 const PAIRS = { ring: true, earring: true };
@@ -127,6 +128,17 @@ function checkLadders(plan, G, classes, opts) {
     return problems;
 }
 
+// The ladder slots an item can go to: a weapon both hands (dual wield; the class decides which it may hold), an
+// offhand piece the offhand, anything else its own type.
+function slotsOfItem(def) {
+    if (!def) return [];
+    if (def.type === "weapon") return ["mainhand", "offhand"];
+    if (["quiver", "source", "misc_offhand", "shield"].indexOf(def.type) !== -1) return ["offhand"];
+    return [def.type];
+}
+function isWeaponLadder(rungs, G) {
+    return (rungs || []).some(function (r) { const d = G.items[r.name || r[0]]; return !!(d && d.type === "weapon"); });
+}
 function slotsOf(slot) { return PAIRS[slot] ? [slot + "1", slot + "2"] : [slot]; }
 function ladderSlotOf(charSlot) { return String(charSlot).replace(/[12]$/, ""); }
 
@@ -150,7 +162,8 @@ function canReach(def, levels, target, buyable) {
 //           fixed(name) -> levels of copies we deliver as they are but never work on (marked "p", e.g. cavefound),
 //           hunts: optional array - every rung behind the job (or all, without a job) that would beat what is worn but
 //           cannot be reached with what we hold goes in as { index, name, level, stat, gain }: what to look for
-//           (Ponty, buy orders, the farm list), never built from (gear plan v3, player decision 2026-11-26) }
+//           (Ponty, buy orders, the farm list), never built from (gear plan v3, player decision 2026-11-26),
+//           skip(name): optional - rungs another worker builds (weapons made from a material: the material goals) }
 function nextRung(a) {
     const rungs = a.rungs || [];
     const worn = a.worn || null;
@@ -160,6 +173,7 @@ function nextRung(a) {
     for (let i = 0; i <= wornAt; i++) if (rungs[i].stop) stopAt = i;
     for (let i = rungs.length - 1; i >= Math.max(stopAt, 0); i--) {
         const r = rungs[i];
+        if (a.skip && a.skip(r.name)) continue;
         const def = a.G.items[r.name];
         if (!def) continue;
         const stat = def.stat && a.mainStat ? a.mainStat : undefined;
@@ -183,4 +197,4 @@ function nextRung(a) {
 
 module.exports = { laddersFor: laddersFor, checkLadders: checkLadders, nextRung: nextRung, canReach: canReach,
     slotsOf: slotsOf, ladderSlotOf: ladderSlotOf, matches: matches, reachable: reachable, fitsSlot: fitsSlot,
-    unknownMembers: unknownMembers, SLOTS: SLOTS, PAIRS: PAIRS };
+    unknownMembers: unknownMembers, SLOTS: SLOTS, PAIRS: PAIRS, slotsOfItem: slotsOfItem, isWeaponLadder: isWeaponLadder };

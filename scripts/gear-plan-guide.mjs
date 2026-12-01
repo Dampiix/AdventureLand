@@ -121,8 +121,8 @@ if (token) {
 }
 
 // ---- one class page ------------------------------------------------------------
-const SLOT_LABEL = { helmet: "Helmet", chest: "Chest", pants: "Pants", shoes: "Shoes", gloves: "Gloves", cape: "Cape", earring: "Earrings ×2", ring: "Rings ×2", amulet: "Amulet", belt: "Belt", orb: "Orb", offhand: "Offhand" };
-const SLOT_ORDER = ["orb", "helmet", "chest", "pants", "gloves", "shoes", "cape", "offhand", "ring", "earring", "amulet", "belt"];
+const SLOT_LABEL = { mainhand: "Main hand", helmet: "Helmet", chest: "Chest", pants: "Pants", shoes: "Shoes", gloves: "Gloves", cape: "Cape", earring: "Earrings ×2", ring: "Rings ×2", amulet: "Amulet", belt: "Belt", orb: "Orb", offhand: "Offhand" };
+const SLOT_ORDER = ["mainhand", "orb", "helmet", "chest", "pants", "gloves", "shoes", "cape", "offhand", "ring", "earring", "amulet", "belt"];
 // A box: kind "rung" | "stop" | "weapon" | "carried" | "found"; worn: "+3" or "+3 / +2".
 function box(name, level, kind, how, worn) {
     const lv = level != null ? `<span class="lv">+${level}</span>` : "";
@@ -163,7 +163,11 @@ function classPage(cls) {
     const row = (label, left, right, cls2) => rows.push(`<tr${cls2 ? ` class="${cls2}"` : ""}><td class="sl">${label}</td><td><div class="ladder">${left}</div></td><td><div class="col">${right.join("") || '<span class="dash">–</span>'}</div></td></tr>`);
     // weapons: the class's modes (gearPlan.classes)
     const many = Object.keys(c.modes).length > 1;
+    // Weapon ladders (v1.240.77): the main hand (and a dual-wield offhand) are ladder rows below; the first mode's list only
+    // without them, the other modes (AoE) stay as a note of the swap sets.
+    const weaponLadders = !!ladders.mainhand && !(plan.ladders && plan.ladders.weapons === false);
     for (const [mode, m] of Object.entries(c.modes)) {
+        if (weaponLadders && mode === Object.keys(c.modes)[0]) continue;
         const name = mode === "aoe" ? "AoE (packs)" : many ? "Single target" : "Weapons";
         const hand = (list, hs) => (list || []).map((t) => box(t[0], t[1] == null ? null : t[1], t[2] === "found" ? "found" : "weapon",
             t[2] === "found" ? "when found" : t[2] === "craft" ? "craft" : source(t[0]), wornMark(cls, hs, t[0]))).join(arrow);

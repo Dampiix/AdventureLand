@@ -8,6 +8,9 @@
 // Kept for the ladders: copies of an item on a team fighter's ladder up to the rung's max (bases for later steps) - not
 // past a stop rung the fighter already wears, upgrade items only as many as fighters need it (+1 to build from).
 // The fighter sends its stats with the wishes (gear/wishes.js); without them its ladder slots wait.
+// Weapons (v1.240.77, gearPlan.ladders.weapons): the mainhand ladder and a weapon ladder in the offhand (dual wield) run
+// like the armor - one weapon wish per fighter at a time (the hand that gains most); weapons made from a material are
+// skipped here (the material goals build them, from the same ladders); weapon copies keep their old sell rules.
 // =====================================================================
 
 const lad = require("../../gear/ladders.js");
@@ -35,21 +38,31 @@ module.exports = function install(wks, deps) {
     }
 
     function laddersEnabled() { return !!(plan().ladders && plan().ladders.enabled); }
+    function weaponsOn() { return laddersEnabled() && plan().ladders.weapons !== false; }
     // Does the ladder round run for this ladder slot (helmet, ring, ...) or character slot (ring1)?
     function ladderOn(slot) {
         if (!laddersEnabled() || !slot) return false;
+        if (lad.ladderSlotOf(slot) === "mainhand" && !weaponsOn()) return false;
         return !!(plan().ladders.slots || {})[lad.ladderSlotOf(slot)];
     }
     // Does the ladder round run for this fighter's slot (its class has a ladder there and the slot is on)?
     function ladderRuns(f, slot) {
         return ladderOn(slot) && !!laddersOf(f)[lad.ladderSlotOf(slot)];
     }
-    // The ladder slot an item belongs to (offhand pieces: quiver, source, shield ...).
-    function ladderSlotOfItem(name) {
+    // The running ladder slots an item belongs to (offhand pieces: quiver, source, shield ...; a weapon both hands).
+    function ladderSlotsOfItem(name) {
         const def = G.items[name];
-        if (!def) return null;
-        if (["quiver", "source", "misc_offhand", "shield"].indexOf(def.type) !== -1) return "offhand";
-        return def.type;
+        if (def && def.type === "weapon" && !weaponsOn()) return []; // weapon ladders off: weapons keep the old rules
+        return lad.slotsOfItem(def).filter(function (s) { return ladderOn(s); });
+    }
+    // The first of them (older callers).
+    function ladderSlotOfItem(name) { return ladderSlotsOfItem(name)[0] || null; }
+    // A fighter's weapon ladder in this hand: its rungs, or null (none, weapons off, or the offhand holds no weapons -
+    // the priest's books, the ranger's quivers). The old weapon planners leave such a hand alone.
+    function weaponLadder(f, slot) {
+        if (!weaponsOn() || !ladderOn(slot)) return null;
+        const l = laddersOf(f)[slot];
+        return l && lad.isWeaponLadder(l.rungs, G) ? l.rungs : null;
     }
     function mainStat(f) {
         const c = wks.classes[f];
@@ -57,7 +70,13 @@ module.exports = function install(wks, deps) {
     }
     function laddersOf(f) {
         const c = wks.classes[f];
-        return c && G.classes[c] ? lad.laddersFor(plan(), c, mainStat(f), f) : {};
+        if (!c || !G.classes[c]) return {};
+        const out = lad.laddersFor(plan(), c, mainStat(f), f);
+        if (!weaponsOn()) { // weapon ladders off: the old weapon system (an offhand of books / quivers stays)
+            delete out.mainhand;
+            if (out.offhand && lad.isWeaponLadder(out.offhand.rungs, G)) delete out.offhand;
+        }
+        return out;
     }
 
     // Carried items of the fighter (its swap sets, gearPlan.chainsFor): their wishes stay.
@@ -152,6 +171,9 @@ module.exports = function install(wks, deps) {
         memo[f] = m ? Object.assign({}, m, { at: Date.now() }) : { at: Date.now(), list: [], hunts: [] };
         const list = [], hunts = [];
         const p = profileOf(f);
+        // Weapons made from a material (fire, of the Dead): the material goals build them from the same ladders.
+        const material = weaponsOn() && wks.materialItems ? wks.materialItems() : [];
+        const skipFor = function (s) { return s === "mainhand" || s === "offhand" ? function (n) { return material.indexOf(n) !== -1; } : null; };
         if (p) {
             const ladders = laddersOf(f);
             Object.keys(ladders).forEach(function (s) {
@@ -169,7 +191,7 @@ module.exports = function install(wks, deps) {
                     const h = [];
                     const job = lad.nextRung({ ev: evaluation(), profile: p, slot: cs, rungs: ladders[s].rungs, worn: p.slots[cs] || null,
                         mainStat: mainStat(f), G: G, copies: function (n) { return copiesFor(f, n); },
-                        fixed: function (n) { return copiesFor(f, n, true); }, buyable: buyable, hunts: h });
+                        fixed: function (n) { return copiesFor(f, n, true); }, buyable: buyable, hunts: h, skip: skipFor(s) });
                     if (job && (!best || job.gain > best.gain)) best = Object.assign({ charSlot: cs }, job);
                     // a pair: one hunt per item, the highest level either slot asks for
                     h.forEach(function (x) { if (!slotHunts[x.name] || x.level > slotHunts[x.name].level) slotHunts[x.name] = x; });
@@ -190,6 +212,12 @@ module.exports = function install(wks, deps) {
                         (worn ? worn.name + "+" + (worn.level || 0) : "nothing") + " (+" + w.gain + " % dps)", "white");
                 }
             }
+        }
+        // Dual wield: one weapon wish at a time - the hand that gains most (the next round does the other one).
+        const hands = list.filter(function (w) { return (w.ladder === "mainhand" || w.ladder === "offhand") && G.items[w.name] && G.items[w.name].type === "weapon"; });
+        if (hands.length > 1) {
+            const keep = hands.reduce(function (a, b) { return b.gain > a.gain ? b : a; });
+            hands.forEach(function (w) { if (w !== keep) list.splice(list.indexOf(w), 1); });
         }
         const hk = hunts.map(function (x) { return x.name + "+" + x.level; }).join(", ");
         if (huntLogged[f] !== hk) {
@@ -214,25 +242,24 @@ module.exports = function install(wks, deps) {
     // and how many base copies below its target we keep - one per fighter slot that needs it, plus one (upgrade items;
     // compound items need three of a level and keep their own rule).
     function isLadderItem(name) {
-        const s = ladderSlotOfItem(name);
-        if (!s || !ladderOn(s)) return false;
-        return ((config.team && config.team.fighters) || []).some(function (f) {
-            const l = laddersOf(f)[s];
-            return !!l && l.rungs.some(function (r) { return r.name === name; });
+        return ladderSlotsOfItem(name).some(function (s) {
+            return ((config.team && config.team.fighters) || []).some(function (f) {
+                const l = laddersOf(f)[s];
+                return !!l && l.rungs.some(function (r) { return r.name === name; });
+            });
         });
     }
     function ladderBaseLimit(name) {
-        const s = ladderSlotOfItem(name);
-        if (!s || !ladderOn(s) || !G.items[name] || G.items[name].compound) return Infinity;
-        const need = ladderNeed(name, 0, s);
+        const ss = ladderSlotsOfItem(name);
+        if (!ss.length || !G.items[name] || G.items[name].compound) return Infinity;
+        const need = ss.reduce(function (n, s) { return n + ladderNeed(name, 0, s); }, 0);
         return need ? need + 1 : 0;
     }
 
     // A fighter's own wish that the ladders replace: an item of a ladder slot that runs, unless the class carries it.
     function replacedByLadder(f, w) {
         if (!laddersEnabled() || w.ladder) return false;
-        const s = ladderSlotOfItem(w.name);
-        if (!s || !ladderRuns(f, s)) return false;
+        if (!ladderSlotsOfItem(w.name).some(function (s) { return ladderRuns(f, s); })) return false;
         return !carriedNames(f)[w.name];
     }
 
@@ -241,10 +268,10 @@ module.exports = function install(wks, deps) {
     // plus one to build from. A copy above the rung's max is kept too: it is delivered as it is.
     function isLadderStock(item) {
         if (!laddersEnabled() || !item || !G.items[item.name]) return false;
-        const s = ladderSlotOfItem(item.name);
-        if (!s || !ladderOn(s)) return false;
+        const ss = ladderSlotsOfItem(item.name);
+        if (!ss.length) return false;
         const lvl = item.level || 0;
-        const need = ladderNeed(item.name, lvl, s);
+        const need = ss.reduce(function (n, s) { return n + ladderNeed(item.name, lvl, s); }, 0);
         if (!need) return false;
         if (G.items[item.name].compound) return true;
         // The best need + 1 copies - equal levels count one by one (2026-11-26: seven Wanderer's Attire +0 were all kept).
@@ -316,12 +343,14 @@ module.exports = function install(wks, deps) {
     // items) keeps its own rules (auto-compound, sellTo).
     function isLadderSpare(item) {
         if (!laddersEnabled() || !item || !G.items[item.name] || G.items[item.name].compound) return false;
-        const s = ladderSlotOfItem(item.name);
-        if (!s || !ladderOn(s)) return false;
-        const onLadder = ((config.team && config.team.fighters) || []).some(function (f) {
+        // Weapons keep their old sell rules (v1.240.77): fire copies are parked for a Primling, swords of the Dead never go.
+        if (G.items[item.name].type === "weapon") return false;
+        const ss = ladderSlotsOfItem(item.name);
+        if (!ss.length) return false;
+        const onLadder = ss.some(function (s) { return ((config.team && config.team.fighters) || []).some(function (f) {
             const l = laddersOf(f)[s];
             return !!l && l.rungs.some(function (r) { return r.name === item.name; });
-        });
+        }); });
         return onLadder && !isLadderStock(item);
     }
 
@@ -332,6 +361,10 @@ module.exports = function install(wks, deps) {
         ladderOn: ladderOn,
         ladderRuns: ladderRuns,
         ladderSlotOfItem: ladderSlotOfItem,
+        ladderSlotsOfItem: ladderSlotsOfItem,
+        weaponLadder: weaponLadder,
+        weaponsOn: weaponsOn,
+        laddersOf: laddersOf,
         ladderWishes: ladderWishes,
         ladderHunts: ladderHunts,
         ladderCraftReady: craftReady,

@@ -176,6 +176,7 @@ export function gearView(dir) {
     return {
         config: { slots: (gp.ladders && gp.ladders.slots) || {}, swapSets: gp.swapSets || [] },
         live: live, slots: slots, swapSets: sets, groups: gp.groups || {}, order: steer.lad.SLOTS,
+        weaponsOn: ("gearPlan.ladders.weapons" in (ls.values || {})) ? ls.values["gearPlan.ladders.weapons"] !== false : !(gp.ladders && gp.ladders.weapons === false),
         rules: steer.swapSets.RULES, hints: steer.swapSets.hints(eff, ctx.chars),
         problems: G ? steer.lad.checkLadders(eff, G, null, { chars: ctx.chars }).concat(steer.swapSets.checkSwapSets(eff, G, null, { chars: ctx.chars })) : ["no game data"],
         mainStats: G ? Object.fromEntries(Object.keys(G.classes).map((c) => [c, G.classes[c].main_stat || ""])) : {},

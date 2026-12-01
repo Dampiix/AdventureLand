@@ -171,7 +171,8 @@ check((await postJ("/api/command", { cmd: "set", key: "gearPlan.ladders.slots.he
     "a helmet ladder with an entry for one character: sent");
 check((await postJ("/api/command", { cmd: "set", key: "gearPlan.ladders.slots.helmet", value: [{ ladder: [["emberseal", 2]] }] }, C)).status === 400, "a ring on the helmet ladder: refused");
 check((await postJ("/api/command", { cmd: "set", key: "gearPlan.ladders.slots.helmet", value: [{ for: "Stranger", ladder: [["helmet", 8]] }] }, C)).status === 400, "a character that isn't ours: refused");
-check((await postJ("/api/command", { cmd: "set", key: "gearPlan.ladders.slots.mainhand", value: [{ ladder: [["fireblade", 8]] }] }, C)).status === 400, "a slot config.js has no ladder for: refused");
+check((await postJ("/api/command", { cmd: "set", key: "gearPlan.ladders.slots.elixir", value: [{ ladder: [["fireblade", 8]] }] }, C)).status === 400, "a slot config.js has no ladder for: refused");
+check((await postJ("/api/command", { cmd: "set", key: "gearPlan.ladders.weapons", value: false }, C)).status === 200, "the weapon ladders' switch (v1.240.77): sent");
 check((await postJ("/api/command", { cmd: "set", key: "gearPlan.swapSets", value: [{ for: "warrior", rule: "aoe", slots: { mainhand: [["fireblade", 8]] } }] }, C)).status === 200, "swap sets: sent");
 check((await postJ("/api/command", { cmd: "set", key: "gearPlan.swapSets", value: [{ for: "warrior", rule: "whenever", slots: { mainhand: [["fireblade", 8]] } }] }, C)).status === 400, "swap sets with an unknown rule: refused");
 check((await postJ("/api/command", { cmd: "clear", key: "gearPlan.swapSets" }, C)).status === 200, "swap sets back to config.js: sent");

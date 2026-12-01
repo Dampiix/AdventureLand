@@ -7,6 +7,8 @@
 // before it, nor by a piece off the ladder. Carried / luck-swap pieces stay off unless they are a rung of our own ladder
 // (the priest's Wanderer's pieces); noEquip items stay off.
 // Our class wishes for a ladder slot are not sent (the merchant's ladder round decides there); carried ones stay.
+// Weapons (v1.240.77, gearPlan.ladders.weapons): the mainhand and a weapon offhand (dual wield) the same way - a weapon
+// only into a hand the class may hold it in, no two-hander next to a worn offhand (the game refuses it).
 // Part of bot_gear: shares gr with the other parts.
 // =====================================================================
 
@@ -34,7 +36,15 @@ module.exports = function install(gr, deps) {
         return ev;
     }
     function mainStat() { return (G.classes[character.ctype] || {}).main_stat; }
-    function ladders() { return lad.laddersFor(plan(), character.ctype, mainStat(), character.name); }
+    function ladders() {
+        const out = lad.laddersFor(plan(), character.ctype, mainStat(), character.name);
+        const l = plan().ladders;
+        if (l && l.weapons === false) { // weapon ladders off: the old weapon rules (books / quivers stay)
+            delete out.mainhand;
+            if (out.offhand && lad.isWeaponLadder(out.offhand.rungs, G)) delete out.offhand;
+        }
+        return out;
+    }
 
     // Does the ladder round run for this slot (ladder slot "ring" or character slot "ring1")?
     function ladderRuns(slot) {
@@ -42,17 +52,30 @@ module.exports = function install(gr, deps) {
         if (!l || !l.enabled || !slot) return false;
         return !!ladders()[lad.ladderSlotOf(slot)];
     }
-    function ladderSlotOfItem(name) {
-        const def = G.items[name];
-        if (!def) return null;
-        if (["quiver", "source", "misc_offhand", "shield"].indexOf(def.type) !== -1) return "offhand";
-        return def.type;
+    // The running ladder slots an item can go to (a weapon: both hands).
+    function ladderSlotsOfItem(name) {
+        const def = G.items[name], l = plan().ladders;
+        if (def && def.type === "weapon" && l && l.weapons === false) return []; // weapon ladders off: the old weapon rules
+        return lad.slotsOfItem(def).filter(function (s) { return ladderRuns(s); });
+    }
+    // May this piece go into this character slot? A weapon only into a hand of our class (dual wield: its offhand types).
+    function handOk(item, def, cs) {
+        if (def.type !== "weapon") return true;
+        const cls = G.classes[character.ctype] || {};
+        if (cs === "offhand") return !!(cls.offhand || {})[def.wtype] && !util.isDoublehand(item.name, character.ctype);
+        if (cs === "mainhand") return !(util.isDoublehand(item.name, character.ctype) && character.slots && character.slots.offhand);
+        return false;
     }
     // A wish of ours (guide or class chain) for a running ladder slot - not sent; carried pieces stay. By item and level:
     // the priest's Wanderer's Shoes are a chain step (+8, the ladder's now) and a luck-swap piece (+0, kept).
     function ladderReplacesWish(w) {
-        const s = ladderSlotOfItem(w.name);
-        if (!s || !ladderRuns(s)) return false;
+        const ss = ladderSlotsOfItem(w.name);
+        if (!ss.length) return false;
+        // A carried piece that is no rung of ours (the Lolipops, the Blaster - v1.240.77, weapon ladders): its own wish stays,
+        // at any level (carried weapons are wished step by step, gear/wishes.js carryStepLevel).
+        const l = ladders();
+        const onRung = ss.some(function (s) { return l[s] && l[s].rungs.some(function (r) { return r.name === w.name; }); });
+        if (!onRung && gr.isCarry(w.name)) return false;
         const carried = (gr.classChains ? gr.classChains() : []).some(function (steps) {
             return steps && steps.carry && steps.some(function (st) { return st.name === w.name && (st.level || 0) === (w.level || 0); });
         });
@@ -99,7 +122,7 @@ module.exports = function install(gr, deps) {
                 const stop = stopAt(rungs, worn);
                 character.items.forEach(function (item, num) {
                     const def = item && G.items[item.name];
-                    if (!def || !WEARABLE.includes(def.type) || !gr.usable(def) || ladderSlotOfItem(item.name) !== s) return;
+                    if (!def || !WEARABLE.includes(def.type) || !gr.usable(def) || lad.slotsOfItem(def).indexOf(s) === -1 || !handOk(item, def, cs)) return;
                     if (gr.NO_EQUIP.has(def)) return;
                     // A rung of our own ladder goes on even when a swap set carries it too (the priest's Wanderer's pieces are
                     // rungs and luck-swap pieces); anything else carried or luck-only stays off. minLevel / maxWorn hold for all.
@@ -122,8 +145,8 @@ module.exports = function install(gr, deps) {
     // bag item: the best piece per ladder slot is worked out once per bag / worn state (and at most every 3 s).
     let wantMemo = { key: "", at: 0, per: {} };
     function ladderWants(item) {
-        const s = item && ladderSlotOfItem(item.name);
-        if (!s || !ladderRuns(s)) return false;
+        const ss = item ? ladderSlotsOfItem(item.name) : [];
+        if (!ss.length) return false;
         const num = character.items.indexOf(item);
         if (num === -1) return false;
         const key = gr.bagKey() + "|" + JSON.stringify(Object.keys(character.slots || {}).map(function (k) {
@@ -131,9 +154,11 @@ module.exports = function install(gr, deps) {
             return i ? k + ":" + i.name + ":" + (i.level || 0) : k;
         }));
         if (wantMemo.key !== key || Date.now() - wantMemo.at > 3000) wantMemo = { key: key, at: Date.now(), per: {} };
-        if (!(s in wantMemo.per)) wantMemo.per[s] = ladderEquip(function (cs) { return lad.ladderSlotOf(cs) === s; });
-        const up = wantMemo.per[s];
-        return !!up && up.num === num;
+        return ss.some(function (s) {
+            if (!(s in wantMemo.per)) wantMemo.per[s] = ladderEquip(function (cs) { return lad.ladderSlotOf(cs) === s; });
+            const up = wantMemo.per[s];
+            return !!up && up.num === num;
+        });
     }
 
     // For a look from the console (BOT_CMD_CTX.gear.ladderState()): the running slots, our profile's residuals and what

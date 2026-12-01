@@ -177,7 +177,7 @@ const show = (it) => it ? it.name + " +" + it.level : "nothing";
         "workshop: the mage's ladder wish is the Loaded Die +1 (" + JSON.stringify(wl) + ")");
     check(logs.some((m) => m.includes("ladder Mage orb: cave_loaded_die+1 beats cave_loaded_die+0")), "workshop: the ladder job is logged once");
     check(wks.replacedByLadder("Mage", { name: "orbofint", level: 2 }) && wks.replacedByLadder("Mage", { name: "intring", level: 3 }) &&
-        !wks.replacedByLadder("Mage", { name: "firestaff", level: 8 }), "workshop: the mage's own orb and ring wishes are replaced, a weapon wish stays");
+        wks.replacedByLadder("Mage", { name: "firestaff", level: 8 }), "workshop: the mage's own orb, ring and weapon wishes are replaced (weapon ladders, v1.240.77)");
     check(!wks.replacedByLadder("Priest", { name: "rabbitsfoot", level: 0 }), "workshop: the priest's carried Rabbit's Foot (luck swap) stays a wish");
     check(wks.isLadderStock({ name: "cave_loaded_die", level: 0 }) && wks.isLadderStock({ name: "cave_loaded_die", level: 4 }),
         "workshop: Loaded Die copies are kept - up to +3 as bases, a +4 to deliver as it is");

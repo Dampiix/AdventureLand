@@ -54,7 +54,7 @@ function gearItems(key, v) {
     });
     return Object.keys(out);
 }
-function isGearKey(key) { return /^gearPlan\./.test(String(key)); }
+function isGearKey(key) { return /^gearPlan\.(ladders\.slots\.|swapSets$)/.test(String(key)); }
 
 // key (or pattern) -> check(value, config, key) and what to do after a change
 const WHITELIST = [
@@ -66,6 +66,8 @@ const WHITELIST = [
         exists: function (m, config) { return !!(config.events && config.events.policy && Object.prototype.hasOwnProperty.call(config.events.policy, m[1])); } },
     { key: "hunts.enabled", check: bool },
     { key: "merchantRole.pontyRound.enabled", check: bool },
+    // Weapon ladders on / off (v1.240.77): the merchant's round and the fighters' equip read it on every step.
+    { key: "gearPlan.ladders.weapons", check: bool },
     // Gear plan (v1.240.75): one ladder slot's entries (a slot config.js has), the whole swap set list.
     { pattern: /^gearPlan\.ladders\.slots\.([a-z]+)$/, check: ladderOk,
         exists: function (m, config) { const l = config.gearPlan && config.gearPlan.ladders; return !!(l && l.slots && Object.prototype.hasOwnProperty.call(l.slots, m[1])); } },

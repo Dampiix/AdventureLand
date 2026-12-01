@@ -92,6 +92,7 @@ module.exports = function install(wks, deps) {
         wks.activeTeam().forEach(function (f) {
             const list = lists[wks.classes[f]];
             if (!list || !wks.worn[f]) return;
+            if (wks.weaponLadder && wks.weaponLadder(f, "mainhand")) return; // weapon ladders (v1.240.77): the ladder hunts
             const eq = wks.worn[f];
             const hands = eq.offhand && G.items[eq.offhand.name] && G.items[eq.offhand.name].type === "weapon" ? 2 : 1;
             const bar = wks.weakerHand(f).power;

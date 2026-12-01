@@ -32,7 +32,8 @@ for (const cls of CLASSES) {
     const l = of(cls);
     const missing = ALL_SLOTS.filter((s) => !l[s]);
     check(!missing.length, cls + ": a ladder for every slot" + (missing.length ? " (missing " + missing.join(", ") + ")" : ""));
-    check(!!l.offhand === ["ranger", "priest", "mage"].includes(cls), cls + ": offhand ladder for ranger (quivers), priest and mage (book)");
+    check(!!l.offhand === ["ranger", "priest", "mage", "warrior", "rogue"].includes(cls), cls + ": offhand ladder for ranger (quivers), priest and mage (book), warrior and rogue (dual wield, v1.240.77)");
+    check(!!l.mainhand, cls + ": a mainhand (weapon) ladder (v1.240.77)");
     const unresolved = Object.values(l).flatMap((x) => x.rungs).filter((r) => r.name.includes("{"));
     check(!unresolved.length, cls + ": every {stat} resolved");
     check(l.ring.pair && l.earring.pair && !l.helmet.pair && !l.orb.pair, cls + ": rings and earrings are pairs, the rest single");

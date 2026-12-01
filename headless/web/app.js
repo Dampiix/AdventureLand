@@ -238,7 +238,8 @@
     var switches = "<section><h3>Switches</h3><div class='card'>" +
       onOff("events.enabled", "Events & bosses", "Every event and boss fight; off: the team only farms.") +
       onOff("hunts.enabled", "Daisy's Monster Hunts", "Hunts come before the farm target.") +
-      onOff("merchantRole.pontyRound.enabled", "Ponty round", "The merchant's round over all servers.") + "</div></section>";
+      onOff("merchantRole.pontyRound.enabled", "Ponty round", "The merchant's round over all servers.") +
+      onOff("gearPlan.ladders.weapons", "Weapon ladders", "Weapons like the armor (Gear page); off: the old weapon lists and gear goals.") + "</div></section>";
     var bosses = Object.keys(steer.config.policy).sort(function (a, b) { return monName(a).localeCompare(monName(b)); }).map(function (b) {
       var key = "events.policy." + b, e = effective(key);
       return "<div class='ctl'><div><b>" + esc(monName(b)) + "</b> " + tag(e) + "</div><div class='btns'>" +
@@ -535,7 +536,9 @@
     }).join("") + "</div>";
     var probs = gear.problems && gear.problems.length ? "<div class='card small warnbox'><b>Problems in the gear plan</b><ul class='list'>" + gear.problems.slice(0, 8).map(function (p) { return "<li>" + esc(p) + "</li>"; }).join("") + "</ul></div>" : "";
     var login = canEdit() ? "" : "<div class='card small muted' style='margin-bottom:12px'>Watching only - <a href='#/control'>log in on Control</a> to edit.</div>";
+    var wOff = gear.weaponsOn === false;
     var ladders = "<section><h3>Ladders <span class='muted small'>worst → best; the merchant builds the best rung that beats what is worn</span></h3>" +
+      (wOff ? "<div class='card small warnbox'>Weapon ladders are off (Control → Switches): the main hand and a dual-wield offhand follow the old weapon lists.</div>" : "") +
       (gear.order.filter(function (s) { return gear.slots[s]; }).map(function (slot) { return ladderCard(slot, c); }).join("")) + "</section>";
     var sets = setsOf(c);
     var swaps = "<section><h3>Swap sets <span class='muted small'>worst → best, carried in the bag, put on when the class's rule says so</span></h3>" +
@@ -560,6 +563,8 @@
       return rungBox(n, r[1], { worn: w.length, badge: r[2] ? "stop" : "" });
     }).join("<span class='rarrow'>›</span>") : "<span class='muted small'>no ladder</span>";
     var wornTxt = worn.length ? "worn: " + worn.map(function (x) { return itemName(x.name) + " +" + (x.level || 0); }).join(", ") : "nothing worn";
+    var isWeapons = rungs.some(function (r) { var it = gear.items[resolveItem(r[0], c.ctype)]; return it && it[0] === "weapon"; });
+    if (isWeapons) wornTxt += " · fire and \"of the Dead\" weapons are built by the material goals up to their level";
     return "<div class='card gslot'><div class='ctl'><div><b>" + esc(SLOT_NAME[slot] || slot) + "</b> " + (at ? scopeTag(at.e.for, c) : "") + " " + liveTag(key) +
       "<div class='muted small'>" + esc(wornTxt) + "</div></div><div class='btns'>" +
       (canEdit() && !editing ? "<button data-gedit='" + slot + "'>Edit</button>" : "") +

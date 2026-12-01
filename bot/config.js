@@ -22,7 +22,7 @@ function setSlots(name, level) {
 const swapSets = require("./gear/swap-sets.js");
 
 const config = {
-    version: "1.240.76-pilot",
+    version: "1.240.77-pilot",
 
     // One account per player (2026-11-25, docs/architecture/team-config.md). A new character goes into
     // account.characters; who plays together is leader + team. How a character was started decides its mode: the leader
@@ -310,6 +310,7 @@ const config = {
                 "Swap sets: per character or class, a rule (luck, aoe) says when they go on, per slot the pieces best first like a ladder - the old wishes / bonus / luckSwap.items / blaster.names are gone.",
                 "Warrior AoE set: Vampiric Hammer (found only) before the orange Lolipop Mace, the green one as stand-in; offhand orange, then green.",
                 "Swap sets read worst -> best like the ladders (v1.240.76): green Lolipop, orange Lolipop, Vampiric Hammer.",
+                "Weapon ladders like the armor (v1.240.77): main hand per class, the dual wielders' offhand too; the material goals build fire / of-the-Dead weapons from them; switch gearPlan.ladders.weapons.",
                 "Ladders and swap sets are edited in the web app's Gear page (live settings); a ladder entry may name a character. Removed pieces are not sold for 24 h.",
             ],
             "2026-11-27": [
@@ -375,6 +376,7 @@ const config = {
                 return e;
             });
         },
+        // Only while gearPlan.ladders.weapons is false (v1.240.77: the weapon ladders replace these lists and caps).
         // Weapon lists, worst to best: the merchant upgrades the last item we hold while a step beats the weaker worn weapon
         // (util.weaponPower), else the one before it. The front shop weapon: gear goals; material weapons: materialGoals.
         weapons: {
@@ -438,6 +440,9 @@ const config = {
         // stats with the wishes for the evaluation.
         ladders: {
             enabled: true, // the kill switch: false = no armor / jewelry progression at all (there is no old way any more)
+            // Weapon ladders (v1.240.77, player decision 2026-12-01): mainhand and the dual-wield offhand like the armor. false =
+            // the old weapon system again (gearPlan.weapons / weaponCaps, gear goals, better weapons, Ponty list wants).
+            weapons: true,
             slots: {
                 // Armor steps from the armor tier list (player decisions 2026-11-27, docs/gear-guide/gear-tierlist.pdf): reachable
                 // steps up to the end goals; max levels before the legendary grade; no Darkforge (legendary from +8).
@@ -486,7 +491,23 @@ const config = {
                 ],
                 // Capes: the Horse Leather Cape and other found capes win by the evaluation; a cape ladder comes later.
                 cape: [{ ladder: [["cape", 0]] }],
+                // Weapons (v1.240.77, player decision 2026-12-01: "the same system as the armor"): taken over from gearPlan.weapons,
+                // the caps as max levels (fire weapons +8, the rest +7; shop weapons +8 - the gear goals' upTo). The evaluation
+                // decides like for armor (burn counted). Weapons made from a material (fire: essence of fire; of the Dead: bones)
+                // are built by the material goals (workshop.materialGoals) up to their rung's level; the ladder round builds the
+                // rest. Carried AoE weapons are swap sets; the Swords of the Dead swap (classes.warrior.swordSwap) stays.
+                mainhand: [
+                    { for: "warrior", ladder: [["blade", 8], ["swordofthedead", 7], ["fireblade", 8]] },
+                    { for: "priest", ladder: [["staff", 8], ["firestaff", 8], ["staffofthedead", 7]] }, // the priest has no burn: the Staff of the Dead last
+                    { for: "mage", ladder: [["staff", 8], ["staffofthedead", 7], ["firestaff", 8]] }, // with burn the Fiery Staff wins (v1.226.4)
+                    { for: "ranger", ladder: [["bow", 8], ["hbow", 7], ["firebow", 8], ["crossbow", 7]] },
+                    { for: "rogue", ladder: [["stinger", 7], ["daggerofthedead", 7]] },
+                    { for: "paladin", ladder: [["mace", 8], ["maceofthedead", 9], ["concordmace", 9]] }, // from the class modes (no list before)
+                ],
                 offhand: [
+                    // Dual wield (v1.240.77): the second weapon has its own ladder - the same steps as the main hand for now.
+                    { for: "warrior", ladder: [["blade", 8], ["swordofthedead", 7], ["fireblade", 8]] },
+                    { for: "rogue", ladder: [["stinger", 7], ["daggerofthedead", 7]] },
                     // Ranger: the Agile Quiver after the Quiver (+2 already beats a Quiver +8 in DEX; max +7 for now, 2026-11-26).
                     { for: "ranger", ladder: [["quiver", 8], ["t2quiver", 7]] },
                     // Priest and mage: the Book of Knowledge to +4 (2026-11-26), then the Laughing Grimoire (crafted at the witch:

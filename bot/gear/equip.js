@@ -87,7 +87,8 @@ module.exports = function install(gr, deps) {
             }
             // Two one-handers that together beat the worn two-hander: mainhand first (the
             // two-hander goes to the bag), the empty offhand is filled on the next pass.
-            const pair = weaponsLocked ? null : gr.pairInBag();
+            // Weapon ladders (v1.240.77): a running mainhand / offhand ladder decides there (ladderEquip above).
+            const pair = weaponsLocked || gr.ladderRuns("mainhand") ? null : gr.pairInBag();
             if (pair) {
                 const item = character.items[pair.main];
                 await equip(pair.main, "mainhand");
@@ -98,7 +99,7 @@ module.exports = function install(gr, deps) {
             // guide only suggests weapons it planned itself.
             for (let num = 0; num < character.items.length; num++) {
                 const item = character.items[num];
-                if (weaponsLocked || !item || !gr.strongerWeapon(item)) continue;
+                if (weaponsLocked || gr.ladderRuns("mainhand") || !item || !gr.strongerWeapon(item)) continue;
                 await equip(num, "mainhand");
                 util.log("gear", "equipped " + item.name + " +" + (item.level || 0) + " -> mainhand (stronger weapon)", "green");
                 return;
@@ -106,7 +107,7 @@ module.exports = function install(gr, deps) {
             // Dual wield (warrior): a bag weapon clearly stronger than the one in the offhand.
             for (let num = 0; num < character.items.length; num++) {
                 const item = character.items[num];
-                if (weaponsLocked || !item || !gr.strongerOffhand(item)) continue;
+                if (weaponsLocked || gr.ladderRuns("offhand") || !item || !gr.strongerOffhand(item)) continue;
                 await equip(num, "offhand");
                 util.log("gear", "equipped " + item.name + " +" + (item.level || 0) + " -> offhand (stronger weapon)", "green");
                 return;

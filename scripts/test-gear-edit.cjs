@@ -115,7 +115,7 @@ check(found.some((p) => /nobody gets this set/.test(p)), "checkSwapSets: a secon
     check(Object.keys(rm).join() === "fury", "the Band of Fury dropped off the plan: protected from selling (" + Object.keys(rm).join() + ")");
     check(live.recentlyRemoved(store.bot_live_settings, "fury") && !live.recentlyRemoved(store.bot_live_settings, "fury", Date.now() + live.REMOVED_MS + 1), "protected 24 h, not longer");
     check(/value not allowed/.test(ls.set("gearPlan.ladders.slots.helmet", [{ for: "warrior", ladder: [["blade", 8]] }])), "a weapon on the helmet ladder: refused");
-    check(/not a live setting/.test(ls.set("gearPlan.ladders.slots.mainhand", [{ ladder: [["blade", 8]] }])), "a slot config.js has no ladder for: refused");
+    check(/not a live setting/.test(ls.set("gearPlan.ladders.slots.elixir", [{ ladder: [["blade", 8]] }])), "a slot config.js has no ladder for: refused");
     check(/value not allowed/.test(ls.set("gearPlan.ladders.slots.helmet", [{ for: "Stranger", ladder: [["helmet", 8]] }])), "a character that isn't ours: refused");
     const sets2 = clone(cfg.gearPlan.swapSets);
     sets2[0].slots.mainhand = [["glolipop", 7, true], ["ololipop", 7]]; // hammer out

@@ -97,8 +97,8 @@ const PRIEST = { mainhand: I("firestaff", 7), helmet: I("helmet", 8, "int"), che
         "priest: its orb and helmet wishes are left to the ladder round");
     check(!gr.ladderReplacesWish({ name: "rabbitsfoot", level: 0 }) && !gr.ladderReplacesWish({ name: "wcap", level: 0 }),
         "priest: carried wishes (Rabbit's Foot, Wanderer's cap for the swap) stay");
-    check(gr.ladderReplacesWish({ name: "intbelt", level: 3 }) && !gr.ladderReplacesWish({ name: "firestaff", level: 8 }),
-        "priest: a belt wish goes to the ladders too, a weapon wish stays");
+    check(gr.ladderReplacesWish({ name: "intbelt", level: 3 }) && gr.ladderReplacesWish({ name: "firestaff", level: 8 }),
+        "priest: a belt wish goes to the ladders too, a weapon wish to the weapon ladder (v1.240.77)");
 }
 
 console.log(failed ? failed + " FAILED" : "all passed");

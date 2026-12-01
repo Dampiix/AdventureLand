@@ -58,6 +58,7 @@ module.exports = function install(wks, deps) {
         wks.activeTeam().forEach(function (f) {
             const list = lists[wks.classes[f]];
             if (!list || !wks.worn[f]) return;
+            if (wks.weaponLadder && wks.weaponLadder(f, "mainhand")) return; // weapon ladders (v1.240.77): the ladder round decides
             const hand = weakerHand(f);
             const bar = hand.power * (1 + (bw.margin || 0));
             for (let i = list.length - 1; i >= 0; i--) {
@@ -92,7 +93,8 @@ module.exports = function install(wks, deps) {
         const plans = listPlans();
         (bw.names || []).forEach(function (name) {
             // Classes with a weapon list are planned by it (listPlans); the names only for the others.
-            if (config.team.fighters.every(function (f) { return !wks.classes[f] || lists[wks.classes[f]]; })) return;
+            const planned = function (f) { return lists[wks.classes[f]] || (wks.weaponLadder && wks.weaponLadder(f, "mainhand")); };
+            if (config.team.fighters.every(function (f) { return !wks.classes[f] || planned(f); })) return;
             // A material goal waiting for a higher priority (material goals, 2026-11-22).
             if (wks.materialDeferred(name)) return;
             // Names on bw.buy (e.g. the Concord Mace) are bought with tokens when we hold none.
@@ -103,7 +105,7 @@ module.exports = function install(wks, deps) {
             if (!G.items[name] || (!wks.unlockedCopies(name).length && !buyable && !craftable)) return;
             let plan = null;
             wks.activeTeam().forEach(function (f) {
-                if (!wks.worn[f] || !canWield(f, name) || lists[wks.classes[f]]) return;
+                if (!wks.worn[f] || !canWield(f, name) || planned(f)) return;
                 const m = wks.worn[f].mainhand;
                 // Already in the main hand: dual wield classes get a second copy for the offhand
                 // (gear plan 2026-11-19: two Daggers of the Dead for the rogue, swords/maces for

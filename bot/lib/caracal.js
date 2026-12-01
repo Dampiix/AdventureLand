@@ -132,7 +132,7 @@ module.exports = function createCaracal(config, util, settings) { // settings: l
             let value;
             if (c.cmd === "set") { try { value = JSON.parse(args[1]); } catch (e) { return "set " + args[0] + ": the value is not JSON (" + args[1] + ")"; } }
             const bad = c.cmd === "set" ? settings.set(args[0], value, c.from || "web app") : settings.clear(args[0], c.from || "web app");
-            return bad ? c.cmd + " refused: " + bad : (c.cmd === "set" ? "live setting " + args[0] + (/^gearPlan\./.test(args[0]) ? " set" : " = " + JSON.stringify(value)) : "live setting " + args[0] + " back to config.js");
+            return bad ? c.cmd + " refused: " + bad : (c.cmd === "set" ? "live setting " + args[0] + (/^gearPlan\.(ladders\.slots\.|swapSets$)/.test(args[0]) ? " set" : " = " + JSON.stringify(value)) : "live setting " + args[0] + " back to config.js");
         }
         const r = handleCommand ? handleCommand(c.cmd, args) : -1;
         return r === -1 || r === undefined ? "unknown command /" + c.cmd : "/" + c.cmd + (args.length ? " " + args.join(" ") : "") + " done";

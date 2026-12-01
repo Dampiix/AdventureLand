@@ -3,7 +3,7 @@
 One bot for a whole Adventure Land team: up to three fighters and one merchant, all running the same code.
 The fighters farm, hunt bosses and level up; the merchant supplies them, sells, banks, trades with other players and upgrades their gear.
 
-> **Version:** `1.240.76-pilot` (`bot/config.js` → `version`) · **Teams:** `Dmpx…` (main account) and `Viz…` (second account) · **Code:** `bot/` → in-game CODE slots 20–44
+> **Version:** `1.240.77-pilot` (`bot/config.js` → `version`) · **Teams:** `Dmpx…` (main account) and `Viz…` (second account) · **Code:** `bot/` → in-game CODE slots 20–44
 
 ## Repository
 
@@ -237,6 +237,7 @@ No config change for solo play (v1.238.4, [team-config.md](docs/architecture/tea
 | Essence and Bones goals | `materialGoals.materials.<material>` (`upTo`, `deliver`, `budget`, `buyCopies`, `sources`) |
 | Items turned into material | `dismantle.names` |
 | Gear ladders per slot and class (gear plan v3) | `gearPlan.ladders` (`enabled`: kill switch) |
+| Weapon ladders (main hand, dual-wield offhand), v1.240.77 - also a switch on the web app's Control page | `gearPlan.ladders.slots.mainhand` / `offhand`, `gearPlan.ladders.weapons` (switch) |
 | Swap sets (carried pieces: AoE weapons, luck sets), v1.240.75 - also on the web app's Gear page | `gearPlan.swapSets` |
 | Predefined sets (Wanderer's …), v1.238.10 | `SETS` + `setItems(name)` / `setWishes(name, entry)` at the top of `config.js` |
 | Shop weapon stages | `workshop.gearGoals.stages` (`[7, 8]`) |
@@ -761,6 +762,8 @@ Items that can't be bought come before XP when they are worth more (`drops`).
 - **For one character** (v1.240.75): a ladder entry's `for` may name a character (`for: "VizWar"`); it must come before its class's entry - the first entry that matches the character is its ladder.
 - **Kept / sold:** copies on a team fighter's ladder are kept as bases (upgrade items: one per fighter slot + 1; above the max: delivered as they are); armor on a ladder nobody needs any more is sold (`isLadderSpare`).
 - **Read-out:** `BOT_DEBUG_CTX.workshop.ladderState()` (merchant), `BOT_DEBUG_CTX.gear.ladderState()` (fighter).
+
+**Weapon ladders** (v1.240.77, player decision 2026-12-01: "the same system as the armor"; switch `gearPlan.ladders.weapons`, also on the web app's Control page): the main hand has a ladder per class like the armor, and a dual wielder (warrior, rogue) a weapon ladder in the offhand - taken over from the old `gearPlan.weapons` lists, their caps as max levels (fire weapons +8, the rest +7, shop weapons +8 like the gear goals' `upTo`). The merchant's ladder round values weapons with the gear evaluation (burn counted) and makes one weapon wish per fighter at a time (the hand that gains most). Weapons made from a material (fire: essence of fire; of the Dead: bones) are skipped there - the **material goals** build them from the same ladders (this hand's rungs made from the material that beat the worn weapon, up to the rung's level; delivery step by step as before). For a fighter with a running weapon ladder the old planners stay out: the weapon lists (`betterWeapons`), the gear goals' weapon slots and the shop weapon goal, Ponty's list wants (the ladder hunts instead). The fighter puts weapons on through the ladder equip (a weapon only into a hand of its class, no two-hander next to a worn offhand); the old "stronger weapon" / weapon pair rules only without a weapon ladder. Weapon copies keep their old sell rules (never ladder spares: fire copies are parked for a Primling); carried swap-set weapons and the Swords of the Dead swap are unchanged. Switched off, everything is as before (test: `node scripts/test-weapon-ladders.cjs <data.js> <old_common_functions.js>` - for today's team the same material goals as the old lists).
 
 **Swap sets** (v1.240.75, `gearPlan.swapSets`, `gear/swap-sets.js`, player decision 2026-12-01): what a character carries for a swap and puts on when its class's **rule** says so - `luck`: the priest's luck catch, the mage's kill swap; `aoe`: the warrior's Agitate splash, the mage's Blaster (a class without the rule only carries its set: the ranger's Poucher + Alloy Quiver). A set is `{ for, rule, slots: { slot: [[item, level, standIn], ...] } }`: per slot the pieces worst → best like a ladder (v1.240.76: the same direction as the ladders) - the best one held goes on; `level` is what the merchant builds it to, `null` = only if found (kept, never wished); `standIn` = only wished for the missing copies of the next better wished piece. Rings and earrings are pairs (each piece twice), a weapon listed for both hands counts twice. Per rule the first set whose `for` matches a character is its set (a character's own set before its class's). They replace `gearPlan.wishes` / `bonus`, `classes.<c>.luckSwap.items`, `classes.mage.blaster.names` and the warrior's "any splash weapon in the bag": the warrior's AoE set is green Lolipop Mace +7 (stand-in) → orange one +7 → Vampiric Hammer (if found) in the main hand, green → orange in the offhand. `gearPlan.chainsFor` turns the sets into the same carried wishes as before (luck sets as bonus). Test: `node scripts/test-gear-edit.cjs <data.js>`.
 

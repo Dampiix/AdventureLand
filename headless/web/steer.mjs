@@ -46,7 +46,7 @@ export function repoConfig() {
 }
 
 // The live settings the web app may change - the same list as bot/lib/live-settings.js.
-export const LIVE_KEYS = ["targeting.farm", "events.enabled", "hunts.enabled", "merchantRole.pontyRound.enabled"];
+export const LIVE_KEYS = ["targeting.farm", "events.enabled", "hunts.enabled", "merchantRole.pontyRound.enabled", "gearPlan.ladders.weapons"];
 // Gear plan keys (v1.240.75, the Gear page): one ladder slot config.js has, or the whole swap set list.
 export function gearKey(key, cfg) {
     if (key === "gearPlan.swapSets") return true;
@@ -78,7 +78,7 @@ export function checkSetting(key, value, cfg, monsters, gear) {
         if (Array.isArray(value) && value.length >= 1 && value.length <= 10 && value.every(one) && new Set(value).size === value.length) return null;
         return "a monster, a list of 1-10 different monsters, or null";
     }
-    if (key === "events.enabled" || key === "hunts.enabled" || key === "merchantRole.pontyRound.enabled") return value === true || value === false ? null : "on or off only";
+    if (key === "events.enabled" || key === "hunts.enabled" || key === "merchantRole.pontyRound.enabled" || key === "gearPlan.ladders.weapons") return value === true || value === false ? null : "on or off only";
     const m = /^events\.policy\.([a-z0-9_]+)$/.exec(key);
     if (m) {
         if (!cfg.events || !cfg.events.policy || !Object.prototype.hasOwnProperty.call(cfg.events.policy, m[1])) return "not a boss of config.events.policy";
@@ -106,6 +106,7 @@ export function settingsView(cfg, store, s, req) {
             "events.enabled": cfg.events ? cfg.events.enabled !== false : true,
             "hunts.enabled": cfg.hunts ? cfg.hunts.enabled !== false : true,
             "merchantRole.pontyRound.enabled": cfg.merchantRole && cfg.merchantRole.pontyRound ? !!cfg.merchantRole.pontyRound.enabled : false,
+            "gearPlan.ladders.weapons": !!(cfg.gearPlan && cfg.gearPlan.ladders && cfg.gearPlan.ladders.weapons !== false),
             policy: (cfg.events && cfg.events.policy) || {},
         },
         leader: cfg.leader || null,
