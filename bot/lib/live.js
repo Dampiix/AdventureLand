@@ -5,7 +5,7 @@
 // bot does (status, farm target, team goal, event, manual mode), worn gear, the bag, the last drops we looted and the
 // last journal lines. Written to a temp file and renamed, so the web server never reads half a file.
 // Drops: a chest carries no monster, so the monster that died closest to it in the second before is taken
-// ("death" + "drop"); "chest_opened" gives the items with us as looter, and the gold when we opened it.
+// ("death" + "drop"); "chest_opened" gives the items with us as looter and our own gold from every chest of the party.
 // Nothing here acts in the game; it only reads.
 // =====================================================================
 
@@ -27,7 +27,8 @@ module.exports = function createLive(config, util, opts) {
     const deaths = [];                   // recent monster deaths { t, mtype, x, y, map }
     const chests = {};                   // chest id -> { t, mtype }
     const drops = [];                    // { t, from, items: [{ name, level, q }], gold }
-    const opened = [];                   // [t, gold] chests we opened (kills / gold per hour)
+    const opened = [];                   // times of the chests we opened (kills per hour)
+    const received = [];                 // [t, gold] our own gold from every chest of the party (gold per hour)
 
     // XP gained across level-ups: a level-up adds what was left of the old level.
     function sampleXp() {
@@ -98,10 +99,16 @@ module.exports = function createLive(config, util, opts) {
         delete chests[d.id];
         const mine = (d.items || []).filter(function (i) { return i && i.looter === me; })
             .map(function (i) { return { name: i.name, level: i.level || 0, q: i.q || 1 }; });
-        const gold = d.opener === me && d.gold ? Math.round(d.gold) : 0;
-        if (d.opener === me) { opened.push([t, gold]); while (opened.length && t - opened[0][0] > XP_WINDOW_MS) opened.shift(); }
+        // Our own gold from this chest (v1.240.72): the server sends every party member its own amount in "chest_opened"
+        // (server.js: chest gold x the member's share x the opener's gold bonus, after tax) - also when another one of us
+        // opened it. Before only the opener's amount was kept, so the team view showed one share.
+        const gold = d.gold > 0 ? Math.round(d.gold) : 0;
+        if (d.opener === me) opened.push(t);
+        if (gold) received.push([t, gold]);
+        while (opened.length && t - opened[0] > XP_WINDOW_MS) opened.shift();
+        while (received.length && t - received[0][0] > XP_WINDOW_MS) received.shift();
         if (!mine.length && !gold) return;
-        drops.push({ t: t, from: c ? c.mtype : null, items: mine, gold: gold });
+        drops.push({ t: t, from: c ? c.mtype : null, items: mine, gold: gold, opener: d.opener || null });
         while (drops.length > DROPS_KEEP) drops.shift();
     }
 
@@ -127,7 +134,8 @@ module.exports = function createLive(config, util, opts) {
         const opt = function (fn) { try { return fn ? fn() : null; } catch (e) { return null; } };
         const xph = xpPerHour();
         const t = now();
-        const hourChests = opened.filter(function (o) { return t - o[0] <= XP_WINDOW_MS; });
+        const hourOpened = opened.filter(function (o) { return t - o <= XP_WINDOW_MS; });
+        const hourGold = received.filter(function (o) { return t - o[0] <= XP_WINDOW_MS; });
         const span = Math.min(XP_WINDOW_MS, t - startedAt);
         return {
             name: me, ctype: character.ctype, role: entry ? entry.role : null, version: config.version, at: t, startedAt: startedAt,
@@ -139,7 +147,8 @@ module.exports = function createLive(config, util, opts) {
             status: opt(b.status), farm: opt(b.farm), goal: opt(b.goal), event: opt(b.event), manual: !!opt(b.manual),
             slots: slots(), items: bag(), isize: character.isize, esize: character.esize,
             drops: drops.slice().reverse(),
-            chests: { count: hourChests.length, gold: hourChests.reduce(function (s, o) { return s + o[1]; }, 0), spanMs: span },
+            // count: chests we opened; gold: our own gold from all chests (the team's = the sum over its fighters)
+            chests: { count: hourOpened.length, gold: hourGold.reduce(function (s, o) { return s + o[1]; }, 0), spanMs: span },
             journal: journal(),
         };
     }

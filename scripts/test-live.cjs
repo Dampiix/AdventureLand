@@ -51,9 +51,10 @@ live.onDrop({ id: "c3", x: 1, y: 1 });
 live.onOpened({ id: "c3", opener: "VizPri", gold: 500, items: [{ name: "mittens", level: 0, q: 1, looter: "VizWar" }] });
 
 const s = live.snapshot();
-check(s.drops.length === 2 && s.drops[0].items[0].name === "mittens" && s.drops[0].gold === 0 && s.drops[0].from === null, "newest first: Mittens from VizPri's chest (no gold for us, monster unknown)");
+check(s.drops.length === 2 && s.drops[0].items[0].name === "mittens" && s.drops[0].gold === 500 && s.drops[0].opener === "VizPri" && s.drops[0].from === null,
+    "newest first: Mittens from VizPri's chest, with OUR gold from it (v1.240.72: every member gets its own amount), monster unknown");
 check(s.drops[1].from === "gscorpion" && s.drops[1].gold === 1235 && s.drops[1].items.length === 1 && s.drops[1].items[0].name === "gem0", "the gscorpion chest: our Raw Emerald and the gold we opened (not VizMage's seashell)");
-check(s.chests.count === 2 && s.chests.gold === 1235, "chests we opened this hour: 2, 1235 gold");
+check(s.chests.count === 2 && s.chests.gold === 1235 + 500, "chests we opened this hour: 2; our own gold from every chest: 1235 + 500 from VizPri's");
 check(s.name === "VizWar" && s.role === "member" && s.server === "EU IV" && s.level === 76 && s.version === "1.240.67-pilot", "basics: name, role, server, level, version");
 check(s.levelUpInMs > 0 && Math.abs(s.levelUpInMs - (830000000 - 5000000) / s.xpPerHour * 3600000) < 2, "time to the next level from XP/h");
 const slow = createLive({ version: "x" }, util, { now: () => NOW, entry: () => entry });
@@ -93,6 +94,15 @@ try { parsed = JSON.parse(fs.readFileSync(file, "utf8")); } catch (e) { /* check
 check(parsed && parsed.name === "VizWar" && parsed.drops.length === 5, "tick() writes live/VizWar.json");
 check(!fs.existsSync(file + ".tmp"), "no temp file left behind");
 fs.rmSync(tmp, { recursive: true, force: true });
+
+// v1.240.72: a chest the priest opened, only gold for us - kept as a drop line and counted in our gold, not as opened by us
+const before = live.snapshot().chests;
+live.onOpened({ id: "c9", opener: "VizPri", gold: 300, items: [] });
+const after = live.snapshot();
+check(after.drops[0].gold === 300 && after.drops[0].items.length === 0 && after.drops[0].opener === "VizPri", "another one's chest with only gold for us: a drop line with our 300 gold");
+check(after.chests.gold === before.gold + 300 && after.chests.count === before.count, "our gold counts it, the chests we opened don't");
+live.onOpened({ id: "c10", gone: true });
+check(live.snapshot().drops.length === after.drops.length, "a 'gone' chest (no gold, no items): nothing recorded");
 
 console.log(failed ? failed + " FAILED" : "all passed");
 process.exit(failed ? 1 : 0);
