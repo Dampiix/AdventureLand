@@ -22,7 +22,7 @@ function setSlots(name, level) {
 const swapSets = require("./gear/swap-sets.js");
 
 const config = {
-    version: "1.240.77-pilot",
+    version: "1.240.78-pilot",
 
     // One account per player (2026-11-25, docs/architecture/team-config.md). A new character goes into
     // account.characters; who plays together is leader + team. How a character was started decides its mode: the leader
@@ -210,7 +210,12 @@ const config = {
         farm: null, // (2026-11-27: Water Spirits / Arctic Bees tested, back to the Phoenix via events.farmBosses); null = the guide picks; a monster or a list (the first one not too strong/crowded) to test or for a drop
         fallback: "goo",          // used when the progression guide has no answer
         // Rare monsters attacked first when in sight (range: farming/defaults.js).
-        rare: { types: ["goldenbat", "cutebee", "tinyp", "wabbit", "pinkgoo", "snowman"] },
+        // v1.240.78 (player decision 2026-12-01, the bot research): the newer rare spawns too - Golden Bot (Hand of Midas
+        // always), Mimic and Many Eye (Gem Fragments always), Pale Dino. They are tough (0.5-2.5M HP, hits up to 2,600):
+        // `checked` ones only when the team model takes one of them (teamVerdict, pull 1 - the Many Eye's stone stare is
+        // an ability the model refuses for now).
+        rare: { types: ["goldenbat", "cutebee", "tinyp", "wabbit", "pinkgoo", "snowman", "goldenbot", "mimic", "manyeye", "paledino"],
+            checked: ["goldenbot", "mimic", "manyeye", "paledino"] },
     },
 
     // Cavalry: spots nuked whenever it is ready (the rest: farming/defaults.js).

@@ -193,7 +193,20 @@ module.exports = function install(tgt, deps) {
 
     // Rare monsters (player decision 2026-11-20, from earthiverse's bot): a golden bat, cutebee,
     // tiny pinky or a seasonal one in sight goes first - before the current target. Only ones we
-    // get credit for (no target, or on us or a member), within rare.range px, and not invulnerable.
+    // get credit for (no target, or on us or a member), within rare.range px, and not invulnerable. rare.checked (v1.240.78:
+    // Golden Bot, Mimic, Many Eye, Pale Dino): only when the team model takes one of them (teamVerdict, pull 1).
+    const rareRefused = {}; // id -> logged
+    function rareSafe(e, rc) {
+        if (!(rc.checked || []).includes(e.mtype) || !tgt.teamVerdict) return true;
+        let v = null;
+        try { v = tgt.teamVerdict(e.mtype, e, { pull: 1 }); } catch (err) { v = { ok: false, why: "check failed: " + util.errReason(err) }; }
+        if (v && v.ok) return true;
+        if (!rareRefused[e.id]) {
+            rareRefused[e.id] = true;
+            util.log("target", "rare monster: " + e.mtype + " in sight - not for us (" + ((v && v.why) || "no verdict") + ")", "orange");
+        }
+        return false;
+    }
     function rareTarget() {
         const rc = config.targeting.rare || {};
         if (!rc.enabled || !(rc.types || []).length) return null;
@@ -204,6 +217,7 @@ module.exports = function install(tgt, deps) {
             if (e.target && !ours.includes(e.target)) return;
             if (e.s && (e.s.fullguard || e.s.fullguardx || e.s.invincible)) return;
             const d = util.distanceTo(e);
+            if (d > (rc.range || 400) || !rareSafe(e, rc)) return;
             if (d <= (rc.range || 400) && d < bestD) { best = e; bestD = d; }
         });
         if (best && best.id !== tgt.lastRareId) {

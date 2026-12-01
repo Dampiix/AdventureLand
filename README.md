@@ -3,7 +3,7 @@
 One bot for a whole Adventure Land team: up to three fighters and one merchant, all running the same code.
 The fighters farm, hunt bosses and level up; the merchant supplies them, sells, banks, trades with other players and upgrades their gear.
 
-> **Version:** `1.240.77-pilot` (`bot/config.js` → `version`) · **Teams:** `Dmpx…` (main account) and `Viz…` (second account) · **Code:** `bot/` → in-game CODE slots 20–44
+> **Version:** `1.240.78-pilot` (`bot/config.js` → `version`) · **Teams:** `Dmpx…` (main account) and `Viz…` (second account) · **Code:** `bot/` → in-game CODE slots 20–44
 
 ## Repository
 
@@ -452,7 +452,7 @@ HP and MP potions share one cooldown. Potion size is `"auto"`: `hpot1`/`mpot1` o
 
 A change is logged as `[target] farm target: X (source)`.
 
-**Rare monsters** (`targeting.rare`: golden bat, cutebee, tiny pinky, wabbit, pink goo, snowman) are attacked first when they are free and within 400 px. Invulnerable ones are skipped.
+**Rare monsters** (`targeting.rare`: Golden Bat, Cute Bee, Fairy, Wabbit, Pink Goo, Snowman; v1.240.78 also Golden Bot, Mimic, Many Eye, Pale Dino) are attacked first when they are free and within 400 px. Invulnerable ones are skipped. The tough newer ones (`rare.checked`: 0.5-2.5M HP, hits up to 2,600) only when the team model takes one of them (`teamVerdict`, pull 1) - else one log line "not for us (why)". Test: `node scripts/test-rare-targets.cjs`.
 
 ## 11. Safety checks
 
