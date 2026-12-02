@@ -46,6 +46,7 @@ NOW += 9000;
 f = tgt.currentFarm();
 check(f.monster === "squigtoad", "without the freeze (the stats really are that bad): the guide's choice changes");
 check(/farm target: squigtoad \(guide, team model\) - was gscorpion; guide XP\/s squigtoad 533, gscorpion 343/.test(logs[logs.length - 1]), "the change says why (" + logs[logs.length - 1] + ")");
+check(f.why === "guide XP/s 533", "v1.240.86: the target carries its standing reason for the web app (" + f.why + ")");
 // events are never held
 tgt.farm = { monster: "phoenix", source: "event phoenix" };
 parent.__botLuckUntil = NOW + 8000;
@@ -63,6 +64,20 @@ check(!tgt.luckGearOn() || tgt.currentFarm().source === "event phoenix", "an eve
     });
     t2.currentFarm();
     check(String(logs[logs.length - 1]).includes("farm target: bat (drop bwing) - was gscorpion; value bat 3.1%/h vs XP spot 2.4%/h (needs x1.2)"), "a drop target names the old one and the values (" + logs[logs.length - 1] + ")");
+}
+
+// v1.240.86: a config list names the entries it skipped and why
+{
+    const t3 = Object.assign({}, tgt, { farm: null, nextPickAt: 0, crowdedUntil: { gscorpion: NOW + 60000 } });
+    parent.__botLuckUntil = 0;
+    require(path.join(root, "bot", "farming", "farm-choice.js"))(t3, {
+        config: Object.assign({}, config, { targeting: Object.assign({}, config.targeting, { farm: ["gscorpion", "squigtoad"] }) }),
+        util: { log: (t, m) => logs.push(m), errReason: String, tooSpiky: () => false },
+        party: { leaderInfo: () => null, enabled: false, isMember: false, detached: () => false, inParty: () => true },
+        cave: { active: () => false }, events: { current: () => null }, hunts: null, drops: null,
+    });
+    const f3 = t3.currentFarm();
+    check(f3.monster === "squigtoad" && f3.why === "skipped gscorpion (crowded)", "a config list's pick says what it skipped (" + JSON.stringify(f3) + ")");
 }
 
 console.log(failed ? failed + " FAILED" : "all passed");

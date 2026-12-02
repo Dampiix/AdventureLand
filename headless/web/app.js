@@ -924,6 +924,17 @@
       a.onclick = function (e) { e.preventDefault(); goldHours = Number(a.getAttribute("data-gh")); goldData = null; render(); loadGold(); };
     });
   }
+  // Why the team farms what it farms (2026-12-02, player request): the farm choice's source and reason from the leader's
+  // live file, keys turned into game names.
+  function farmReason(f) {
+    if (!f || !f.source) return "";
+    var s = f.source, m;
+    if ((m = /^drop (S+)$/.exec(s))) s = "drop: " + itemName(m[1]);
+    else if (/^guide/.test(s)) s = "best XP spot";
+    else if (/^config/.test(s)) s = "set in Control (" + s + ")";
+    var why = String(f.why || "").replace(/^guide XP\/s (\d+)/, "$1 XP/s by the guide").replace(/([a-z][a-z0-9_]*)/g, function (k) { return names.monsters[k] ? monName(k) : k; });
+    return s + (why ? " · " + why : "");
+  }
   function overview(now) {
     var cs = characters();
     var leader = cs.filter(function (c) { return c.live && c.live.role === "leader"; })[0] || cs.filter(function (c) { return c.live && c.live.role !== "merchant"; })[0];
@@ -933,7 +944,8 @@
     var t = teamNumbers(cs);
     var banner = "<div class='banner'>" +
       "<div class='bfarm'>" + (m ? monPicture(m, 54) : "") + "<div><div class='tlabel'>" + (L0 && L0.event && L0.event.name ? "Event" : "Farming") + "</div>" +
-      "<div class='bname'>" + esc(farmKey ? monName(farmKey) : "–") + "</div><div class='muted small'>" + esc(L0 ? mapName(L0.map) + " · " + (L0.server || "") : "") + "</div></div></div>" +
+      "<div class='bname'>" + esc(farmKey ? monName(farmKey) : "–") + "</div><div class='muted small'>" + esc(L0 ? mapName(L0.map) + " · " + (L0.server || "") : "") + "</div>" +
+      (L0 && farmReason(L0.farm) ? "<div class='bwhy small'>" + esc(farmReason(L0.farm)) + "</div>" : "") + "</div></div>" +
       "<div class='tiles'>" + tile("Team XP/h", human(t.xph)) + tile("Chest gold/h", gp(t.gph)) + tile("Kills/h", human(t.kph)) +
       (report ? tile("Deaths", report.deaths && report.deaths.count ? "<span class='bad'>" + report.deaths.count + "</span>" : "<span class='ok'>0</span>") + tile("Errors", report.errors && report.errors.last ? "<span class='warn'>" + report.errors.caught + "</span>" : "<span class='ok'>0</span>") : "") +
       "</div></div>";

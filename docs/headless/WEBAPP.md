@@ -225,3 +225,5 @@ bank with a filter), **Market** (Ponty rounds, purchases, rated finds, sales int
 progress, chest gold/h, kills/h, merchant gold over 6 h - 7 days; the web server samples the state files every 5 min into
 `<caracAL>/web-history.jsonl`, kept 7 days). Charts are plain inline SVG. Checked at desktop and phone width (no sideways
 scroll). Tests: the three endpoints in `scripts/test-headless-run.mjs`.
+
+**Farm reason, 2026-12-02 (player request, v1.240.86):** the Overview banner shows under the farm target why the team farms it - the leader's live `farm.source` and `farm.why` (a drop: the item and its value against the XP spot; the guide: its XP/s; a config list: what it skipped and why), monster keys turned into names.

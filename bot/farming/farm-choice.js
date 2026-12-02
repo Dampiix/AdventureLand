@@ -361,6 +361,16 @@ module.exports = function install(tgt, deps) {
             }
             util.log("target", "farm target: " + next.monster + " (" + next.source + ")" + why, "yellow");
         }
+        // The standing reason for the web app's Overview (v1.240.86, player request 2026-12-02): a guide pick its XP/s, a
+        // config list the entries skipped before it and why.
+        if (/^guide/.test(next.source)) {
+            const x = guideXp(next.monster);
+            if (x != null) next.why = "guide XP/s " + x;
+        } else if (listed && list.indexOf(listed) > 0) {
+            next.why = "skipped " + list.slice(0, list.indexOf(listed)).map(function (m) {
+                return m + " (" + (tgt.crowdedUntil[m] > now ? "crowded" : tgt.recentDeath(m) ? "recent death" : "every spot taken") + ")";
+            }).join(", ");
+        }
         tgt.farm = next;
         return tgt.farm;
     }

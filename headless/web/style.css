@@ -250,3 +250,4 @@ main { max-width: 2400px; }
 .swc { display: inline-block; width: 40px; height: 40px; overflow: hidden; }
 .swc .slot { transform: scale(.8); transform-origin: top left; }
 .swc.miss { opacity: .32; }
+.bwhy { color: #c9b27a; margin-top: 3px; }
