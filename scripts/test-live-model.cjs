@@ -14,11 +14,12 @@ globalThis.G = {
         goo: { hp: 100, xp: 100 },
         cryptbat: { hp: 500, xp: 500 },
         phoenix: { hp: 160000, xp: 180000 },
+        squigtoad: { hp: 9600, xp: 32000, respawn: 120 },
     },
     maps: {
         desertland: { monsters: [{ type: "gscorpion", count: 6 }] },
         mforest: { monsters: [{ type: "dryad", count: 6 }] },
-        main: { monsters: [{ type: "goo", count: 9 }] },
+        main: { monsters: [{ type: "goo", count: 9 }, { type: "squigtoad", count: 2 }] },
         old_main: { ignore: true, monsters: [{ type: "goo", count: 10 }] },
         crypt: { instance: true, monsters: [{ type: "cryptbat", count: 4 }] },
     },
@@ -38,6 +39,9 @@ const g = out.monsters.gscorpion;
 
 check(out.leader === "VizPri" && out.teamDps === 4330 && out.goldm === 1.5 && out.baseGoldKnown, "team dps from the team's stats (attack x frequency), the leader's gold bonus");
 check(!out.monsters.phoenix && !out.monsters.cryptbat, "monsters without a reachable spawn (instance, none) are left out");
+const sq = out.monsters.squigtoad;
+check(sq.killsPerHour === 60 && sq.respawnLimited && sq.xpPerHour === 60 * 32000, "v1.240.81: 2 Squigtoads, 120 s respawn - at most 60 kills/h, marked respawn-limited (" + sq.killsPerHour + ")");
+check(!out.monsters.gscorpion.respawnLimited, "a spot with respawns left over (no respawn in the data): not respawn-limited");
 const kills = 3600 / (32000 / 4330 + 1.5);
 check(Math.abs(g.killsPerHour - Math.round(kills)) <= 1 && g.killsPerHour > 400 && g.killsPerHour < 420, "kills/h = 3600 / (HP / team dps + 1.5 s) (" + g.killsPerHour + ")");
 check(g.goldPerKill === Math.round((1 + 1.04 * 1661) * 1.412 * 1.5 * 0.9), "gold per kill: (1 + 1.04 x base gold) x 1.412 x gold bonus x 0.9 (" + g.goldPerKill + ")");

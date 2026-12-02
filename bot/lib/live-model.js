@@ -53,7 +53,13 @@ module.exports = function createLiveModel(config, util, opts) {
             // the map with the most base gold among the reachable ones
             const map = maps.slice().sort(function (a, b) { return (golds[b] || 0) - (golds[a] || 0); })[0];
             const base = golds[map] || null;
-            const kills = dps > 0 && def.hp ? 3600 / (def.hp / dps + KILL_EXTRA_S) : null;
+            // never more kills than the map's spawns give (v1.240.81, player report 2026-12-02: 2 Squigtoads with a 120 s
+            // respawn showed 1,189 kills/h - at most 60): count x 3600 / respawn over the map's spawn boxes
+            const spawnCap = (def.respawn > 0) ? ((G.maps[map] && G.maps[map].monsters) || []).reduce(function (s, p) {
+                return p && p.type === m ? s + (p.count || 1) * 3600 / def.respawn : s;
+            }, 0) : 0;
+            const byDamage = dps > 0 && def.hp ? 3600 / (def.hp / dps + KILL_EXTRA_S) : null;
+            const kills = byDamage && spawnCap > 0 ? Math.min(byDamage, spawnCap) : byDamage;
             const gpk = goldPerKill(base);
             let verdict = null, objection = null;
             try { verdict = t && t.teamVerdict ? t.teamVerdict(m) : null; } catch (e) { verdict = { ok: false, why: "check failed: " + util.errReason(e) }; }
@@ -66,6 +72,7 @@ module.exports = function createLiveModel(config, util, opts) {
                 killsPerHour: kills ? Math.round(kills) : null,
                 // a kill faster than the walk to the next target: walking and respawns decide, the numbers are an upper bound
                 walkLimited: !!(dps > 0 && def.hp && def.hp / dps < KILL_EXTRA_S),
+                respawnLimited: !!(byDamage && spawnCap > 0 && spawnCap < byDamage),
                 xpPerHour: kills && def.xp > 0 ? Math.round(kills * def.xp) : null,
                 goldPerKill: gpk ? Math.round(gpk) : null,
                 goldPerHour: kills && gpk ? Math.round(kills * gpk) : null,

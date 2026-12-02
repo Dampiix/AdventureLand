@@ -361,6 +361,7 @@
       (x.goldPerHour ? "<div><span class='gold'>" + (x.walkLimited ? "≤ " : "") + human(x.goldPerHour) + " gold/h</span></div>" : "") +
       (x.xpPerHour ? "<div>" + (x.walkLimited ? "≤ " : "") + human(x.xpPerHour) + " XP/h · " + human(x.killsPerHour) + " kills/h</div>" : "") +
       (x.walkLimited ? "<div class='muted' title='The team kills it faster than it walks to the next one: walking and respawns decide.'>walking-limited</div>" : "") +
+      (x.respawnLimited ? "<div class='warn' title='The map's spawns give fewer kills than the team could make: the numbers are capped at count x 3600 / respawn.'>respawn-limited</div>" : "") +
       (x.farmedMs ? "<div class='muted'>farmed " + dur(x.farmedMs) + "</div>" : "") + "</div>";
   }
   function shortWhy(w) { w = String(w || "not safe"); return w.length > 38 ? w.slice(0, 36) + "…" : w; }
