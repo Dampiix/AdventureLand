@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Viz Headless - status first (mockup)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#101317}
+a{color:#8fd3b6}a:hover{color:#b7ecd4}
+</style>
+</head>
+<body>
+<div style="box-sizing: border-box; max-width: 1280px; margin: 0 auto; padding: 20px 24px 32px; font-family: Inter, system-ui, sans-serif; color: #e9ece8; background: #101317; display: flex; flex-direction: column; gap: 18px">
+
+  <header style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px">
+    <div style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 18px; letter-spacing: .02em">VIZ HEADLESS</div>
+    <nav style="display: flex; flex-wrap: wrap; gap: 6px; font-size: 13px">
+      <a href="#" style="padding: 7px 12px; border-radius: 99px; background: #e9ece8; color: #101317; text-decoration: none; font-weight: 600">Overview</a>
+      <a href="#" style="padding: 7px 12px; border-radius: 99px; border: 1px solid #2b3138; color: #b9c0c8; text-decoration: none">Gear</a>
+      <a href="#" style="padding: 7px 12px; border-radius: 99px; border: 1px solid #2b3138; color: #b9c0c8; text-decoration: none">Merchant</a>
+      <a href="#" style="padding: 7px 12px; border-radius: 99px; border: 1px solid #2b3138; color: #b9c0c8; text-decoration: none">Market</a>
+      <a href="#" style="padding: 7px 12px; border-radius: 99px; border: 1px solid #2b3138; color: #b9c0c8; text-decoration: none">History</a>
+      <a href="#" style="padding: 7px 12px; border-radius: 99px; border: 1px solid #2b3138; color: #b9c0c8; text-decoration: none">Control</a>
+    </nav>
+  </header>
+
+  <section style="background: #172019; border: 1px solid #24402e; border-radius: 18px; padding: 22px 24px; display: flex; flex-wrap: wrap; gap: 20px; align-items: center; justify-content: space-between" aria-label="Status">
+    <div style="display: flex; gap: 16px; align-items: center; min-width: 0; flex: 1 1 420px">
+      <div style="width: 52px; height: 52px; border-radius: 50%; background: #2f8f5b; display: flex; align-items: center; justify-content: center; flex: 0 0 auto">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#e9ece8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>
+      </div>
+      <div style="min-width: 0">
+        <div style="font-family: 'Space Grotesk', sans-serif; font-size: 26px; font-weight: 700; line-height: 1.2">All good - the team farms Bats</div>
+        <div style="font-size: 14px; color: #a9b8ad; margin-top: 4px">Cave of Darkness · the 8-bat spot is ours · 47 min without a death or error</div>
+      </div>
+    </div>
+    <div style="display: flex; gap: 28px; flex-wrap: wrap">
+      <div><div style="font-size: 12px; color: #a9b8ad">XP per hour</div><div style="font-family: 'Space Grotesk', sans-serif; font-size: 28px; font-weight: 700">18.7M</div></div>
+      <div><div style="font-size: 12px; color: #a9b8ad">Gold per hour</div><div style="font-family: 'Space Grotesk', sans-serif; font-size: 28px; font-weight: 700; color: #f2c55c">822k</div></div>
+      <div><div style="font-size: 12px; color: #a9b8ad">Kills per hour</div><div style="font-family: 'Space Grotesk', sans-serif; font-size: 28px; font-weight: 700">261</div></div>
+    </div>
+  </section>
+
+  <section style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px" aria-label="Characters">
+    <div style="background: #171b20; border: 1px solid #262c33; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+      <div style="display: flex; justify-content: space-between; align-items: center"><div><div style="font-weight: 700; font-size: 16px">VizPri</div><div style="font-size: 12px; color: #8f98a3">Priest · leader</div></div><div style="font-family: 'Space Grotesk', sans-serif; font-size: 30px; font-weight: 700; color: #e8c35a">72</div></div>
+      <div><div style="display: flex; justify-content: space-between; font-size: 12px; color: #8f98a3"><span>to level 73</span><span>8 h 37 min</span></div><div style="height: 8px; border-radius: 4px; background: #262c33; margin-top: 5px"><div style="width: 89%; height: 100%; border-radius: 4px; background: #e8c35a"></div></div></div>
+      <div style="display: flex; justify-content: space-between; font-size: 13px"><span style="color: #8f98a3">XP/h</span><b>5.5M</b></div>
+      <div style="font-size: 13px; color: #a9b8ad">Healing the team · full HP and MP</div>
+    </div>
+    <div style="background: #171b20; border: 1px solid #262c33; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+      <div style="display: flex; justify-content: space-between; align-items: center"><div><div style="font-weight: 700; font-size: 16px">VizMage</div><div style="font-size: 12px; color: #8f98a3">Mage</div></div><div style="font-family: 'Space Grotesk', sans-serif; font-size: 30px; font-weight: 700; color: #7fa8f0">74</div></div>
+      <div><div style="display: flex; justify-content: space-between; font-size: 12px; color: #8f98a3"><span>to level 75</span><span>7 h 54 min</span></div><div style="height: 8px; border-radius: 4px; background: #262c33; margin-top: 5px"><div style="width: 92%; height: 100%; border-radius: 4px; background: #7fa8f0"></div></div></div>
+      <div style="display: flex; justify-content: space-between; font-size: 13px"><span style="color: #8f98a3">XP/h</span><b>6.5M</b></div>
+      <div style="font-size: 13px; color: #a9b8ad">Fighting · MP 97 %</div>
+    </div>
+    <div style="background: #171b20; border: 1px solid #262c33; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+      <div style="display: flex; justify-content: space-between; align-items: center"><div><div style="font-weight: 700; font-size: 16px">VizWar</div><div style="font-size: 12px; color: #8f98a3">Warrior · tank</div></div><div style="font-family: 'Space Grotesk', sans-serif; font-size: 30px; font-weight: 700; color: #ef8a7d">75</div></div>
+      <div><div style="display: flex; justify-content: space-between; font-size: 12px; color: #8f98a3"><span>to level 76</span><span>3.3 days</span></div><div style="height: 8px; border-radius: 4px; background: #262c33; margin-top: 5px"><div style="width: 30%; height: 100%; border-radius: 4px; background: #ef8a7d"></div></div></div>
+      <div style="display: flex; justify-content: space-between; font-size: 13px"><span style="color: #8f98a3">XP/h</span><b>6.7M</b></div>
+      <div style="font-size: 13px; color: #a9b8ad">Tanking with the Lolipops · MP 64 %</div>
+    </div>
+    <div style="background: #13191a; border: 1px solid #243233; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+      <div style="display: flex; justify-content: space-between; align-items: center"><div><div style="font-weight: 700; font-size: 16px">VizMerch</div><div style="font-size: 12px; color: #8f98a3">Merchant</div></div><div style="font-family: 'Space Grotesk', sans-serif; font-size: 30px; font-weight: 700; color: #64b8a8">59</div></div>
+      <div style="display: flex; justify-content: space-between; font-size: 13px"><span style="color: #8f98a3">Gold</span><b style="color: #f2c55c">385.8M</b></div>
+      <div style="display: flex; justify-content: space-between; font-size: 13px"><span style="color: #8f98a3">Can spend on gear</span><b>241M</b></div>
+      <div style="font-size: 13px; color: #a9b8ad">Ponty round over 12 servers</div>
+    </div>
+  </section>
+
+  <section style="background: #171b20; border: 1px solid #262c33; border-radius: 16px; padding: 16px 18px" aria-label="Timeline">
+    <div style="display: flex; justify-content: space-between; align-items: baseline"><div style="font-weight: 700">What happened</div><a href="#" style="font-size: 13px">everything</a></div>
+    <ol style="list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; font-size: 14px">
+      <li style="display: flex; gap: 14px; align-items: baseline"><span style="color: #6f7883; font-variant-numeric: tabular-nums; width: 44px">09:56</span><span style="padding: 2px 8px; border-radius: 6px; background: #2a2416; color: #f2c55c; font-size: 12px">loot</span><span>Bat chests keep coming - 822k gold in the last hour</span></li>
+      <li style="display: flex; gap: 14px; align-items: baseline"><span style="color: #6f7883; font-variant-numeric: tabular-nums; width: 44px">09:14</span><span style="padding: 2px 8px; border-radius: 6px; background: #1d2738; color: #9fbdf3; font-size: 12px">workshop</span><span>Fiery Blade reached +5 on the way to +8</span></li>
+      <li style="display: flex; gap: 14px; align-items: baseline"><span style="color: #6f7883; font-variant-numeric: tabular-nums; width: 44px">09:12</span><span style="padding: 2px 8px; border-radius: 6px; background: #1d2738; color: #9fbdf3; font-size: 12px">market</span><span>Bought Mittens +7 for 30.0M from a player's stand</span></li>
+      <li style="display: flex; gap: 14px; align-items: baseline"><span style="color: #6f7883; font-variant-numeric: tabular-nums; width: 44px">09:05</span><span style="padding: 2px 8px; border-radius: 6px; background: #23202d; color: #c9b5f2; font-size: 12px">event</span><span>Reindeer down - Candy Cane ×3, Ring of Intelligence</span></li>
+    </ol>
+  </section>
+</div>
+</body>
+</html>

@@ -26,7 +26,7 @@ import crypto from "node:crypto";
 import { collect, readStore } from "../../scripts/caracal-report.mjs";
 import * as steer from "./steer.mjs";
 import { itemSources } from "./drops.mjs";
-import { merchantView, marketView, readHistory, startHistory } from "./pages.mjs";
+import { merchantView, marketView, readHistory, startHistory, goldView } from "./pages.mjs";
 import { DIR, settings, isPrivate } from "../run.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -259,6 +259,7 @@ export function createServer(dir) {
             if (url.pathname === "/api/merchant") return send(200, "application/json; charset=utf-8", JSON.stringify(merchantView(dir, steer.repoConfig())));
             if (url.pathname === "/api/market") return send(200, "application/json; charset=utf-8", JSON.stringify(marketView(dir)));
             if (url.pathname === "/api/history") return send(200, "application/json; charset=utf-8", JSON.stringify({ now: Date.now(), samples: readHistory(dir, Math.min(168, Math.max(1, Number(url.searchParams.get("h")) || 24))) }));
+            if (url.pathname === "/api/gold") return send(200, "application/json; charset=utf-8", JSON.stringify(goldView(dir, steer.repoConfig(), Math.min(168, Math.max(1, Number(url.searchParams.get("h")) || 24)))));
             if (url.pathname === "/api/health") return send(200, "application/json; charset=utf-8", JSON.stringify({ ok: true, now: Date.now() }));
             return send(404, "text/plain; charset=utf-8", "not found");
         } catch (e) {

@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Viz Headless - clean table (mockup)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#f5f6f8}
+a{color:#2f62c9}a:hover{color:#1f4a9e}
+</style>
+</head>
+<body>
+<div style="box-sizing: border-box; max-width: 1280px; margin: 0 auto; padding: 20px 24px 32px; font-family: Inter, system-ui, sans-serif; color: #1b2030; background: #f5f6f8; display: flex; flex-direction: column; gap: 18px">
+
+  <header style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; border-bottom: 1px solid #e1e4ea; padding-bottom: 14px">
+    <div style="display: flex; align-items: baseline; gap: 12px">
+      <div style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 22px">Viz Headless</div>
+      <div style="font-size: 13px; color: #5d6577">EU IV · v1.240.79 · up 47 min</div>
+    </div>
+    <nav style="display: flex; flex-wrap: wrap; gap: 18px; font-size: 14px; font-weight: 500">
+      <a href="#" style="color: #1b2030; text-decoration: none; border-bottom: 2px solid #2f62c9; padding-bottom: 4px">Overview</a>
+      <a href="#" style="color: #5d6577; text-decoration: none">Gear</a>
+      <a href="#" style="color: #5d6577; text-decoration: none">Merchant</a>
+      <a href="#" style="color: #5d6577; text-decoration: none">Market</a>
+      <a href="#" style="color: #5d6577; text-decoration: none">History</a>
+      <a href="#" style="color: #5d6577; text-decoration: none">Control</a>
+    </nav>
+  </header>
+
+  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px">
+    <div style="background: #fff; border: 1px solid #e1e4ea; border-radius: 12px; padding: 14px 16px"><div style="font-size: 12px; color: #5d6577">Farming</div><div style="font-size: 24px; font-weight: 700; font-family: 'Space Grotesk', sans-serif">Bat</div><div style="font-size: 12px; color: #5d6577">Cave of Darkness · spot ours</div></div>
+    <div style="background: #fff; border: 1px solid #e1e4ea; border-radius: 12px; padding: 14px 16px"><div style="font-size: 12px; color: #5d6577">Team XP per hour</div><div style="font-size: 24px; font-weight: 700; font-family: 'Space Grotesk', sans-serif">18.7M</div><div style="font-size: 12px; color: #1f8a4c">steady over 1 h</div></div>
+    <div style="background: #fff; border: 1px solid #e1e4ea; border-radius: 12px; padding: 14px 16px"><div style="font-size: 12px; color: #5d6577">Chest gold per hour</div><div style="font-size: 24px; font-weight: 700; font-family: 'Space Grotesk', sans-serif; color: #a8670a">822k</div><div style="font-size: 12px; color: #5d6577">261 kills/h</div></div>
+    <div style="background: #fff; border: 1px solid #e1e4ea; border-radius: 12px; padding: 14px 16px"><div style="font-size: 12px; color: #5d6577">Merchant gold</div><div style="font-size: 24px; font-weight: 700; font-family: 'Space Grotesk', sans-serif; color: #a8670a">385.8M</div><div style="font-size: 12px; color: #5d6577">gear pot 241M · ladder 95M</div></div>
+    <div style="background: #fff; border: 1px solid #e1e4ea; border-radius: 12px; padding: 14px 16px"><div style="font-size: 12px; color: #5d6577">Problems</div><div style="font-size: 24px; font-weight: 700; font-family: 'Space Grotesk', sans-serif; color: #1f8a4c">None</div><div style="font-size: 12px; color: #5d6577">0 deaths · 0 errors</div></div>
+  </div>
+
+  <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start">
+    <section style="flex: 999 1 640px; min-width: 0; background: #fff; border: 1px solid #e1e4ea; border-radius: 12px; overflow-x: auto" aria-label="Characters">
+      <table style="width: 100%; border-collapse: collapse; font-size: 14px; min-width: 640px">
+        <thead>
+          <tr style="text-align: left; color: #5d6577; font-size: 12px">
+            <th style="padding: 12px 16px; font-weight: 500">Character</th>
+            <th style="padding: 12px 8px; font-weight: 500">Level</th>
+            <th style="padding: 12px 8px; font-weight: 500">XP/h</th>
+            <th style="padding: 12px 8px; font-weight: 500">Next level</th>
+            <th style="padding: 12px 8px; font-weight: 500">HP · MP</th>
+            <th style="padding: 12px 16px; font-weight: 500">Doing</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr style="border-top: 1px solid #eef0f3">
+            <td style="padding: 12px 16px"><div style="display: flex; align-items: center; gap: 10px"><span style="width: 10px; height: 10px; border-radius: 50%; background: #c99a1e"></span><div><b>VizPri</b><div style="font-size: 12px; color: #5d6577">priest · leader</div></div></div></td>
+            <td style="padding: 12px 8px; width: 150px"><div style="display: flex; justify-content: space-between; font-size: 13px"><b>72</b><span style="color: #5d6577">89 %</span></div><div style="height: 6px; border-radius: 3px; background: #eceef2; margin-top: 4px"><div style="width: 89%; height: 100%; border-radius: 3px; background: #7a5cd6"></div></div></td>
+            <td style="padding: 12px 8px">5.5M</td>
+            <td style="padding: 12px 8px">8 h 37 min</td>
+            <td style="padding: 12px 8px; width: 120px"><div style="height: 6px; border-radius: 3px; background: #f6e3e1"><div style="width: 100%; height: 100%; border-radius: 3px; background: #d4493b"></div></div><div style="height: 6px; border-radius: 3px; background: #e2eafb; margin-top: 4px"><div style="width: 100%; height: 100%; border-radius: 3px; background: #2f62c9"></div></div></td>
+            <td style="padding: 12px 16px"><span style="color: #1f8a4c">●</span> hit bat</td>
+          </tr>
+          <tr style="border-top: 1px solid #eef0f3">
+            <td style="padding: 12px 16px"><div style="display: flex; align-items: center; gap: 10px"><span style="width: 10px; height: 10px; border-radius: 50%; background: #2f62c9"></span><div><b>VizMage</b><div style="font-size: 12px; color: #5d6577">mage</div></div></div></td>
+            <td style="padding: 12px 8px"><div style="display: flex; justify-content: space-between; font-size: 13px"><b>74</b><span style="color: #5d6577">92 %</span></div><div style="height: 6px; border-radius: 3px; background: #eceef2; margin-top: 4px"><div style="width: 92%; height: 100%; border-radius: 3px; background: #7a5cd6"></div></div></td>
+            <td style="padding: 12px 8px">6.5M</td>
+            <td style="padding: 12px 8px">7 h 54 min</td>
+            <td style="padding: 12px 8px"><div style="height: 6px; border-radius: 3px; background: #f6e3e1"><div style="width: 100%; height: 100%; border-radius: 3px; background: #d4493b"></div></div><div style="height: 6px; border-radius: 3px; background: #e2eafb; margin-top: 4px"><div style="width: 97%; height: 100%; border-radius: 3px; background: #2f62c9"></div></div></td>
+            <td style="padding: 12px 16px"><span style="color: #1f8a4c">●</span> hit bat</td>
+          </tr>
+          <tr style="border-top: 1px solid #eef0f3">
+            <td style="padding: 12px 16px"><div style="display: flex; align-items: center; gap: 10px"><span style="width: 10px; height: 10px; border-radius: 50%; background: #d4493b"></span><div><b>VizWar</b><div style="font-size: 12px; color: #5d6577">warrior</div></div></div></td>
+            <td style="padding: 12px 8px"><div style="display: flex; justify-content: space-between; font-size: 13px"><b>75</b><span style="color: #5d6577">30 %</span></div><div style="height: 6px; border-radius: 3px; background: #eceef2; margin-top: 4px"><div style="width: 30%; height: 100%; border-radius: 3px; background: #7a5cd6"></div></div></td>
+            <td style="padding: 12px 8px">6.7M</td>
+            <td style="padding: 12px 8px">3.3 days</td>
+            <td style="padding: 12px 8px"><div style="height: 6px; border-radius: 3px; background: #f6e3e1"><div style="width: 99.8%; height: 100%; border-radius: 3px; background: #d4493b"></div></div><div style="height: 6px; border-radius: 3px; background: #e2eafb; margin-top: 4px"><div style="width: 64%; height: 100%; border-radius: 3px; background: #2f62c9"></div></div></td>
+            <td style="padding: 12px 16px"><span style="color: #1f8a4c">●</span> hit bat · Lolipops on</td>
+          </tr>
+          <tr style="border-top: 1px solid #eef0f3; background: #fafbfc">
+            <td style="padding: 12px 16px"><div style="display: flex; align-items: center; gap: 10px"><span style="width: 10px; height: 10px; border-radius: 50%; background: #2a8f7f"></span><div><b>VizMerch</b><div style="font-size: 12px; color: #5d6577">merchant</div></div></div></td>
+            <td style="padding: 12px 8px"><b style="font-size: 13px">59</b></td>
+            <td style="padding: 12px 8px; color: #5d6577">–</td>
+            <td style="padding: 12px 8px; color: #5d6577">–</td>
+            <td style="padding: 12px 8px; color: #5d6577">–</td>
+            <td style="padding: 12px 16px"><span style="color: #a8670a">●</span> Ponty round · Town</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <aside style="flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 12px" aria-label="Activity">
+      <div style="background: #fff; border: 1px solid #e1e4ea; border-radius: 12px; padding: 14px 16px">
+        <div style="font-weight: 600; font-size: 14px">Merchant is working on</div>
+        <ul style="margin: 8px 0 0; padding-left: 18px; font-size: 13px; line-height: 1.7; color: #2c3345">
+          <li>Mittens +8 for VizWar</li>
+          <li>Loaded Die +2 for VizWar, VizMage</li>
+          <li>Amulet of Intelligence +4 for VizMage, VizPri</li>
+          <li>Fiery Blade +8 ×2 for VizWar (essence)</li>
+        </ul>
+      </div>
+      <div style="background: #fff; border: 1px solid #e1e4ea; border-radius: 12px; padding: 14px 16px">
+        <div style="display: flex; justify-content: space-between"><div style="font-weight: 600; font-size: 14px">Latest</div><a href="#" style="font-size: 13px">all</a></div>
+        <ul style="list-style: none; margin: 8px 0 0; padding: 0; font-size: 13px; display: flex; flex-direction: column; gap: 8px">
+          <li><span style="color: #8a91a1">09:56</span> Bat chest · <span style="color: #a8670a">895 gold</span></li>
+          <li><span style="color: #8a91a1">09:14</span> Fiery Blade +5</li>
+          <li><span style="color: #8a91a1">09:12</span> Bought Mittens +7 · <span style="color: #a8670a">30.0M</span></li>
+          <li><span style="color: #8a91a1">09:05</span> Reindeer: Candy Cane ×3, Ring of Intelligence</li>
+        </ul>
+      </div>
+    </aside>
+  </div>
+</div>
+</body>
+</html>

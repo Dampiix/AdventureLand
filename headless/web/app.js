@@ -46,8 +46,12 @@
     var kind = names.icons && names.icons.kinds[i.name];
     var high = (kind === "u" && i.level > 8) || (kind === "c" && i.level > 4);
     var icon = names.icons && names.icons.skins[i.name] ? sprite(names.icons.skins[i.name], 40) : "<div class='noicon'>" + esc(itemName(i.name).slice(0, 6)) + "</div>";
+    var lab = i.level;
+    if (kind === "u") lab = { 10: "X", 11: "Y", 12: "Z" }[i.level] || i.level;
+    if (kind === "c") lab = { 5: "V", 6: "S", 7: "R" }[i.level] || i.level;
+    var lcls = kind === "u" && i.level >= 8 ? " u" + Math.min(i.level, 12) : kind === "c" && i.level >= 4 ? " c" + Math.min(i.level, 7) : "";
     return "<div class='slot" + (high ? " high" : "") + "' data-label='" + esc(cellLabel(i)) + "' title='" + esc(cellLabel(i)) + "'>" + icon +
-      (i.level ? "<span class='lvl'>" + i.level + "</span>" : "") + (i.q > 1 ? "<span class='qty'>" + human(i.q) + "</span>" : "") +
+      (i.level ? "<span class='lvl" + lcls + "'>" + lab + "</span>" : "") + (i.q > 1 ? "<span class='qty'>" + human(i.q) + "</span>" : "") +
       (i.l ? "<span class='lock'>🔒</span>" : "") + "</div>";
   }
 
@@ -842,6 +846,61 @@
     });
     return t;
   }
+  // ---- the overview (player request 2026-12-02): every character as the game's character sheet - bars, stats and the gear
+  // grid at a glance - then the gold balance over time ----
+  var goldData = null, goldHours = 24;
+  function statRow(a, av, b, bv) {
+    return "<div class='gsr'><span>" + esc(a) + "</span><b>" + av + "</b></div><div class='gsr'><span>" + esc(b) + "</span><b>" + bv + "</b></div>";
+  }
+  var pctOf = function (m) { return m == null ? "–" : "~" + Math.round((m - 1) * 100) + "%"; };
+  var num = function (v, d) { return v == null || !isFinite(v) ? "–" : (d ? Number(v).toFixed(d) : Math.round(v).toLocaleString("en-US")); };
+  function gbar(cls, a, b, text) {
+    return "<div class='gbar " + cls + "'><div style='width:" + pct(a, b).toFixed(1) + "%'></div><span class='gbl'>" + esc(cls.toUpperCase()) + "</span><span class='gbr'>" + esc(text) + "</span></div>";
+  }
+  function charPanel(c, now) {
+    var L = c.live, R = c.run, s = state(c, now);
+    var ctype = (L && L.ctype) || "";
+    var head = "<div class='gphead'><span class='gpcls' style='color:" + ccol(ctype) + "'>" + esc(ctype || "?") + "</span> <b>" + esc(c.name) + "</b>" +
+      (L ? " <span class='muted'>lvl " + L.level + (L.age != null ? " · age " + L.age : "") + "</span>" : "") +
+      "<span class='gpright'>" + (L && L.manual ? "<span class='pill manual'>manual</span>" : "") + "<span class='pill'>" + esc((L && L.role) || (R && R.role) || "?") + "</span><span class='dot bg-" + s.cls + "' title='heartbeat " + (s.age == null ? "–" : ago(s.age)) + " ago'></span></span></div>";
+    if (!L) return "<div class='gpanel'>" + head + "<div class='muted small'>no state file yet" + (R && R.beatAt ? " · heartbeat " + ago(now - R.beatAt) : "") + "</div></div>";
+    var bars = gbar("hp", L.hp, L.max_hp, num(L.hp) + " / " + num(L.max_hp)) + gbar("mp", L.mp, L.max_mp, num(L.mp) + " / " + num(L.max_mp)) +
+      gbar("xp", L.xp, L.max_xp, human(L.xp) + " / " + human(L.max_xp) + " · " + pct(L.xp, L.max_xp).toFixed(1) + " %");
+    var st = L.stats || {};
+    var stats = L.role === "merchant"
+      ? "<div class='gstats'>" + statRow("Gold", "<span class='gold'>" + human(L.gold) + "</span>", "Map", esc(mapName(L.map))) + statRow("Speed", num(st.speed), "Goldm", "<span class='gold'>" + pctOf(st.goldm) + "</span>") + "</div>"
+      : "<div class='gstats'>" +
+        statRow("ATK", num(st.attack), ctype === "priest" ? "Heal" : "Range", ctype === "priest" ? num(st.heal) : num(st.range)) +
+        statRow("Armor", num(st.armor), "Res", num(st.resistance)) +
+        statRow("Speed", num(st.speed), "Freq", num(st.frequency, 2)) +
+        statRow("Luck", "<span class='ok'>" + pctOf(st.luck) + "</span>", "Goldm", "<span class='gold'>" + pctOf(st.goldm) + "</span>") +
+        statRow("XP/h", human(L.xpPerHour), "Level-up", dur(L.levelUpInMs)) +
+        statRow("Gold", "<span class='gold'>" + human(L.gold) + "</span>", "Crit", st.crit != null ? num(st.crit, 1) + " %" : "–") + "</div>";
+    var slots = L.slots || {};
+    var gear = "<div class='ggrid'>" + GEAR_ROWS.map(function (r) {
+      return r.map(function (k) { return cell(slots[k] || null, SHADES[k]); }).join("");
+    }).join("") + "</div>";
+    var doing = "<div class='gdoing'>" + (s.dead ? "<span class='bad'>DEAD</span> " : "") + esc(L.status || "") +
+      (doingText(L) ? "<div class='muted'>" + esc(doingText(L)) + "</div>" : "") + "<div class='muted'>" + esc(mapName(L.map)) + " · " + esc(L.server || "") + "</div></div>";
+    // gear and stats side by side (2026-12-02: "use the whole width"), stacked when the panel is narrow
+    return "<div class='gpanel' style='--cc:" + ccol(ctype) + "'><a class='gplink' href='#/c/" + encodeURIComponent(c.name) + "'>" + head + "</a>" + bars +
+      "<div class='gbody'>" + gear + stats + "</div>" + doing + "</div>";
+  }
+  function goldChart() {
+    var pick = "<span class='gpick'>" + [24, 72, 168].map(function (h) { return "<a href='#' data-gh='" + h + "'" + (h === goldHours ? " class='on'" : "") + ">" + (h < 48 ? h + " h" : h / 24 + " d") + "</a>"; }).join("") + "</span>";
+    var body = !goldData ? "<div class='muted small chartempty'>loading…</div>" : lineChart([
+      { name: "merchant", color: CLASS_COLOR.merchant, points: goldData.merchant },
+      { name: "all characters", color: "#f0c24a", points: goldData.total },
+    ]);
+    return "<section><h3 class='hrow2'><span>Gold balance</span>" + pick + "</h3><div class='card'>" + body +
+      "<div class='muted small'>The merchant's own samples (every 10 min, its last 24 h) and, since 2026-12-02, every character every 5 min. Bank gold is not counted.</div></div></section>";
+  }
+  function loadGold() { getJson("/api/gold?h=" + goldHours).then(function (g) { goldData = g; render(); }).catch(function () { /* chart waits */ }); }
+  function wireOverview() {
+    document.querySelectorAll("#page [data-gh]").forEach(function (a) {
+      a.onclick = function (e) { e.preventDefault(); goldHours = Number(a.getAttribute("data-gh")); goldData = null; render(); loadGold(); };
+    });
+  }
   function overview(now) {
     var cs = characters();
     var leader = cs.filter(function (c) { return c.live && c.live.role === "leader"; })[0] || cs.filter(function (c) { return c.live && c.live.role !== "merchant"; })[0];
@@ -849,37 +908,14 @@
     var farmKey = L0 && ((L0.event && (L0.event.monster || L0.event.name)) || (L0.farm && L0.farm.monster));
     var m = farmKey && monsters ? monsters[farmKey] : null;
     var t = teamNumbers(cs);
-    var merchC = cs.filter(function (c) { return c.live && c.live.role === "merchant"; })[0];
     var banner = "<div class='banner'>" +
-      "<div class='bfarm'>" + (m ? monPicture(m, 64) : "<div class='mpic none'></div>") + "<div><div class='tlabel'>" + (L0 && L0.event && L0.event.name ? "Event" : "Farming") + "</div>" +
-      "<div class='bname'>" + esc(farmKey ? monName(farmKey) : "–") + "</div><div class='muted small'>" + esc(L0 ? mapName(L0.map) + " · " + (L0.server || "") : "") + "</div>" +
-      (L0 && L0.goal && L0.goal.kind ? "<div class='muted small'>team goal: " + esc(L0.goal.kind + (L0.goal.name ? " " + monName(L0.goal.name) : "")) + "</div>" : "") + "</div></div>" +
-      "<div class='tiles'>" + tile("Team XP/h", human(t.xph)) + tile("Team chest gold/h", gp(t.gph)) + tile("Kills/h", human(t.kph)) +
-      tile("Merchant gold", merchC ? gp(merchC.live.gold) : "–") +
+      "<div class='bfarm'>" + (m ? monPicture(m, 54) : "") + "<div><div class='tlabel'>" + (L0 && L0.event && L0.event.name ? "Event" : "Farming") + "</div>" +
+      "<div class='bname'>" + esc(farmKey ? monName(farmKey) : "–") + "</div><div class='muted small'>" + esc(L0 ? mapName(L0.map) + " · " + (L0.server || "") : "") + "</div></div></div>" +
+      "<div class='tiles'>" + tile("Team XP/h", human(t.xph)) + tile("Chest gold/h", gp(t.gph)) + tile("Kills/h", human(t.kph)) +
       (report ? tile("Deaths", report.deaths && report.deaths.count ? "<span class='bad'>" + report.deaths.count + "</span>" : "<span class='ok'>0</span>") + tile("Errors", report.errors && report.errors.last ? "<span class='warn'>" + report.errors.caught + "</span>" : "<span class='ok'>0</span>") : "") +
       "</div></div>";
-    var html = "<div class='grid cards'>" + cs.map(function (c) {
-      var L = c.live, R = c.run, s = state(c, now);
-      var ctype = (L && L.ctype) || "";
-      var head = "<div class='chead'><div class='cav' style='background:" + ccol(ctype) + "'>" + esc((ctype || "?").slice(0, 1).toUpperCase()) + "</div><div class='cname'><b>" + esc(c.name) + "</b>" +
-        "<div class='muted small'>" + esc(ctype) + (L ? " · lvl " + L.level : "") + "</div></div><div class='cright'>" + (L && L.manual ? "<span class='pill manual'>manual</span>" : "") +
-        "<span class='pill'>" + esc((L && L.role) || (R && R.role) || "?") + "</span><span class='dot bg-" + s.cls + "' title='heartbeat'></span></div></div>";
-      if (!L) return "<div class='card ccard' style='--cc:" + ccol(ctype) + "'>" + head + "<div class='muted small'>no state file yet" + (R && R.beatAt ? " · heartbeat " + ago(now - R.beatAt) : "") + "</div></div>";
-      var hands = ["mainhand", "offhand"].map(function (k) { var i = (L.slots || {})[k]; return i && i.name && names.icons && names.icons.skins[i.name] ? "<span class='hand' title='" + esc(itemText(i)) + "'>" + sprite(names.icons.skins[i.name], 26) + (i.level ? "<span class='hl'>" + i.level + "</span>" : "") + "</span>" : ""; }).join("");
-      var stats = L.role === "merchant"
-        ? "<div class='mini'>" + tile("Gold", gp(L.gold)) + tile("Map", esc(mapName(L.map))) + "</div>"
-        : "<div class='mini'>" + tile("XP/h", human(L.xpPerHour)) + tile("Level-up", dur(L.levelUpInMs)) + tile("Gold", gp(L.gold)) + "</div>";
-      var bars = bar("xp", L.xp, L.max_xp, pct(L.xp, L.max_xp).toFixed(1) + " % XP") + bar("hp", L.hp, L.max_hp, "HP " + human(L.hp) + " / " + human(L.max_hp)) + bar("mp", L.mp, L.max_mp, "MP " + human(L.mp) + " / " + human(L.max_mp));
-      var doing = "<div class='doing'>" + (s.dead ? "<span class='bad'>DEAD</span> " : "") + "<span class='hands'>" + hands + "</span>" + esc(L.status || "") + (doingText(L) ? "<div class='muted'>" + esc(doingText(L)) + "</div>" : "") + "</div>";
-      var r = R && R.restarts, rs = [];
-      if (r) { if (r.hops) rs.push(r.hops + " hops"); if (r.unplanned) rs.push("<span class='bad'>" + r.unplanned + " unplanned</span>"); }
-      var foot = "<div class='muted small cfoot'>" + esc(mapName(L.map)) + " · " + esc(L.server || "") + " · updated " + (s.age == null ? "–" : ago(s.age)) + " ago" + (rs.length ? " · " + rs.join(", ") : "") + "</div>";
-      return "<a class='card ccard' style='--cc:" + ccol(ctype) + "' href='#/c/" + encodeURIComponent(c.name) + "'>" + head + stats + bars + doing + foot + "</a>";
-    }).join("") + "</div>";
-    var split = cs.filter(function (c) { return c.live && c.live.chests && c.live.chests.gold > 0; });
-    var tot = split.reduce(function (a, c) { return a + c.live.chests.gold; }, 0);
-    var share = split.length ? "<div class='muted small' style='margin-top:6px'>Chest gold share: " + split.map(function (c) { return esc(c.name.replace(/^Viz/, "")) + " " + Math.round(c.live.chests.gold / Math.max(1, tot) * 100) + " %"; }).join(" · ") + "</div>" : "";
-    return banner + share + html + latestDrops(8, "");
+    var panels = "<div class='gpanels'>" + cs.map(function (c) { return charPanel(c, now); }).join("") + "</div>";
+    return banner + panels + "<div id='picked' class='picked muted small'>Tap an item for its name.</div>" + goldChart() + latestDrops(8, "");
   }
 
   // ---- Merchant ----
@@ -973,7 +1009,7 @@
     if (p === "merchant") loadMerchant();
     if (p === "market") loadMarket();
     if (p === "history") loadHistory();
-    if (p === "overview") loadMonsters();
+    if (p === "overview") { loadMonsters(); loadGold(); }
   }
 
   // ---- routing and refresh ----
@@ -1007,6 +1043,7 @@
     if (r.page === "gear" && !busy) wireGear();
     if (r.page === "merchant" && !busy) wireMerchant();
     if (r.page === "history" && !busy) wireHistory();
+    if (r.page === "overview" && !busy) wireOverview();
     forceRender = false;
     if (r.page === "drops") {
       var sel = document.getElementById("f-who"), inp = document.getElementById("f-text");

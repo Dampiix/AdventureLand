@@ -194,3 +194,40 @@ table.srcs tr.off td { opacity: .5; }
 nav { overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; }
 .chart .ccut { fill: var(--text); font-weight: 600; }
 @media (max-width: 600px) { .card:has(> table.srcs) { overflow-x: auto; } table.srcs .ichipwrap { white-space: nowrap; } .mini .tvalue { font-size: 13px; } }
+
+/* Overview as the game's character sheet (2026-12-02) */
+.gpanels { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(296px, 100%), 1fr)); gap: 12px; }
+.gpanel { background: #0b0d10; color: #e8e8e8; border: 3px solid #4a4f58; border-radius: 4px; padding: 10px; display: flex; flex-direction: column; gap: 8px; min-width: 0; font-variant-numeric: tabular-nums; }
+.gplink { color: inherit; text-decoration: none; }
+.gphead { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 14px; }
+.gpcls { font-weight: 700; }
+.gpright { margin-left: auto; display: inline-flex; gap: 6px; align-items: center; }
+.gpright .dot { margin: 0; }
+.gpanel .muted { color: #9aa1ad; }
+.gbar { position: relative; height: 24px; background: #1b1e24; border: 2px solid #3a3f48; overflow: hidden; }
+.gbar > div { height: 100%; }
+.gbar.hp > div { background: #c8332c; } .gbar.mp > div { background: #2f6fdb; } .gbar.xp > div { background: #2e8b2e; }
+.gbl, .gbr { position: absolute; top: 0; line-height: 20px; font-size: 13px; color: #fff; text-shadow: 1px 1px 0 #000; }
+.gbl { left: 8px; font-weight: 700; } .gbr { right: 8px; }
+.gstats { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 16px; border: 2px solid #3a3f48; padding: 8px 10px; font-size: 13px; }
+.gsr { display: flex; justify-content: space-between; gap: 8px; min-width: 0; }
+.gsr span { color: #b8bec8; } .gsr b { font-weight: 600; text-align: right; }
+.gpanel .gold { color: #f0c24a; } .gpanel .ok { color: #3ccf7c; }
+.gtitle { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: #9aa1ad; }
+.ggrid { display: grid; grid-template-columns: repeat(4, 54px); gap: 0; justify-content: start; background: #000; border: 3px solid #7d7d7d; width: max-content; padding: 4px; }
+.ggrid .slot { width: 54px; height: 54px; box-sizing: border-box; }
+.gdoing { font-size: 13px; overflow-wrap: anywhere; }
+.slot .lvl.u8, .slot .lvl.c4 { color: #FFC949; } .slot .lvl.u9 { color: #E64D31; } .slot .lvl.u10, .slot .lvl.u11, .slot .lvl.u12, .slot .lvl.c5 { color: #B753C7; }
+.slot .lvl.c6 { color: #FC2F72; } .slot .lvl.c7 { color: #D71D41; }
+.hrow2 { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.gpick { display: inline-flex; gap: 4px; font-size: 12px; font-weight: 400; }
+.gpick a { padding: 3px 9px; border: 1px solid var(--line); border-radius: 99px; color: var(--muted); }
+.gpick a.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+/* the whole width (2026-12-02) */
+main { max-width: 2400px; }
+.gpanels { grid-template-columns: repeat(auto-fill, minmax(min(440px, 100%), 1fr)); }
+.gbody { display: flex; flex-wrap: wrap; gap: 10px; align-items: stretch; }
+.gbody .ggrid { flex: 0 0 auto; }
+.gbody .gstats { flex: 1 1 170px; grid-template-columns: 1fr; align-content: start; gap: 4px; }
+.banner .tiles { max-width: 900px; }

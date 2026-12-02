@@ -149,6 +149,11 @@ module.exports = function createLive(config, util, opts) {
             drops: drops.slice().reverse(),
             // count: chests we opened; gold: our own gold from all chests (the team's = the sum over its fighters)
             chests: { count: hourOpened.length, gold: hourGold.reduce(function (s, o) { return s + o[1]; }, 0), spanMs: span },
+            // the character sheet's numbers (the web app's Overview panel, 2026-12-02)
+            stats: { attack: character.attack, heal: character.heal, armor: character.armor, resistance: character.resistance,
+                speed: character.speed, frequency: character.frequency, luck: character.luckm, goldm: character.goldm, xpm: character.xpm,
+                crit: character.crit, critdamage: character.critdamage, evasion: character.evasion, range: character.range },
+            age: character.age, skin: character.skin,
             journal: journal(),
         };
     }

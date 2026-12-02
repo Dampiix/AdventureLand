@@ -124,6 +124,23 @@ export function sampleNow(dir, readLive) {
     appendFileSync(path.join(dir, HISTORY), JSON.stringify(s) + "\n");
     return s;
 }
+// Gold over time: the workshop's own merchant samples (every 10 min, 24 h) and the History samples (every character).
+export function goldView(dir, cfg, hours) {
+    const st = readStore(dir);
+    const merch = (cfg.account && cfg.account.merchant) || "VizMerch";
+    const since = Date.now() - (hours || 24) * 3600 * 1000;
+    const income = st["workshop_income:" + merch] || {};
+    const merchant = (income.samples || []).filter((s) => s.t >= since).map((s) => [s.t, s.gold]);
+    const total = [];
+    readHistory(dir, hours).forEach((s) => {
+        let sum = 0;
+        Object.keys(s.chars).forEach((n) => { sum += s.chars[n].gold || 0; });
+        total.push([s.t, sum]);
+        if (s.chars[merch]) merchant.push([s.t, s.chars[merch].gold]);
+    });
+    merchant.sort((a, b) => a[0] - b[0]);
+    return { now: Date.now(), merchant, total };
+}
 export function readHistory(dir, hours) {
     const f = path.join(dir, HISTORY);
     if (!existsSync(f)) return [];
