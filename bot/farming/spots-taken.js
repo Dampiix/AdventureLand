@@ -64,12 +64,28 @@ module.exports = function install(tgt, deps) {
             util.log("target", "spot " + s.map + " " + s.x + "," + s.y + " is free again", "green");
         });
     }
+    // Spots this check never judges (v1.240.79, player report 2026-12-02: the Reindeer event - 8 players on it, "0 % of the
+    // 1/h we make alone", marked taken 12 s before it died with our share of the loot): a cooperative monster (everyone who
+    // takes part gets credit - others help), an event or boss goal, and a monster whose respawns give less than one kill in
+    // the share window (no rate to measure - with or without others).
+    function notJudged(s) {
+        const m = (typeof G !== "undefined" && G.monsters && G.monsters[s.type]) || {};
+        if (m.cooperative) return "cooperative";
+        if (tgt.farm && /^event /.test(tgt.farm.source || "")) return "event";
+        let ev = null;
+        try { ev = deps.events && deps.events.current ? deps.events.current() : null; } catch (e) { ev = null; }
+        if (ev) return "event";
+        const windowS = (cfg.shareWindowMs || 3 * 60 * 1000) / 1000;
+        if (!(m.respawn > 0) || (s.count || 1) * windowS / m.respawn < 1) return "respawn";
+        return null;
+    }
     function checkOccupied() {
         releaseFreedSpots();
         const s = tgt.lastSpot;
         // Only the spot of our current farm target (2026-11-20): a spot remembered from an earlier
         // target was marked taken while we stood next to it with the leader, and blocked it later.
         if (!s || !tgt.farm || tgt.farm.any || s.type !== tgt.farm.monster) return;
+        if (notJudged(s)) return;
         if (character.map !== s.map || tgt.occupiedUntil[spotKey(s)] > Date.now()) return;
         if (Math.hypot(character.real_x - s.x, character.real_y - s.y) > 400) return; // judged on the spot only
         // Only players who stay: merchants never count, and a fighter must be seen on the spot

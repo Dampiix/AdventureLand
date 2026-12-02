@@ -14,13 +14,15 @@ globalThis.set = () => true;
 globalThis.character = { name: "VizPri", map: "cave", real_x: 1202, real_y: -782, attack: 1000, frequency: 1 };
 globalThis.parent = { entities: {}, __botKills: [] };
 globalThis.G = {
-    monsters: { bat: { hp: 9600, respawn: 12 }, gscorpion: { hp: 36000, respawn: 12 } },
+    monsters: { bat: { hp: 9600, respawn: 12 }, gscorpion: { hp: 36000, respawn: 12 }, rudolph: { hp: 4000000, respawn: 3600, cooperative: true },
+        slowboss: { hp: 500000, respawn: 1200 } },
     maps: {
         cave: { monsters: [
             { type: "bat", count: 8, boundary: [1018, -940, 1385, -624] }, // the spot we stand on: 1202,-782
             { type: "bat", count: 7, boundary: [182, -1282, 465, -932] },
         ] },
         desertland: { monsters: [{ type: "gscorpion", count: 5, boundary: [300, -1500, 500, -1300] }] },
+        winterland: { monsters: [{ type: "rudolph", count: 1, boundary: [1175, -1562, 1175, -1562] }, { type: "slowboss", count: 1, boundary: [100, 100, 100, 100] }] },
     },
 };
 function fresh(rel) {
@@ -104,6 +106,32 @@ const t2 = { occupiedUntil: {}, strongSpotUntil: {}, busyLog: [[NOW - 60000, tru
 strong(t2, { config: { targeting: cfg, cavalry: {}, characters: ours }, util, teamStats: { teamStats: () => [{ attack: 90000, frequency: 1 }] } });
 check(t2.killRate({ map: "desertland", x: 400, y: -1400, type: "gscorpion", count: 5 }).expected === 1500, "expected kills capped by respawns: 5 x 3600 / 12 s = 1500/h");
 check(t2.killRate({ map: "cave", x: 1202, y: -782, type: "bat", count: 8 }).kills === 1, "our kills only: the spot's monster, since we arrived, not the other player's");
+
+// v1.240.79 (player report 2026-12-02): the Reindeer event - cooperative, 8 players on it, our kills 0/h - is never judged
+function strangers(x, y) {
+    parent.entities = {};
+    ["PriSos", "Pri2Sos", "RogSos", "Beglitank", "earthMag", "Begliado", "BegHeal", "Inlee"].forEach((n, i) => { parent.entities[n] = { type: "character", name: n, ctype: "priest", real_x: x + i, real_y: y }; });
+}
+parent.__botKills = [];
+character.map = "winterland"; character.real_x = 1175; character.real_y = -1562;
+tgt = setup();
+tgt.farm = { monster: "rudolph", dest: "rudolph", source: "event rudolph" };
+tgt.spotFor("rudolph", "winterland");
+strangers(1150, -1560);
+tgt.checkOccupied(); farm(tgt, 150000, 0); tgt.checkOccupied();
+check(!(tgt.occupiedUntil["winterland:1175:-1562"] > NOW) && !(tgt.crowdedUntil.rudolph > NOW), "the Reindeer event with 8 players on it: never marked taken (event, cooperative)");
+tgt = setup();
+tgt.farm = { monster: "rudolph", source: "guide" };
+tgt.spotFor("rudolph", "winterland");
+tgt.checkOccupied(); farm(tgt, 150000, 0); tgt.checkOccupied();
+check(!(tgt.occupiedUntil["winterland:1175:-1562"] > NOW), "the Reindeer as a farm target (no event): cooperative - others help, never taken");
+tgt = setup();
+tgt.farm = { monster: "slowboss", source: "guide" };
+tgt.spotFor("slowboss", "winterland");
+strangers(100, 100);
+character.real_x = 100; character.real_y = 100;
+tgt.checkOccupied(); farm(tgt, 150000, 0); tgt.checkOccupied();
+check(!(tgt.occupiedUntil["winterland:100:100"] > NOW), "one spawn every 20 min: less than one kill in the 3-min window - no rate to judge, not taken");
 
 console.log(failed ? failed + " FAILED" : "all passed");
 process.exit(failed ? 1 : 0);
