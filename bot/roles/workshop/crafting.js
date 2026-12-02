@@ -47,6 +47,20 @@ module.exports = function install(wks, deps) {
         return n;
     }
 
+    // Stackable loot the fighters carry for us (their "held" reports of the last 10 min, v1.240.87).
+    function heldByFighters(name) {
+        const now = Date.now();
+        return Object.keys(wks.fighterHeld || {}).reduce(function (n, f) {
+            const h = wks.fighterHeld[f];
+            return n + (h && now - h.at < 10 * 60 * 1000 && h.held ? h.held[name] || 0 : 0);
+        }, 0);
+    }
+    // What counts as held when we report what is still to farm: bag + bank, and for stackables the fighters' loot on its
+    // way to us (v1.240.87: the team farmed Hawks with all 20 feathers in hand). Not for crafting - that needs them here.
+    function farmCount(name, level) {
+        return ingredientCount(name, level) + (stackable(name) ? heldByFighters(name) : 0);
+    }
+
     // Get `q` of an ingredient into the bag (one stack for stackables).
     async function gatherIngredient(name, q, level) {
         if (stackable(name)) {
@@ -184,6 +198,8 @@ module.exports = function install(wks, deps) {
         crafterOf: crafterOf,
         stackable: stackable,
         ingredientCount: ingredientCount,
+        heldByFighters: heldByFighters,
+        farmCount: farmCount,
         gatherIngredient: gatherIngredient,
         materialHold: materialHold,
         ingredientBuildable: ingredientBuildable,

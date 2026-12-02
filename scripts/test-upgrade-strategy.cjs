@@ -195,7 +195,7 @@ check(pick(workshop({ dropBasis: { goldH: 3000000 } }), "gstaff", 4) === "scroll
     const v = workshop({ bankSnapshot: { at: 1, items: [] }, nextValueAt: 0, fighterValues: {}, valueCache: {},
         fighters: () => ["VizWar"], wishList: () => [], ladderHunts: () => [{ name: "fierygloves", level: 4, gain: 2.9 }],
         goalBudget: () => ({ hours: 24, fighters: 24000000, earned: 0 }), unlockedCopies: () => [], shortages: {},
-        ingredientCount: (n) => (n === "feather0" ? 10 : n === "essenceoffire" ? 683 : 0), dropTimes: { feather0: 328 }, dropCosts: { feather0: 0 },
+        ingredientCount: (n) => (n === "feather0" ? 10 : n === "essenceoffire" ? 683 : 0), farmCount: (n) => (n === "feather0" ? 10 : n === "essenceoffire" ? 683 : 0), dropTimes: { feather0: 328 }, dropCosts: { feather0: 0 },
         sellerOf: (n) => (["gloves", "helmet", "staff", "blade"].includes(n) ? "basics" : null) });
     const cfgc = JSON.parse(JSON.stringify(config)); cfgc.leader = "VizPri"; cfgc.gearPlan = config.gearPlan;
     cfgc.workshop.valueReport = { enabled: true, everyMs: 1 };

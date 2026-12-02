@@ -318,7 +318,7 @@ module.exports = function install(wks, deps) {
         recipe.forEach(function (it) {
             const q = it[0], n = it[1];
             if (wks.sellerOf(n)) return; // bought (e.g. Shoes): already gold
-            const miss = Math.max(0, c.crafts * q - wks.ingredientCount(n, 0));
+            const miss = Math.max(0, c.crafts * q - wks.farmCount(n, 0)); // the fighters' loot on its way counts (v1.240.87)
             if (!miss) return;
             needs.push({ name: n, copies: miss });
             if (wks.dropTimes[n]) farmH += miss * wks.dropTimes[n] / 3600; else if (!unknown.includes(n)) unknown.push(n);
@@ -327,7 +327,7 @@ module.exports = function install(wks, deps) {
         Object.keys(wks.shortages).forEach(function (n) {
             const s = wks.shortages[n];
             if (s.forItem !== w.name || !s.need || recipe.some(function (it) { return it[1] === n; })) return;
-            const miss = Math.max(0, s.need - wks.ingredientCount(n, s.level));
+            const miss = Math.max(0, s.need - wks.farmCount(n, s.level));
             if (!miss) return;
             needs.push({ name: n, copies: miss });
             if (wks.dropTimes[n]) farmH += miss * wks.dropTimes[n] / 3600; else if (!unknown.includes(n)) unknown.push(n);

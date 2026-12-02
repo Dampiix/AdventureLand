@@ -203,6 +203,19 @@ module.exports = function createWorkshop(ctx) {
             try { set(COSTS_KEY, wks.dropCosts); } catch (e) { /* storage unavailable */ }
         }
     });
+    // The stackable loot each fighter carries for us (v1.240.87, supply.js sendHeld): counted as held when we report what
+    // is still to farm (crafting.js farmCount). A change makes the next value and drop report come within a minute.
+    wks.fighterHeld = {};
+    comms.on("held", function (data, from) {
+        const held = data && data.held && typeof data.held === "object" ? data.held : {};
+        const old = wks.fighterHeld[from];
+        wks.fighterHeld[from] = { at: Date.now(), held: held };
+        if (!old || JSON.stringify(old.held) !== JSON.stringify(held)) {
+            const soon = Date.now() + 60 * 1000;
+            wks.nextValueAt = Math.min(typeof wks.nextValueAt === "number" ? wks.nextValueAt : soon, soon);
+            wks.nextDropReportAt = Math.min(typeof wks.nextDropReportAt === "number" ? wks.nextDropReportAt : soon, soon);
+        }
+    });
     comms.on("wishes", function (data, from) {
         if (data.value) {
             const old = wks.fighterValues[from];
@@ -703,6 +716,7 @@ module.exports = function createWorkshop(ctx) {
     }
 
     return {
+        _wks: wks, // tests only (scripts/test-held-loot.cjs): the shared workshop object
         work: work, handOver: wks.handOver, isReserved: wks.isReserved,
         isGoalStock: wks.isGoalStock, isGoalFinished: wks.isGoalFinished, isOutgrownGoalCopy: wks.isOutgrownGoalCopy,
         isSpareJoyRing: isSpareJoyRing,

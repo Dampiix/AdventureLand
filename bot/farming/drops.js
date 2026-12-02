@@ -575,7 +575,14 @@ module.exports = function createDrops(deps) {
         const go = best && best.gearValue > 0 && best.total > xpTotal * need;
         const r2 = function (x) { return Math.round(x * 100) / 100; };
         // why, for the farm target's change line (v1.240.83)
-        lastValueWhy = best ? "value " + best.monster + " " + r2(best.total) + "%/h vs XP spot " + r2(xpTotal) + "%/h (needs x" + need + ")" : "";
+        // v1.240.87 (player question 2026-12-02, "needs x1" read as a count): the copies still missing first, and the
+        // threshold says what it is - on the spot it stays above x1, a switch needs x valueSwitch.
+        const topName = best ? Object.keys(best.gear).sort(function (a, b) { return best.gear[b] - best.gear[a]; })[0] : null;
+        const topRoute = topName ? routes.find(function (r) { return r.monster === best.monster && r.name === topName; }) : null;
+        const missingTxt = topRoute && topRoute.copies > 0 ? topRoute.copies + " missing; " : "";
+        const switchAt = cfg.valueSwitch || 1.2;
+        lastValueWhy = best ? missingTxt + "value " + best.monster + " " + r2(best.total) + "%/h vs XP spot " + r2(xpTotal) + "%/h" +
+            (need === 1 ? " (stays while above x1, a switch needs x" + switchAt + ")" : " (a switch needs x" + need + ")") : "";
         const key = go ? best.monster : "xp";
         if (key !== lastValueKey || Date.now() - lastValueLog > 30 * 60 * 1000) {
             lastValueKey = key;

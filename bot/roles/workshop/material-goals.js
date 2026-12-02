@@ -383,13 +383,13 @@ module.exports = function install(wks, deps) {
             // Reported as long as it is wished and copies are missing – not only for a while
             // after the last failed attempt (that made the team hop between farm spots).
             const fresh = wished;
-            const missing = !fresh ? 0 : s.need ? s.need - wks.ingredientCount(name, s.level) : copiesMissing(name, s.level);
+            const missing = !fresh ? 0 : s.need ? s.need - wks.farmCount(name, s.level) : copiesMissing(name, s.level); // with the fighters' loot (v1.240.87)
             if (missing > 0) list.push({ name: name, copies: missing });
             else { delete wks.shortages[name]; wks.saveShortages(); }
         });
         (d.want || []).forEach(function (w) {
             // Stackable items (e.g. Armor Boxes) count by quantity, not by stacks.
-            const have = wks.stackable(w.name) ? wks.ingredientCount(w.name, 0) : unlockedCopies(w.name).length;
+            const have = wks.stackable(w.name) ? wks.farmCount(w.name, 0) : unlockedCopies(w.name).length;
             const missing = (w.copies || 1) - have;
             if (G.items[w.name] && missing > 0 && !list.some(function (x) { return x.name === w.name; })) list.push({ name: w.name, copies: missing });
         });

@@ -132,11 +132,36 @@ module.exports = function createSupply(deps) {
             nextHandoverAt = Date.now() + 30 * 1000;
             util.log("supply", "item handover stopped after " + sent + " stacks: " + util.errReason(e), "orange");
         } finally {
+            if (sent) sendHeld(true); // what we still carry, at once: the merchant counts its bag now
             if (sent) util.log("supply", "handed " + sent + " stacks to " + name, "green");
             lastPickup = Date.now(); // even a partial handover counts as the routine visit
             nextHandoverAt = Math.max(nextHandoverAt, Date.now() + 15 * 1000); // no stop-and-go while passing by
             handingOver = false;
         }
+    }
+
+    // The stackable loot we carry for the merchant (v1.240.87, player report 2026-12-02: the team had the Fiery Gloves'
+    // 20 Magical Feathers - bank 12, merchant 5, one in each fighter's bag - and farmed the Hawks on, the merchant counted
+    // only its bag and the bank until the next handover). Sent when it changes (at most every 30 s), every 4 min anyway,
+    // and right after a handover; the merchant counts it as held when it reports what is still to farm.
+    let lastHeldKey = "", lastHeldAt = 0;
+    function heldLoot() {
+        const out = {};
+        character.items.forEach(function (i) {
+            if (!i || i.l || !G.items[i.name] || !G.items[i.name].s || !isHandover(i)) return;
+            out[i.name] = (out[i.name] || 0) + (i.q || 1);
+        });
+        return out;
+    }
+    function sendHeld(force) {
+        if (!merchant || merchant === character.name) return;
+        const now = Date.now();
+        if (!force && now - lastHeldAt < 30 * 1000) return;
+        const held = heldLoot(), key = JSON.stringify(held);
+        if (!force && key === lastHeldKey && now - lastHeldAt < 4 * 60 * 1000) return;
+        lastHeldKey = key;
+        lastHeldAt = now;
+        comms.send(merchant, "held", { held: held });
     }
 
     // Short on our elixir (v1.229.3, player report 2026-11-24: the priest had none and the warrior one spare, and both
@@ -195,6 +220,7 @@ module.exports = function createSupply(deps) {
 
     function tick() {
         drinkElixir();
+        sendHeld(false);
         if (busy) return "busy";
         // Stand still while items go over: walking or chasing out of range cut handovers
         // short (2026-11-17). Potions still run (they come before this in the tick).

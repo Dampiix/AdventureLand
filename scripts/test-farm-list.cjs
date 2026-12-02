@@ -30,6 +30,7 @@ function merchant(opt) {
         ladderHunts: (f) => opt.hunts[f] || [],
         weaponPlans: () => [],
         ingredientCount: (n) => (n === "feather0" ? 10 : 0),
+        farmCount: (n) => (n === "feather0" ? 10 : 0), // v1.240.87: with the fighters' loot (none here)
         stackable: () => true,
         unlockedCopies: () => [],
     };
