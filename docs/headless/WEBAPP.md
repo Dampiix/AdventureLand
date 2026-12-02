@@ -227,3 +227,5 @@ progress, chest gold/h, kills/h, merchant gold over 6 h - 7 days; the web server
 scroll). Tests: the three endpoints in `scripts/test-headless-run.mjs`.
 
 **Farm reason, 2026-12-02 (player request, v1.240.86):** the Overview banner shows under the farm target why the team farms it - the leader's live `farm.source` and `farm.why` (a drop: the item and its value against the XP spot; the guide: its XP/s; a config list: what it skipped and why), monster keys turned into names.
+
+**Exchanges, 2026-12-02 (player request):** the Merchant page shows what the exchanges brought in the last 24 h - per source the exchanges and rounds, every reward counted with its picture (most first), the rare Holiday rewards (Super Mittens, Angel Wings, Shield M, The North Star, Mistletoe Earring, Orb of Temporal Forces) marked in gold. caracAL's log only covers its current run, so the web server keeps the merchant's `exchanged Nx <item>: ...` lines in `<caracAL>/web-exchanges.jsonl` (7 days; recorded on every 5-min history sample and whenever /api/merchant is read). A reward the game's answer did not name counts as "?" and is only shown as a number.

@@ -271,5 +271,5 @@ export function createServer(dir) {
 if (import.meta.url === pathToFileURL(process.argv[1] || "").href) {
     const s = settings();
     createServer().listen(s.port, s.listen, () => console.log(new Date().toISOString() + " web app on " + s.listen + ":" + s.port + " for " + DIR));
-    startHistory(DIR, readLive); // the History page: a sample of every character every 5 min
+    startHistory(DIR, readLive, (steer.repoConfig().account || {}).merchant); // the History page: a sample of every character every 5 min
 }

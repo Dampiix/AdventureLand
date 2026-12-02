@@ -77,6 +77,7 @@ export function merchantView(dir, cfg) {
         wishesAt: wishes.at || null, wishes: wishes.list || {},
         jobs: Object.values(jobs).sort((a, b) => a.fighter.localeCompare(b.fighter) || a.slot.localeCompare(b.slot)),
         hunts, shortages: st["workshop_shortages:" + merch] || {}, essenceUsed: st["workshop_essence_used:" + merch] || {},
+        exchanges: exchangesView(dir, merch, 24),
         primlings: lastPrim, bankAt: bank.at || null, bank: Object.values(items).sort((a, b) => a.name.localeCompare(b.name)),
         recent,
     };
@@ -155,8 +156,52 @@ function prune(dir) {
     const keep = readHistory(dir, 7 * 24);
     writeFileSync(f, keep.map((s) => JSON.stringify(s)).join("\n") + (keep.length ? "\n" : ""));
 }
-export function startHistory(dir, readLive) {
-    try { prune(dir); sampleNow(dir, readLive); } catch (e) { /* next time */ }
-    setInterval(() => { try { sampleNow(dir, readLive); } catch (e) { /* next time */ } }, 5 * 60 * 1000);
-    setInterval(() => { try { prune(dir); } catch (e) { /* next time */ } }, 6 * 3600 * 1000);
+export function startHistory(dir, readLive, merch) {
+    const m = merch || "VizMerch";
+    try { prune(dir); pruneExchanges(dir); sampleNow(dir, readLive); recordExchanges(dir, m); } catch (e) { /* next time */ }
+    setInterval(() => { try { sampleNow(dir, readLive); recordExchanges(dir, m); } catch (e) { /* next time */ } }, 5 * 60 * 1000);
+    setInterval(() => { try { prune(dir); pruneExchanges(dir); } catch (e) { /* next time */ } }, 6 * 3600 * 1000);
+}
+
+// ---- exchanges (2026-12-02, player request: what the merchant gets from the Holiday exchange) ----
+// The merchant logs each round as "[workshop] exchanged 10x candycane: rednose, santasbelt, scroll1, ...". caracAL's log
+// only covers its current run, so the rounds go into <caracAL>/web-exchanges.jsonl (7 days kept): on every 5-min sample
+// and whenever the Merchant page asks.
+const EXCHANGES = "web-exchanges.jsonl";
+const EX_RE = /\[workshop\] exchanged (\d+)x (\S+): (.*)$/;
+function readExchanges(dir, hours) {
+    const f = path.join(dir, EXCHANGES);
+    if (!existsSync(f)) return [];
+    const since = Date.now() - (hours || 24) * 3600 * 1000;
+    return readFileSync(f, "utf8").split("\n").filter(Boolean).map((l) => { try { return JSON.parse(l); } catch (e) { return null; } })
+        .filter((x) => x && x.t >= since);
+}
+function pruneExchanges(dir) {
+    const f = path.join(dir, EXCHANGES);
+    if (!existsSync(f)) return;
+    const keep = readExchanges(dir, 7 * 24);
+    writeFileSync(f, keep.map((x) => JSON.stringify(x)).join("\n") + (keep.length ? "\n" : ""));
+}
+export function recordExchanges(dir, merch) {
+    const have = readExchanges(dir, 7 * 24);
+    const last = have.length ? have[have.length - 1].t : 0;
+    const add = logLines(dir).filter((l) => l.who === merch && l.t > last && EX_RE.test(l.msg)).map((l) => {
+        const m = EX_RE.exec(l.msg);
+        return { t: l.t, src: m[2], n: +m[1], got: m[3].split(/,\s*/).filter(Boolean) };
+    });
+    if (add.length) appendFileSync(path.join(dir, EXCHANGES), add.map((x) => JSON.stringify(x)).join("\n") + "\n");
+    return add.length;
+}
+// The last `hours`: per source the rounds and exchanges, every reward counted, the latest rounds.
+export function exchangesView(dir, merch, hours) {
+    try { recordExchanges(dir, merch); } catch (e) { /* the ledger as it is */ }
+    const rows = readExchanges(dir, hours || 24);
+    const sources = {}, rewards = {};
+    rows.forEach((x) => {
+        const s = sources[x.src] = sources[x.src] || { rounds: 0, n: 0 };
+        s.rounds++;
+        s.n += x.n;
+        x.got.forEach((g) => { rewards[g] = (rewards[g] || 0) + 1; });
+    });
+    return { hours: hours || 24, first: rows.length ? rows[0].t : null, sources, rewards, latest: rows.slice(-5).reverse() };
 }

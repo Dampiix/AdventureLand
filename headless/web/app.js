@@ -976,12 +976,28 @@
     var short = Object.keys(merchant.shortages || {});
     var shortBox = "<section><h3>Missing <span class='muted small'>drops and ingredients we can't buy</span></h3><div class='card'>" + (short.length ? short.map(function (k) { var s = merchant.shortages[k]; return itemChip({ name: k, level: s.level || 0 }, s.forItem ? "for " + esc(itemName(s.forItem)) + (s.need ? " ×" + s.need : "") : ""); }).join("") : "<span class='muted'>nothing</span>") + "</div></section>";
     var recent = "<section><h3>Workshop, last 3 h</h3><div class='card'><ul class='list'>" + (merchant.recent.length ? merchant.recent.slice().reverse().map(function (x) { return "<li><span class='time'>" + hhmm(x.t) + "</span>" + esc(x.msg) + "</li>"; }).join("") : "<li class='muted'>nothing</li>") + "</ul></div></section>";
+    // What the exchanges brought (2026-12-02, player request): per source the exchanges, every reward counted (most first),
+    // the rare ones of the Holiday tables marked. From the web server's ledger of the merchant's "exchanged" lines.
+    var ex = merchant.exchanges || { sources: {}, rewards: {} };
+    var EX_RARE = { supermittens: 1, angelwings: 1, mshield: 1, northstar: 1, mearring: 1, orboftemporal: 1 };
+    var srcKeys = Object.keys(ex.sources).sort(function (a, b) { return ex.sources[b].n - ex.sources[a].n; });
+    var rewKeys = Object.keys(ex.rewards).sort(function (a, b) { return (EX_RARE[b] || 0) - (EX_RARE[a] || 0) || ex.rewards[b] - ex.rewards[a]; });
+    var rareGot = rewKeys.filter(function (k) { return EX_RARE[k]; });
+    var exBox = "<section><h3>Exchanges, last 24 h <span class='muted small'>" + (ex.first ? "since " + hhmm(ex.first) : "") + "</span></h3><div class='card'>" +
+      (srcKeys.length
+        ? "<div class='hrow'>" + srcKeys.map(function (k) { var s = ex.sources[k]; return itemChip(k, "×" + s.n + " <span class='muted small'>(" + s.rounds + " rounds)</span>"); }).join("") + "</div>" +
+          (rareGot.length ? "<div class='hrow exrare'><b>Rare:</b> " + rareGot.map(function (k) { return itemChip(k, "×" + ex.rewards[k]); }).join("") + "</div>" : "<div class='muted small'>no rare reward yet (Super Mittens, Angel Wings, Shield M …)</div>") +
+          "<div class='gamebox'><div class='inv exinv'>" + rewKeys.filter(function (k) { return k !== "?"; }).map(function (k) {
+            return "<span class='exc" + (EX_RARE[k] ? " rare" : "") + "'>" + cell({ name: k, level: 0, q: ex.rewards[k] }) + "</span>";
+          }).join("") + "</div></div>" +
+          (ex.rewards["?"] ? "<div class='muted small'>" + ex.rewards["?"] + " rewards without a name in the game's answer</div>" : "")
+        : "<span class='muted'>no exchanges in the last 24 h</span>") + "</div></section>";
     var bank = "<section><h3>Bank <span class='muted small'>" + merchant.bank.length + " kinds" + (merchant.bankAt ? " · seen " + hhmm(merchant.bankAt) : "") + "</span></h3><div class='filters'><input id='bk-text' placeholder='filter the bank' value='" + esc(bankFilter) + "'></div><div class='gamebox'><div class='inv bankinv'>" +
       merchant.bank.filter(function (it) { return !bankFilter || (itemName(it.name) + " " + it.name).toLowerCase().indexOf(bankFilter.toLowerCase()) >= 0; }).map(function (it) {
         var lv = Object.keys(it.levels).map(Number).sort(function (a, b) { return b - a; })[0] || 0;
         return cell({ name: it.name, level: lv, q: it.q });
       }).join("") + "</div></div></section>";
-    return tiles + work + flow + jobs + huntBox + wishBox + shortBox + recent + bank + "<div id='picked' class='picked muted small'>Tap an item for its name.</div>";
+    return tiles + work + flow + jobs + huntBox + wishBox + shortBox + exBox + recent + bank + "<div id='picked' class='picked muted small'>Tap an item for its name.</div>";
   }
   var bankFilter = "";
   function wireMerchant() {

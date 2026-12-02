@@ -251,3 +251,9 @@ main { max-width: 2400px; }
 .swc .slot { transform: scale(.8); transform-origin: top left; }
 .swc.miss { opacity: .32; }
 .bwhy { color: #c9b27a; margin-top: 3px; }
+
+/* exchanges card on the Merchant page (2026-12-02) */
+.exinv { display: flex; flex-wrap: wrap; gap: 2px; margin-top: 8px; }
+.exc { display: inline-block; }
+.exc.rare .slot { box-shadow: 0 0 0 2px #e0b84a; border-radius: 4px; }
+.exrare b { color: #e0b84a; margin-right: 6px; }
