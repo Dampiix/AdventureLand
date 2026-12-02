@@ -239,3 +239,5 @@ main { max-width: 2400px; }
 .duo .halfsec > .card { flex: 1; }
 .duo .dropsec > .card { max-height: 330px; overflow-y: auto; }
 .chart svg { height: auto; }
+/* the character panels centred (2026-12-02) */
+.gpanels { grid-template-columns: repeat(auto-fit, minmax(min(440px, 100%), 470px)); justify-content: center; }
