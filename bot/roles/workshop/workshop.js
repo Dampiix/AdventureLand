@@ -498,16 +498,23 @@ module.exports = function createWorkshop(ctx) {
     // One unit of work. Returns the fighters that now have something waiting.
     const readySince = {}; // fighter -> since when something waits for it
     let lastGoalStep = 0;  // last gear-goal unit of work
+    let lastCompoundTurn = 0; // last fixed auto-compound turn (compound.everyMs, v1.240.84)
     let lastBonusStep = 0; // last unit of work on a bonus wish (no measurable gain, e.g. Wanderer's set)
 
     // Rings of Small Joys up to +2 once every team fighter wears two rings that are at least
     // as good – a Ring of Joy +2 or another ring at +2 (stat rings) – player decision
     // 2026-11-17. Copies above +2 stay: they still beat a worn +2.
+    // A Ring of Small Joys (up to +2) nobody needs: every fighter we know the gear of wears two rings at +2 or better, and
+    // compound.joyRingReserve (2) stay for a character that joins or is new (v1.240.84, player decision 2026-12-02: before,
+    // an account character that never played - VizRng, no worn gear known - kept every joy ring forever).
     function isSpareJoyRing(item) {
         if (!item || item.name !== "ringsj" || (item.level || 0) > 2) return false;
-        return config.team.fighters.every(function (f) {
+        const known = config.team.fighters.filter(function (f) { return !!wks.worn[f]; });
+        if (!known.length) return false;
+        const reserve = typeof (cfg.compound || {}).joyRingReserve === "number" ? cfg.compound.joyRingReserve : 2;
+        if ((wks.ownedCount ? wks.ownedCount("ringsj") : 0) <= reserve) return false;
+        return known.every(function (f) {
             const eq = wks.worn[f];
-            if (!eq) return false;
             return ["ring1", "ring2"].every(function (s) { return eq[s] && (eq[s].level || 0) >= 2; });
         });
     }
@@ -610,11 +617,18 @@ module.exports = function createWorkshop(ctx) {
 
         // A complete set (the Xmas Box from the nine Quantum Pieces, v1.240.42) is crafted at once.
         if (await wks.collectCrafts()) return;
-        // Material goals (config.materialGoals: essence, Bones) every round as well, after the box armor copies.
-        if (await wks.workOnMaterialGoals()) return;
         // A tight bank comes first: every compound (3 -> 1) frees two slots, and the armor
         // boxes for the Rugged chain only open with 10 free (2026-11-17: 83 of 84 used).
+        // v1.240.84 (player report 2026-12-02, the bank full of books, rings and amulets): before the material goals - with
+        // the ladder pot full the fire weapons took every round and auto compounding never came; and every compound.everyMs
+        // it gets a turn anyway.
         if (wks.bankSnapshot && wks.bankSnapshot.free < ((cfg.exchange || {}).onDemandBankFree || 10) && await wks.autoCompound()) return;
+        if (Date.now() - lastCompoundTurn >= (cfg.compound.everyMs || 5 * 60 * 1000)) {
+            lastCompoundTurn = Date.now();
+            if (await wks.autoCompound()) return;
+        }
+        // Material goals (config.materialGoals: essence, Bones) every round as well, after the box armor copies.
+        if (await wks.workOnMaterialGoals()) return;
         const open = openWishes().filter(function (o) { return wks.wishIndex(o.wish, wks.targetLevel(o.fighter, o.wish)) === -1; });
         if (!open.length) {
             if (await wks.autoCompound()) return;

@@ -3,7 +3,7 @@
 One bot for a whole Adventure Land team: up to three fighters and one merchant, all running the same code.
 The fighters farm, hunt bosses and level up; the merchant supplies them, sells, banks, trades with other players and upgrades their gear.
 
-> **Version:** `1.240.83-pilot` (`bot/config.js` → `version`) · **Teams:** `Dmpx…` (main account) and `Viz…` (second account) · **Code:** `bot/` → in-game CODE slots 20–44
+> **Version:** `1.240.84-pilot` (`bot/config.js` → `version`) · **Teams:** `Dmpx…` (main account) and `Viz…` (second account) · **Code:** `bot/` → in-game CODE slots 20–44
 
 ## Repository
 
@@ -1079,6 +1079,7 @@ A delivered wish is not fulfilled again for 6 h (rings and earrings excepted).
 
 **Ponty and player-stand purchases.** Offers are checked highest level first:
 - **Wishes, ladder hunts and gear goals:** a copy above what we hold, or a **base**. For upgradeable items, copies are bought until the reach chances of the copies we hold add up to one finished piece (`baseTargetPieces` 1, at most `maxBaseCopies` 20). A +6 counts its ~25 %, a +0 its ~5 %. Worn copies count as finished, never as bases.
+- **Auto compounding first when the bank is tight** (v1.240.84, player report 2026-12-02: the bank full of books, rings and amulets): below `onDemandBankFree` (10) free bank slots it comes before the material goals, and every `compound.everyMs` (5 min) it gets a turn anyway - with the ladder pot full the fire weapons had taken every round. **Rings of Small Joys** (up to +2) are spare once every fighter whose gear is known wears two rings at +2 or better (before: every account character, so VizRng, never played, kept them all); `compound.joyRingReserve` (2) stay for a character that joins or is new; spare ones are taken out of the bank and sold. Test: `node scripts/test-joy-rings.cjs <data.js>`.
 - **Ladder items** (gear plan v3, player decision 2026-11-26): one copy per item and visit (players' stands: the best offer per item), and no base below the target while we hold as many as the ladder keeps (fighter slots that need it + 1; compound items keep their rule).
 - **Finds:** pieces nobody wished, rated by gain per gold against our best own upgrade. The best one worth it is bought (`buyFinds`), gets the main-stat scroll and is earmarked.
 - **Material sources:** Of-the-Dead +0 for Bones, Short Swords as bases ([§30](#30-workshop-weapons-and-material-goals)).

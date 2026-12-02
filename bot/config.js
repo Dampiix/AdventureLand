@@ -22,7 +22,7 @@ function setSlots(name, level) {
 const swapSets = require("./gear/swap-sets.js");
 
 const config = {
-    version: "1.240.83-pilot",
+    version: "1.240.84-pilot",
 
     // One account per player (2026-11-25, docs/architecture/team-config.md). A new character goes into
     // account.characters; who plays together is leader + team. How a character was started decides its mode: the leader
@@ -750,6 +750,9 @@ const config = {
             // a failure takes all three; per +0 copy it costs a few k. Wishes are served first (only spare copies compound).
             autoUpToByType: { earring: 5, ring: 5, amulet: 5, belt: 5 },
             keep: { "dexbelt:2": 2 }, // copies held back from auto compounding ("name:level": count)
+            // v1.240.84 (player decision 2026-12-02): auto compounding gets a turn this often even while the material goals work;
+            // Rings of Small Joys kept for a character that joins or is new (the rest are sold once every fighter wears +2 rings).
+            everyMs: 5 * 60 * 1000, joyRingReserve: 2,
         },
         exchange: {
             items: ["gem0", "gem1", "seashell", "leather", "xbox", "candycane", "mistletoe", "ornament"], // seashell only while config.elixirs.exchange asks for it; xbox: Xmas Box at Xyn (v1.240.42); Holiday exchanges at Santa / Faith / Jayson (v1.240.58)
