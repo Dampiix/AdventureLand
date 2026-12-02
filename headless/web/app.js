@@ -929,10 +929,10 @@
   function farmReason(f) {
     if (!f || !f.source) return "";
     var s = f.source, m;
-    if ((m = /^drop (S+)$/.exec(s))) s = "drop: " + itemName(m[1]);
+    if ((m = /^drop (\S+)$/.exec(s))) s = "drop: " + itemName(m[1]);
     else if (/^guide/.test(s)) s = "best XP spot";
     else if (/^config/.test(s)) s = "set in Control (" + s + ")";
-    var why = String(f.why || "").replace(/^guide XP\/s (\d+)/, "$1 XP/s by the guide").replace(/([a-z][a-z0-9_]*)/g, function (k) { return names.monsters[k] ? monName(k) : k; });
+    var why = String(f.why || "").replace(/^guide XP\/s (\d+)/, "$1 XP/s by the guide").replace(/\b([a-z][a-z0-9_]*)\b/g, function (k) { return names.monsters[k] ? monName(k) : k; });
     return s + (why ? " · " + why : "");
   }
   function overview(now) {
