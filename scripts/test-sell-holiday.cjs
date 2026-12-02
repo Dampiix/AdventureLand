@@ -44,6 +44,12 @@ check(mer.isSellable(it("rednose")) && mer.isSellable(it("santasbelt")), "3 Red 
 owned = { rednose: 1, santasbelt: 1 };
 check(!mer.isSellable(it("rednose")) && !mer.isSellable(it("santasbelt")), "the last Red Nose and the last Santa's Belt: kept");
 check(!mer.isSellable(it("rednose", 1)), "a Red Nose +1: not sold (+0 only)");
+// v1.240.89 (player decision 2026-12-02): Angel Wings - one kept, the rest sold
+G.items.angelwings = { type: "cape" };
+owned = { angelwings: 2 };
+check(mer.isSellable(it("angelwings")), "2 Angel Wings: one sold");
+owned = { angelwings: 1 };
+check(!mer.isSellable(it("angelwings")), "the last Angel Wings: kept");
 const ladder = workshop.isLadderStock;
 workshop.isLadderStock = (item) => item.name === "mittens";
 check(!mer.isSellable(it("mittens")), "Mittens the gloves ladders keep: not sold");

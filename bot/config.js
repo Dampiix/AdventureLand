@@ -22,7 +22,7 @@ function setSlots(name, level) {
 const swapSets = require("./gear/swap-sets.js");
 
 const config = {
-    version: "1.240.88-pilot",
+    version: "1.240.89-pilot",
 
     // One account per player (2026-11-25, docs/architecture/team-config.md). A new character goes into
     // account.characters; who plays together is leader + team. How a character was started decides its mode: the leader
@@ -802,6 +802,9 @@ const config = {
             // the gloves ladders don't keep (ladder stock is never sold) - the budget can't upgrade ~78 of them.
             "warmscarf", "xmashat", "xmasshoes", "xmassweater", "xmaspants",
             { name: "rednose", keep: 1 }, { name: "santasbelt", keep: 1 },
+            // Angel Wings (v1.240.89, player decision 2026-12-02): worse than the Horse Leather Cape the casters wear (+3 stat,
+            // no armor), upgrades add little - one kept, the rest sold.
+            { name: "angelwings", keep: 1 },
             "mittens",
             // Cave of Many Dreams weapons (v1.240.54, player decision 2026-11-30): Reed Scythe and Locktooth are sold, also
             // with the "cavefound" title (titles: a titled copy is sold too; other titles and shiny stay).
