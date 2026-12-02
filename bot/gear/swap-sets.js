@@ -11,7 +11,9 @@
 //            (v1.240.76, player decision 2026-12-01: the same direction everywhere): the best one we hold goes on.
 //            level: what the merchant builds it to; null = only if found (kept, never wished). standIn: true = only
 //            wished for the missing copies of the next better wished piece (green Lolipop for the orange one).
-//            Rings and earrings are pairs: each piece twice; an item in both hands: twice.
+//            Rings and earrings are pairs: each piece twice; an item in both hands: twice. The same item twice in ONE
+//            slot is steps (v1.240.85, player 2026-12-02: Shield M +0 before Shield M +7): the first step not held is
+//            wished - the +0 is delivered at once, then the +7 is built and the +0 comes back.
 //   The merchant builds / keeps the pieces (chainEntries -> gearPlan.chainsFor: carried wishes, the luck sets as bonus).
 // Pure: plan in, lists out. checkSwapSets(plan, G, classes, opts) -> problems (like checkLadders); hints() -> notes.
 // =====================================================================
@@ -66,25 +68,29 @@ function luckNames(plan, ctype, name, mainStat) {
     if (!set) return null;
     const out = [];
     slotKeys(set).forEach(function (k) {
-        rungsOf(set, k, mainStat).forEach(function (r) { out.push(r.name); if (lad.PAIRS[k]) out.push(r.name); });
+        const seen = {}; // one name per slot (the same item twice in a slot is steps, not two copies)
+        rungsOf(set, k, mainStat).forEach(function (r) { if (seen[r.name]) return; seen[r.name] = true; out.push(r.name); if (lad.PAIRS[k]) out.push(r.name); });
     });
     return out;
 }
 
 // The carried wish entries of one set, in the old gearPlan.wishes / bonus format (config chainsFor): per item the copies
-// (a pair slot 2, each hand 1), its highest level, the first slot, the stand-in's preferred item, how it is got.
+// (a pair slot 2, each hand 1 - once per slot), its highest level, the first slot, the stand-in's preferred item, how it is
+// got; the same item more than once in one slot: its levels as steps (lowest first).
 function entriesOf(set, mainStat) {
     const by = {}, order = [];
     slotKeys(set).forEach(function (k) {
         let lead = null; // the next better wished piece that is not a stand-in, in this slot
+        const inSlot = {}; // name -> times in this slot
         rungsOf(set, k, mainStat).forEach(function (r) {
             let e = by[r.name];
             if (!e) {
-                e = by[r.name] = { slot: k, item: r.name, to: null, count: 0, carry: true, found: true, rule: set.rule };
+                e = by[r.name] = { slot: k, item: r.name, to: null, count: 0, carry: true, found: true, rule: set.rule, levels: [], stepped: false };
                 order.push(r.name);
             }
-            e.count += lad.PAIRS[k] ? 2 : 1;
-            if (r.level != null) { e.found = false; e.to = Math.max(e.to == null ? 0 : e.to, r.level); }
+            inSlot[r.name] = (inSlot[r.name] || 0) + 1;
+            if (inSlot[r.name] === 1) e.count += lad.PAIRS[k] ? 2 : 1; else e.stepped = true;
+            if (r.level != null) { e.found = false; e.to = Math.max(e.to == null ? 0 : e.to, r.level); if (e.levels.indexOf(r.level) === -1) e.levels.push(r.level); }
             if (r.standIn && lead && !e.insteadOf) e.insteadOf = lead;
             if (!r.standIn && r.level != null) lead = r.name;
         });
@@ -94,6 +100,7 @@ function entriesOf(set, mainStat) {
         const raw = Object.keys((set && set.how) || {}).find(function (h) { return String(h).replace("{stat}", mainStat || "") === n; });
         const out = { slot: e.slot, item: e.item, to: e.to == null ? 0 : e.to, carry: true, rule: e.rule };
         if (e.count > 1) out.count = e.count;
+        if (e.stepped && e.levels.length > 1) out.steps = e.levels.slice().sort(function (a, b) { return a - b; }).map(function (l) { return [e.item, l]; });
         if (e.insteadOf) out.insteadOf = e.insteadOf;
         if (e.found) out.found = true;
         if (set.rule && RULES[set.rule] && RULES[set.rule].bonus) out.bonus = true;

@@ -234,6 +234,20 @@ const swaps = calls => calls.filter(c => c[0] === "equip_batch");
         check(["santasbelt+0", "ornamentstaff+0", "ringhs+0", "mearring+0", "jinglebell+0"].every(n => hw.includes(n)), "priest wishes the Holiday pieces at +0, Santa's Belt too (" + hw.join(",") + ")");
     }
 
+    // ---- v1.240.85 (player 2026-12-02): the same item twice in one slot is steps - Shield M +0 first, then +7 ----
+    {
+        const steps = (c) => { c.gearPlan.swapSets.find((x) => x.for === "priest" && x.rule === "luck").slots.offhand = [["mshield", 0], ["mshield", 7]]; };
+        const pSlots = { helmet: item("wcap", 8), chest: item("wattire", 8), pants: item("wbreeches", 8), gloves: item("wgloves", 8), shoes: item("wshoes", 8) };
+        w = world("priest", "VizPri", [], Object.assign({}, pSlots), steps);
+        NOW += 600000; w.gear.tick(); await settle();
+        let sw = ((w.calls.find(c => c[0] === "wishes") || [])[1] || "").split(",").filter(n => /^mshield/.test(n));
+        check(sw.join() === "mshield+0", "no Shield M held: the first step, Shield M +0, is wished (" + sw.join() + ")");
+        w = world("priest", "VizPri", [item("mshield", 0)], Object.assign({}, pSlots), steps);
+        NOW += 600000; w.gear.tick(); await settle();
+        sw = ((w.calls.find(c => c[0] === "wishes") || [])[1] || "").split(",").filter(n => /^mshield/.test(n));
+        check(sw.join() === "mshield+7", "the +0 held: the next step, +7 - one copy, not two (" + sw.join() + ")");
+    }
+
     console.log(failed ? failed + " FAILED" : "all passed");
     process.exit(failed ? 1 : 0);
 })();
