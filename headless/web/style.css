@@ -241,3 +241,12 @@ main { max-width: 2400px; }
 .chart svg { height: auto; }
 /* the character panels centred (2026-12-02) */
 .gpanels { grid-template-columns: repeat(auto-fit, minmax(min(440px, 100%), 470px)); justify-content: center; }
+
+/* swap sets under each character (2026-12-02) */
+.gswaps { display: flex; flex-direction: column; gap: 4px; border-top: 1px solid #2a2f38; padding-top: 6px; }
+.gswap { display: flex; align-items: center; gap: 8px; }
+.gswl { width: 38px; flex: 0 0 auto; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: #9aa1ad; }
+.gswcells { display: flex; flex-wrap: wrap; gap: 2px; }
+.swc { display: inline-block; width: 40px; height: 40px; overflow: hidden; }
+.swc .slot { transform: scale(.8); transform-origin: top left; }
+.swc.miss { opacity: .32; }

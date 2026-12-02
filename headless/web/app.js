@@ -858,6 +858,26 @@
   function gbar(cls, a, b, text) {
     return "<div class='gbar " + cls + "'><div style='width:" + pct(a, b).toFixed(1) + "%'></div><span class='gbl'>" + esc(cls.toUpperCase()) + "</span><span class='gbr'>" + esc(text) + "</span></div>";
   }
+  // The character's swap sets (2026-12-02, player request): per set its rule and the pieces worst -> best; a piece we hold
+  // (bag or worn, any level) is bright, a missing one dim. From /api/gear (the effective sets, live edits included).
+  function swapBlock(c, L) {
+    if (!gear || !L || L.role === "merchant") return "";
+    var sets = setsOf({ ctype: L.ctype, name: c.name });
+    if (!sets.length) return "";
+    var held = {};
+    (L.items || []).concat(Object.keys(L.slots || {}).map(function (k) { return L.slots[k]; })).forEach(function (i) { if (i && i.name) held[i.name] = Math.max(held[i.name] || 0, i.level || 0) + 1; });
+    return "<div class='gswaps'>" + sets.map(function (x) {
+      var s = x.s, rule = gear.rules[s.rule] || { label: s.rule };
+      var cells = gear.order.filter(function (k) { return s.slots && s.slots[k]; }).map(function (k) {
+        return s.slots[k].map(function (r) {
+          var n = resolveItem(r[0], L.ctype), has = !!held[n];
+          return "<span class='swc" + (has ? "" : " miss") + "' title='" + esc(itemName(n) + (r[1] == null ? " (if found)" : " +" + r[1]) + (r[2] ? ", stand-in" : "") + (has ? " - held +" + (held[n] - 1) : " - missing")) + "'>" +
+            cell({ name: n, level: has ? held[n] - 1 : 0 }) + "</span>";
+        }).join("");
+      }).join("");
+      return "<div class='gswap'><span class='gswl'>" + esc(rule.label) + "</span><div class='gswcells'>" + cells + "</div></div>";
+    }).join("") + "</div>";
+  }
   function charPanel(c, now) {
     var L = c.live, R = c.run, s = state(c, now);
     var ctype = (L && L.ctype) || "";
@@ -885,7 +905,7 @@
       (doingText(L) ? "<div class='muted'>" + esc(doingText(L)) + "</div>" : "") + "<div class='muted'>" + esc(mapName(L.map)) + " · " + esc(L.server || "") + "</div></div>";
     // gear and stats side by side (2026-12-02: "use the whole width"), stacked when the panel is narrow
     return "<div class='gpanel' style='--cc:" + ccol(ctype) + "'><a class='gplink' href='#/c/" + encodeURIComponent(c.name) + "'>" + head + "</a>" + bars +
-      "<div class='gbody'>" + gear + stats + "</div>" + doing + "</div>";
+      "<div class='gbody'>" + gear + stats + "</div>" + swapBlock(c, L) + doing + "</div>";
   }
   function goldChart() {
     var pick = "<span class='gpick'>" + [24, 72, 168].map(function (h) { return "<a href='#' data-gh='" + h + "'" + (h === goldHours ? " class='on'" : "") + ">" + (h < 48 ? h + " h" : h / 24 + " d") + "</a>"; }).join("") + "</span>";
@@ -1014,7 +1034,7 @@
     if (p === "merchant") loadMerchant();
     if (p === "market") loadMarket();
     if (p === "history") loadHistory();
-    if (p === "overview") { loadMonsters(); loadGold(); }
+    if (p === "overview") { loadMonsters(); loadGold(); loadGear(); }
   }
 
   // ---- routing and refresh ----
