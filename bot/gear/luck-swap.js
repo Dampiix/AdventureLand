@@ -75,6 +75,9 @@ module.exports = function install(gr, deps) {
             : (prev ? prev.ids : []).concat(ids.map(String).filter(function (id) { return !(prev && prev.ids.includes(id)); }));
         gr.luck = { until: Date.now() + (ms || LS.backMs || 3000), last: Date.now(), ids: watch,
             back: (prev ? prev.back : []).concat(back) };
+        // While the luck gear is on (and 5 s after) our stats are not our fighting stats: the farm choice keeps its
+        // target instead of judging the spots with them (v1.240.82, farming/farm-choice.js luckGearOn).
+        try { parent.__botLuckUntil = gr.luck.until + 5000; } catch (e) { /* no game window */ }
         gr.lockedUntil = gr.luck.until + 2000;
         return true;
     }
@@ -103,6 +106,7 @@ module.exports = function install(gr, deps) {
         });
         if (batch.length) gr.quiet(equip_batch(batch));
         gr.luck = null;
+        try { parent.__botLuckUntil = Date.now() + 5000; } catch (e) { /* no game window */ }
         gr.lockedUntil = Date.now() + 1500; // the bag settles before the next equip pass
     }
 

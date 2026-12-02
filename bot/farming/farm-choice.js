@@ -97,8 +97,21 @@ module.exports = function install(tgt, deps) {
         }
         return tgt.walkableSeen[r.monster];
     }
+    // Our luck swap gear is on (gear/luck-swap.js, v1.240.82, player report 2026-12-02): the guide judges every spot with
+    // the stats we have now - in the priest's luck gear (ATK 256 instead of 895) the Scorpions fell below the Squigtoads
+    // and the Bat Wing drop looked worth more, and the farm target flipped back and forth every few minutes.
+    function luckGearOn() {
+        try { return (parent.__botLuckUntil || 0) > Date.now(); } catch (e) { return false; }
+    }
+    // The guide's XP per second of a monster's best route (for the change log line).
+    function guideXp(monster) {
+        let advice = null;
+        try { advice = get_progression(); } catch (e) { return null; }
+        const rs = ((advice && advice.routes) || []).filter(function (r) { return r && r.monster === monster; });
+        return rs.length ? Math.round(Math.max.apply(null, rs.map(calcXp))) : null;
+    }
     function teamXpRanking() {
-        if (tgt.rankCache && Date.now() - tgt.rankCache.at < 60 * 1000) return tgt.rankCache.list;
+        if (tgt.rankCache && (luckGearOn() || Date.now() - tgt.rankCache.at < 60 * 1000)) return tgt.rankCache.list;
         let advice = null;
         try { advice = get_progression(); } catch (e) { return null; }
         if (!advice || !Array.isArray(advice.routes)) return null;
@@ -257,6 +270,9 @@ module.exports = function install(tgt, deps) {
             return tgt.farm;
         }
 
+        // No new choice while our luck swap gear is on: the farm target we have stays (v1.240.82).
+        if (tgt.farm && !tgt.farm.cave && !/^event /.test(String(tgt.farm.source || "")) && luckGearOn()) return tgt.farm;
+
         const own = config.characters[character.name] || {};
         const override = own.farm || config.targeting.farm;
 
@@ -328,7 +344,18 @@ module.exports = function install(tgt, deps) {
         tgt.nextPickAt = now + (next.source === "fallback" ? 30 * 1000 : config.targeting.refreshMs);
 
         if (!tgt.farm || tgt.farm.monster !== next.monster || srcKind(tgt.farm) !== srcKind(next)) {
-            util.log("target", "farm target: " + next.monster + " (" + next.source + ")", "yellow");
+            // why (v1.240.82): what it replaces, and for a guide choice both monsters' XP per second as the guide rates them now
+            let why = "";
+            const was = tgt.farm && tgt.farm.monster;
+            if (was && was !== next.monster) {
+                why = " - was " + was;
+                if (/^guide/.test(next.source)) {
+                    const a = guideXp(next.monster), b = guideXp(was);
+                    why += "; guide XP/s " + next.monster + " " + a + ", " + was + " " + b + (tgt.crowdedUntil[was] > now ? " (" + was + " crowded)" : "") +
+                        (tgt.recentDeath(was) ? " (" + was + ": recent death)" : "") + (tgt.allSpotsTaken(was) ? " (" + was + ": every spot taken)" : "");
+                }
+            }
+            util.log("target", "farm target: " + next.monster + " (" + next.source + ")" + why, "yellow");
         }
         tgt.farm = next;
         return tgt.farm;
@@ -343,6 +370,7 @@ module.exports = function install(tgt, deps) {
 
     Object.assign(tgt, {
         objector: objector,
+        luckGearOn: luckGearOn,
         lastingObjector: lastingObjector,
         isTeamSafe: isTeamSafe,
         whyUnsafe: whyUnsafe,
