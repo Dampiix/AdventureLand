@@ -3,7 +3,7 @@
 One bot for a whole Adventure Land team: up to three fighters and one merchant, all running the same code.
 The fighters farm, hunt bosses and level up; the merchant supplies them, sells, banks, trades with other players and upgrades their gear.
 
-> **Version:** `1.240.82-pilot` (`bot/config.js` → `version`) · **Teams:** `Dmpx…` (main account) and `Viz…` (second account) · **Code:** `bot/` → in-game CODE slots 20–44
+> **Version:** `1.240.83-pilot` (`bot/config.js` → `version`) · **Teams:** `Dmpx…` (main account) and `Viz…` (second account) · **Code:** `bot/` → in-game CODE slots 20–44
 
 ## Repository
 
@@ -548,7 +548,7 @@ The solo pack checks count the attack loss when a pull goes over our courage. Si
 - Another player's character within 300 px of our spot for 20 s takes the spot. We then leave it alone for 60 min (`occupiedForMs`).
 - **A free spot of the same monster left** (v1.240.73): we go there at once, no sharing test (2026-12-01: a rogue farmed the 8-bat spot in the cave, a bat or two stayed in reach, we stayed - worse for both while four bat spots were free).
 - **Shared, not taken** (the last spot of the monster): we stay while our team's kills there reach 50 % (`stayIfKills`) of what the team makes alone - team attack x frequency over the HP + 1.5 s per kill, capped by the spot's respawns (count x 3600 / respawn s). Judged over the last 3 min on the spot once 2 min are known (`shareWindowMs`, `shareMinMs`). A kill is ours when the monster's last target was one of us. Replaces "we had a target 75 % of the time" (`stayIfBusy`). Test: `node scripts/test-spot-share.cjs`.
-- **No farm choice in luck gear** (v1.240.82, player report 2026-12-02): while our luck swap gear is on (and 5 s after; `parent.__botLuckUntil`, gear/luck-swap.js) the farm choice keeps its target - the guide rated every spot with the priest's luck-gear stats (ATK 256 instead of 895), and the target flipped Scorpions / Squigtoads / Bats every few minutes. A change of the farm target says why: "- was X; guide XP/s A a, X b" (crowded, recent death or every spot taken noted). Test: `node scripts/test-luck-freeze.cjs`.
+- **No farm choice in luck gear** (v1.240.82, player report 2026-12-02): while our luck swap gear is on (and 5 s after; `parent.__botLuckUntil`, gear/luck-swap.js) the farm choice keeps its target - the guide rated every spot with the priest's luck-gear stats (ATK 256 instead of 895), and the target flipped Scorpions / Squigtoads / Bats every few minutes. A change of the farm target says why: "- was X; guide XP/s A a, X b" (crowded, recent death or every spot taken noted); a drop target (v1.240.83) "- was X; value M v%/h vs XP spot x%/h (needs x1.2)". Test: `node scripts/test-luck-freeze.cjs`.
 - **Never judged** (v1.240.79, player report 2026-12-02 - the Reindeer event, 8 players on it, was marked taken 12 s before it died with our loot): cooperative monsters (everyone taking part gets credit), event and boss goals, and monsters whose respawns give less than one kill in the 3-min window.
 - A taken spot we stand on with no foreign fighter for 30 s is free again.
 

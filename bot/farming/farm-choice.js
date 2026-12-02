@@ -313,7 +313,11 @@ module.exports = function install(tgt, deps) {
         // missing, the guide names the drop route (bot_drops).
         const drop = !override && deps.drops ? deps.drops.target(function (m) { return tgt.crowdedUntil[m] > now; }) : null;
         if (drop) {
-            if (!tgt.farm || tgt.farm.monster !== drop.monster || srcKind(tgt.farm) !== srcKind(drop)) util.log("target", "farm target: " + drop.monster + " (" + drop.source + ")", "yellow");
+            if (!tgt.farm || tgt.farm.monster !== drop.monster || srcKind(tgt.farm) !== srcKind(drop)) {
+                // why (v1.240.83): what it replaces and the drop value against the XP spot
+                const was = tgt.farm && tgt.farm.monster && tgt.farm.monster !== drop.monster ? " - was " + tgt.farm.monster : "";
+                util.log("target", "farm target: " + drop.monster + " (" + drop.source + ")" + was + (drop.why ? (was ? "; " : " - ") + drop.why : ""), "yellow");
+            }
             tgt.farm = drop;
             tgt.nextPickAt = 0; // back to the guide as soon as the item is complete
             return tgt.farm;

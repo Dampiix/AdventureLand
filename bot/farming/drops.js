@@ -538,6 +538,7 @@ module.exports = function createDrops(deps) {
     // Stage 3: power per hour of each drop spot (the team's XP value scaled by the spot's XP rate,
     // plus the best wish per needed item that drops there) against the best XP spot.
     let lastValueLog = 0, lastValueKey = "", xpUnknownLogAt = 0;
+    let lastValueWhy = "";
     function valuePick(isCrowded) {
         const items = values.items || {};
         let ref = 0;
@@ -573,6 +574,8 @@ module.exports = function createDrops(deps) {
         const need = current && best && current.monster === best.monster ? 1 : (cfg.valueSwitch || 1.2);
         const go = best && best.gearValue > 0 && best.total > xpTotal * need;
         const r2 = function (x) { return Math.round(x * 100) / 100; };
+        // why, for the farm target's change line (v1.240.83)
+        lastValueWhy = best ? "value " + best.monster + " " + r2(best.total) + "%/h vs XP spot " + r2(xpTotal) + "%/h (needs x" + need + ")" : "";
         const key = go ? best.monster : "xp";
         if (key !== lastValueKey || Date.now() - lastValueLog > 30 * 60 * 1000) {
             lastValueKey = key;
@@ -613,7 +616,7 @@ module.exports = function createDrops(deps) {
                 lastPick = vid;
                 util.log("drops", "farming " + vp.monster + " for " + G.items[vp.name].name + " (worth more than XP now, ~" + hours(vp.perCopy) + " per copy)", "yellow");
             }
-            return { monster: vp.monster, map: vp.map, source: "drop " + vp.name };
+            return { monster: vp.monster, map: vp.map, source: "drop " + vp.name, why: lastValueWhy };
         }
         let pick = routes.find(function (r) { return !isCrowded(r.monster); });
         // Stay on the current drop spot while it is nearly as good (within 15 % XP): the
@@ -635,7 +638,7 @@ module.exports = function createDrops(deps) {
             lastPick = id;
             util.log("drops", "farming " + pick.monster + " for " + G.items[pick.name].name + " (" + pick.copies + " missing, ~" + hours(pick.perCopy) + " per copy)", "yellow");
         }
-        return { monster: pick.monster, map: pick.map, source: "drop " + pick.name };
+        return { monster: pick.monster, map: pick.map, source: "drop " + pick.name, why: pick.copies + " missing, ~" + hours(pick.perCopy) + " per copy" };
     }
 
     return {

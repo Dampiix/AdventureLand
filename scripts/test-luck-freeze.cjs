@@ -51,5 +51,19 @@ tgt.farm = { monster: "phoenix", source: "event phoenix" };
 parent.__botLuckUntil = NOW + 8000;
 check(!tgt.luckGearOn() || tgt.currentFarm().source === "event phoenix", "an event target is not held by the freeze (events come from bot_events)");
 
+// v1.240.83: a drop target's change says why too (the drop value against the XP spot)
+{
+    const t2 = Object.assign({}, tgt, { farm: { monster: "gscorpion", source: "guide, team model" }, nextPickAt: 0, crowdedUntil: {} });
+    parent.__botLuckUntil = 0;
+    require(path.join(root, "bot", "farming", "farm-choice.js"))(t2, {
+        config, util: { log: (t, m) => logs.push(m), errReason: String, tooSpiky: () => false },
+        party: { leaderInfo: () => null, enabled: false, isMember: false, detached: () => false, inParty: () => true },
+        cave: { active: () => false }, events: { current: () => null }, hunts: null,
+        drops: { target: () => ({ monster: "bat", source: "drop bwing", why: "value bat 3.1%/h vs XP spot 2.4%/h (needs x1.2)" }) },
+    });
+    t2.currentFarm();
+    check(String(logs[logs.length - 1]).includes("farm target: bat (drop bwing) - was gscorpion; value bat 3.1%/h vs XP spot 2.4%/h (needs x1.2)"), "a drop target names the old one and the values (" + logs[logs.length - 1] + ")");
+}
+
 console.log(failed ? failed + " FAILED" : "all passed");
 process.exit(failed ? 1 : 0);
