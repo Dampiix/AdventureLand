@@ -215,3 +215,13 @@ Tests: `scripts/test-gear-edit.cjs`, `/api/gear` and the gear commands in `scrip
 **Weapon ladders, 2026-12-01 (v1.240.77):** the Gear page shows the main hand (and the dual wielders' weapon offhand)
 like any ladder; Control → Switches has "Weapon ladders" (live key `gearPlan.ladders.weapons`) to go back to the old
 weapon system without a deploy.
+
+**Prettier and more, 2026-12-02 (player request):** the Overview gets a team banner (what the team farms or fights, with
+the monster's picture; team XP/h, chest gold/h, kills/h, merchant gold, deaths, errors) and character cards in their
+class colour with the weapons in hand. New pages, all from what the bots already store (no bot change,
+`headless/web/pages.mjs`): **Merchant** (the budget pots from its last budget line, the 24 h gold flow as bars, what it
+works on, the ladder round's jobs and hunts, the fighters' own wishes, what is missing, the workshop's last 3 h, the
+bank with a filter), **Market** (Ponty rounds, purchases, rated finds, sales into buy orders) and **History** (XP/h, level
+progress, chest gold/h, kills/h, merchant gold over 6 h - 7 days; the web server samples the state files every 5 min into
+`<caracAL>/web-history.jsonl`, kept 7 days). Charts are plain inline SVG. Checked at desktop and phone width (no sideways
+scroll). Tests: the three endpoints in `scripts/test-headless-run.mjs`.

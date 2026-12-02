@@ -1,5 +1,5 @@
 // The web app's pages (docs/headless/WEBAPP.md phase C, 2026-11-30): Overview, a page per character, Drops, Run;
-// Control (phase D/E) and Gear (v1.240.75: ladders and swap sets).
+// Control (phase D/E) and Gear (v1.240.75: ladders and swap sets); Merchant, Market, History (2026-12-02).
 // Reads /api/live (the bots' state files), /api/report (caracAL's log and storage) and /api/names (display names from the
 // game data) - it only watches. Every text from the game or the log is escaped before it is shown.
 (function () {
@@ -79,43 +79,6 @@
   }
 
   // ---- pages ----
-  function overview(now) {
-    var cs = characters();
-    var team = { chests: 0, gold: 0, span: 0 };
-    cs.forEach(function (c) { if (c.live && c.live.chests) { team.chests += c.live.chests.count; team.gold += c.live.chests.gold; team.span = Math.max(team.span, c.live.chests.spanMs || 0); } });
-    // chests.gold is each fighter's own gold from every chest of the party (bot v1.240.72: the server sends every member its
-    // own amount) - their sum is the team's real chest gold, no guess about the split.
-    team.split = cs.filter(function (c) { return c.live && c.live.chests && c.live.chests.gold > 0; })
-      .map(function (c) { return c.name.replace(/^Viz/, "") + " " + Math.round(c.live.chests.gold / Math.max(1, team.gold) * 100) + " %"; });
-    var html = "<div class='grid'>" + cs.map(function (c) {
-      var L = c.live, R = c.run, s = state(c, now);
-      var head = "<h2><span><span class='dot bg-" + s.cls + "'></span>" + esc(c.name) + "</span><span>" +
-        (L && L.manual ? "<span class='pill manual'>manual</span> " : "") + "<span class='pill'>" + esc((L && L.role) || (R && R.role) || "?") + "</span></span></h2>";
-      if (!L) return "<div class='card'>" + head + "<div class='muted small'>no state file yet" + (R && R.beatAt ? " · heartbeat " + ago(now - R.beatAt) : "") + "</div></div>";
-      var lvl = "<div class='muted small'>" + esc(L.ctype || "") + " · level " + L.level + " · " + esc(L.server || "") + " · " + esc(mapName(L.map)) + "</div>";
-      var xp = bar("xp", L.xp, L.max_xp, pct(L.xp, L.max_xp).toFixed(1) + " % XP");
-      var rows = "<div class='row small'><span class='muted'>XP/h</span><span>" + human(L.xpPerHour) + "</span></div>" +
-        "<div class='row small'><span class='muted'>level-up in</span><span>" + dur(L.levelUpInMs) + "</span></div>" +
-        "<div class='row small'><span class='muted'>gold</span><span class='gold'>" + human(L.gold) + "</span></div>";
-      var hp = bar("hp", L.hp, L.max_hp, "HP " + human(L.hp) + " / " + human(L.max_hp)) + bar("mp", L.mp, L.max_mp, "MP " + human(L.mp) + " / " + human(L.max_mp));
-      var r = R && R.restarts, rs = [];
-      if (r) { if (r.hops) rs.push(r.hops + " hops"); if (r.takes) rs.push(r.takes + " take"); if (r.watchdog) rs.push(r.watchdog + " watchdog"); if (r.retries) rs.push(r.retries + " login retries"); if (r.unplanned) rs.push("<span class='bad'>" + r.unplanned + " unplanned</span>"); }
-      var doing = "<div class='doing'>" + (s.dead ? "<span class='bad'>DEAD</span> " : "") + esc(L.status || "") +
-        (doingText(L) ? "<div class='muted'>" + esc(doingText(L)) + "</div>" : "") + "</div>";
-      var foot = "<div class='muted small' style='margin-top:6px'>updated " + (s.age == null ? "–" : ago(s.age)) + " ago" + (R ? " · starts " + R.starts + (rs.length ? " (" + rs.join(", ") + ")" : "") : "") + "</div>";
-      return "<a class='card' href='#/c/" + encodeURIComponent(c.name) + "'>" + head + lvl + xp + rows + hp + doing + foot + "</a>";
-    }).join("") + "</div>";
-    var facts = [];
-    facts.push(fact("Chests opened", team.chests + " <span class='muted small'>(last " + dur(team.span) + ")</span>", "big"));
-    facts.push(fact("Team chest gold", "<span class='gold'>" + human(team.gold) + "</span> <span class='muted small'>(last " + dur(team.span) + ")</span>" +
-      (team.split.length ? "<div class='muted small'>" + esc(team.split.join(" · ")) + "</div>" : ""), "big"));
-    if (report && report.merchantGold) facts.push(fact("Merchant gold", "<span class='gold'>" + human(report.merchantGold.now) + "</span>", "big"));
-    if (report) {
-      facts.push(fact("Deaths", report.deaths && report.deaths.count ? "<span class='bad'>" + report.deaths.count + "</span>" : "<span class='ok'>none</span>", "big"));
-      facts.push(fact("Errors", report.errors && report.errors.last ? "<span class='warn'>" + report.errors.caught + "</span>" : "<span class='ok'>none</span>", "big"));
-    }
-    return html + "<section><h3>Team</h3><div class='facts'>" + facts.join("") + "</div></section>" + latestDrops(8, "");
-  }
   function fact(title, value, cls) { return "<div class='card'><div class='muted small'>" + esc(title) + "</div><div class='" + (cls || "") + "'>" + value + "</div></div>"; }
 
   function allDrops() {
@@ -788,6 +751,231 @@
     getJson("/api/gear").then(function (g) { gear = g; render(); }).catch(function (e) { steerMsg = "gear: " + e.message; render(); });
   }
 
+  // ---- 2026-12-02: prettier overview, Merchant, Market and History pages (pages.mjs on the server) ----
+  var CLASS_COLOR = { warrior: "#e0614f", priest: "#e8c35a", mage: "#5b8fe6", ranger: "#4fb87a", rogue: "#a173e0", paladin: "#e8973d", merchant: "#64b8a8" };
+  var ccol = function (c) { return CLASS_COLOR[c] || "#8d96a8"; };
+  var merchant = null, market = null, histData = null, historyHours = 24;
+  // "mittens +4" / "fireblade+8" -> { name, level }
+  function parseItem(s) {
+    var m = /^(\S+?)\s*\+(\d+)$/.exec(String(s || "").trim());
+    return m ? { name: m[1], level: +m[2] } : { name: String(s || "").trim(), level: 0 };
+  }
+  function itemChip(s, extra) {
+    var it = typeof s === "string" ? parseItem(s) : s;
+    var ic = names.icons && names.icons.skins[it.name] ? sprite(names.icons.skins[it.name], 20, " ichip") : "";
+    return "<span class='chip ichipwrap' title='" + esc(it.name) + "'>" + ic + esc(itemName(it.name)) + (it.level ? " +" + it.level : "") + (extra ? " <span class='muted'>" + extra + "</span>" : "") + "</span>";
+  }
+  var gp = function (n) { return "<span class='gold'>" + human(n) + "</span>"; };
+  function tile(label, value, sub, cls) {
+    return "<div class='tile" + (cls ? " " + cls : "") + "'><div class='tlabel'>" + esc(label) + "</div><div class='tvalue'>" + value + "</div>" + (sub ? "<div class='tsub'>" + sub + "</div>" : "") + "</div>";
+  }
+
+  // ---- charts: plain inline SVG, no library ----
+  function lineChart(series, opts) {
+    opts = opts || {};
+    var W = 640, H = opts.height || 170, L = 46, R = 10, T = 10, B = 22;
+    var pts = [];
+    series.forEach(function (s) { s.points.forEach(function (p) { pts.push(p); }); });
+    if (pts.length < 2) return "<div class='muted small chartempty'>Not enough samples yet - one every 5 min.</div>";
+    var t0 = Math.min.apply(null, pts.map(function (p) { return p[0]; })), t1 = Math.max.apply(null, pts.map(function (p) { return p[0]; }));
+    var v0 = opts.zero ? 0 : Math.min.apply(null, pts.map(function (p) { return p[1]; })), v1 = Math.max.apply(null, pts.map(function (p) { return p[1]; }));
+    if (v1 === v0) { v1 += 1; v0 = Math.max(0, v0 - 1); }
+    var x = function (t) { return L + (t - t0) / Math.max(1, t1 - t0) * (W - L - R); };
+    var y = function (v) { return T + (1 - (v - v0) / (v1 - v0)) * (H - T - B); };
+    var fmt = opts.fmt || human;
+    var grid = [0, 0.5, 1].map(function (f) {
+      var v = v0 + (v1 - v0) * f, yy = y(v);
+      return "<line x1='" + L + "' x2='" + (W - R) + "' y1='" + yy + "' y2='" + yy + "' class='cgrid'/><text x='" + (L - 6) + "' y='" + (yy + 4) + "' class='caxis' text-anchor='end'>" + esc(fmt(v)) + "</text>";
+    }).join("");
+    var hrs = (t1 - t0) / 3600000, step = hrs > 72 ? 24 : hrs > 24 ? 6 : hrs > 8 ? 2 : 1;
+    var ticks = "";
+    var first = Math.ceil(t0 / (step * 3600000)) * step * 3600000;
+    for (var t = first; t <= t1; t += step * 3600000) {
+      var d = new Date(t);
+      ticks += "<text x='" + x(t) + "' y='" + (H - 6) + "' class='caxis' text-anchor='middle'>" + (step >= 24 ? (d.getDate() + "." + (d.getMonth() + 1) + ".") : String(d.getHours()).padStart(2, "0") + ":00") + "</text>";
+    }
+    var lines = series.map(function (s) {
+      if (!s.points.length) return "";
+      var d = s.points.map(function (p, i) { return (i ? "L" : "M") + x(p[0]).toFixed(1) + "," + y(p[1]).toFixed(1); }).join("");
+      var last = s.points[s.points.length - 1];
+      return "<path d='" + d + "' fill='none' stroke='" + s.color + "' stroke-width='2' stroke-linejoin='round'/>" +
+        "<circle cx='" + x(last[0]) + "' cy='" + y(last[1]) + "' r='3' fill='" + s.color + "'/>";
+    }).join("");
+    var legend = series.map(function (s) {
+      var last = s.points.length ? s.points[s.points.length - 1][1] : null;
+      return "<span class='lg'><span class='lgdot' style='background:" + s.color + "'></span>" + esc(s.name) + (last != null ? " <b>" + esc(fmt(last)) + "</b>" : "") + "</span>";
+    }).join("");
+    return "<div class='chart'><svg viewBox='0 0 " + W + " " + H + "' preserveAspectRatio='none' role='img'>" + grid + ticks + lines + "</svg><div class='legend'>" + legend + "</div></div>";
+  }
+  function barChart(bars, opts) {
+    opts = opts || {};
+    var W = 640, H = opts.height || 150, L = 46, R = 10, T = 10, B = 22;
+    if (!bars.length) return "<div class='muted small chartempty'>Nothing booked yet.</div>";
+    // One huge bucket (a big sale) would flatten the rest: the scale stops at 1.3 x the second largest, the big one is cut
+    // and labelled with its value.
+    var vals = bars.map(function (b) { return Math.max(b.in, b.out); }).sort(function (a, b) { return b - a; });
+    var max = Math.max(1, vals[0] || 1);
+    if (vals.length > 3 && vals[1] > 0 && vals[0] > 4 * vals[1]) max = vals[1] * 1.3;
+    var clip = function (v) { return Math.min(v, max); };
+    var bw = (W - L - R) / bars.length;
+    var y = function (v) { return T + (1 - v / max) * (H - T - B); };
+    var out = bars.map(function (b, i) {
+      var x = L + i * bw;
+      var cut = function (v, cls) { return v > max ? "<text x='" + (x + bw / 2).toFixed(1) + "' y='" + (T + 9) + "' class='caxis ccut' text-anchor='end'>" + human(v) + " ↑</text>" : ""; };
+      return "<rect x='" + (x + bw * 0.1).toFixed(1) + "' y='" + y(clip(b.in)).toFixed(1) + "' width='" + (bw * 0.4).toFixed(1) + "' height='" + (H - B - y(clip(b.in))).toFixed(1) + "' class='bin'><title>" + hhmm(b.t) + " in " + human(b.in) + "</title></rect>" +
+        "<rect x='" + (x + bw * 0.5).toFixed(1) + "' y='" + y(clip(b.out)).toFixed(1) + "' width='" + (bw * 0.4).toFixed(1) + "' height='" + (H - B - y(clip(b.out))).toFixed(1) + "' class='bout'><title>" + hhmm(b.t) + " out " + human(b.out) + "</title></rect>" + cut(b.in) + cut(b.out);
+    }).join("");
+    var axis = [0, 0.5, 1].map(function (f) { var v = max * f; return "<text x='" + (L - 6) + "' y='" + (y(v) + 4) + "' class='caxis' text-anchor='end'>" + human(v) + "</text><line x1='" + L + "' x2='" + (W - R) + "' y1='" + y(v) + "' y2='" + y(v) + "' class='cgrid'/>"; }).join("");
+    var lbl = "<text x='" + L + "' y='" + (H - 6) + "' class='caxis'>" + hhmm(bars[0].t) + "</text><text x='" + (W - R) + "' y='" + (H - 6) + "' class='caxis' text-anchor='end'>" + hhmm(bars[bars.length - 1].t) + "</text>";
+    return "<div class='chart'><svg viewBox='0 0 " + W + " " + H + "' preserveAspectRatio='none'>" + axis + out + lbl + "</svg><div class='legend'><span class='lg'><span class='lgdot bin'></span>gold in</span><span class='lg'><span class='lgdot bout'></span>gold out</span></div></div>";
+  }
+
+  // ---- the overview: a team banner, then a card per character ----
+  function teamNumbers(cs) {
+    var t = { xph: 0, gph: 0, kph: 0, fighters: 0 };
+    cs.forEach(function (c) {
+      var L = c.live;
+      if (!L || L.role === "merchant") return;
+      t.fighters++;
+      t.xph += L.xpPerHour || 0;
+      if (L.chests && L.chests.spanMs > 60000) { t.gph += L.chests.gold / L.chests.spanMs * 3600000; t.kph = Math.max(t.kph, L.chests.count / L.chests.spanMs * 3600000); }
+    });
+    return t;
+  }
+  function overview(now) {
+    var cs = characters();
+    var leader = cs.filter(function (c) { return c.live && c.live.role === "leader"; })[0] || cs.filter(function (c) { return c.live && c.live.role !== "merchant"; })[0];
+    var L0 = leader && leader.live;
+    var farmKey = L0 && ((L0.event && (L0.event.monster || L0.event.name)) || (L0.farm && L0.farm.monster));
+    var m = farmKey && monsters ? monsters[farmKey] : null;
+    var t = teamNumbers(cs);
+    var merchC = cs.filter(function (c) { return c.live && c.live.role === "merchant"; })[0];
+    var banner = "<div class='banner'>" +
+      "<div class='bfarm'>" + (m ? monPicture(m, 64) : "<div class='mpic none'></div>") + "<div><div class='tlabel'>" + (L0 && L0.event && L0.event.name ? "Event" : "Farming") + "</div>" +
+      "<div class='bname'>" + esc(farmKey ? monName(farmKey) : "–") + "</div><div class='muted small'>" + esc(L0 ? mapName(L0.map) + " · " + (L0.server || "") : "") + "</div>" +
+      (L0 && L0.goal && L0.goal.kind ? "<div class='muted small'>team goal: " + esc(L0.goal.kind + (L0.goal.name ? " " + monName(L0.goal.name) : "")) + "</div>" : "") + "</div></div>" +
+      "<div class='tiles'>" + tile("Team XP/h", human(t.xph)) + tile("Team chest gold/h", gp(t.gph)) + tile("Kills/h", human(t.kph)) +
+      tile("Merchant gold", merchC ? gp(merchC.live.gold) : "–") +
+      (report ? tile("Deaths", report.deaths && report.deaths.count ? "<span class='bad'>" + report.deaths.count + "</span>" : "<span class='ok'>0</span>") + tile("Errors", report.errors && report.errors.last ? "<span class='warn'>" + report.errors.caught + "</span>" : "<span class='ok'>0</span>") : "") +
+      "</div></div>";
+    var html = "<div class='grid cards'>" + cs.map(function (c) {
+      var L = c.live, R = c.run, s = state(c, now);
+      var ctype = (L && L.ctype) || "";
+      var head = "<div class='chead'><div class='cav' style='background:" + ccol(ctype) + "'>" + esc((ctype || "?").slice(0, 1).toUpperCase()) + "</div><div class='cname'><b>" + esc(c.name) + "</b>" +
+        "<div class='muted small'>" + esc(ctype) + (L ? " · lvl " + L.level : "") + "</div></div><div class='cright'>" + (L && L.manual ? "<span class='pill manual'>manual</span>" : "") +
+        "<span class='pill'>" + esc((L && L.role) || (R && R.role) || "?") + "</span><span class='dot bg-" + s.cls + "' title='heartbeat'></span></div></div>";
+      if (!L) return "<div class='card ccard' style='--cc:" + ccol(ctype) + "'>" + head + "<div class='muted small'>no state file yet" + (R && R.beatAt ? " · heartbeat " + ago(now - R.beatAt) : "") + "</div></div>";
+      var hands = ["mainhand", "offhand"].map(function (k) { var i = (L.slots || {})[k]; return i && i.name && names.icons && names.icons.skins[i.name] ? "<span class='hand' title='" + esc(itemText(i)) + "'>" + sprite(names.icons.skins[i.name], 26) + (i.level ? "<span class='hl'>" + i.level + "</span>" : "") + "</span>" : ""; }).join("");
+      var stats = L.role === "merchant"
+        ? "<div class='mini'>" + tile("Gold", gp(L.gold)) + tile("Map", esc(mapName(L.map))) + "</div>"
+        : "<div class='mini'>" + tile("XP/h", human(L.xpPerHour)) + tile("Level-up", dur(L.levelUpInMs)) + tile("Gold", gp(L.gold)) + "</div>";
+      var bars = bar("xp", L.xp, L.max_xp, pct(L.xp, L.max_xp).toFixed(1) + " % XP") + bar("hp", L.hp, L.max_hp, "HP " + human(L.hp) + " / " + human(L.max_hp)) + bar("mp", L.mp, L.max_mp, "MP " + human(L.mp) + " / " + human(L.max_mp));
+      var doing = "<div class='doing'>" + (s.dead ? "<span class='bad'>DEAD</span> " : "") + "<span class='hands'>" + hands + "</span>" + esc(L.status || "") + (doingText(L) ? "<div class='muted'>" + esc(doingText(L)) + "</div>" : "") + "</div>";
+      var r = R && R.restarts, rs = [];
+      if (r) { if (r.hops) rs.push(r.hops + " hops"); if (r.unplanned) rs.push("<span class='bad'>" + r.unplanned + " unplanned</span>"); }
+      var foot = "<div class='muted small cfoot'>" + esc(mapName(L.map)) + " · " + esc(L.server || "") + " · updated " + (s.age == null ? "–" : ago(s.age)) + " ago" + (rs.length ? " · " + rs.join(", ") : "") + "</div>";
+      return "<a class='card ccard' style='--cc:" + ccol(ctype) + "' href='#/c/" + encodeURIComponent(c.name) + "'>" + head + stats + bars + doing + foot + "</a>";
+    }).join("") + "</div>";
+    var split = cs.filter(function (c) { return c.live && c.live.chests && c.live.chests.gold > 0; });
+    var tot = split.reduce(function (a, c) { return a + c.live.chests.gold; }, 0);
+    var share = split.length ? "<div class='muted small' style='margin-top:6px'>Chest gold share: " + split.map(function (c) { return esc(c.name.replace(/^Viz/, "")) + " " + Math.round(c.live.chests.gold / Math.max(1, tot) * 100) + " %"; }).join(" · ") + "</div>" : "";
+    return banner + share + html + latestDrops(8, "");
+  }
+
+  // ---- Merchant ----
+  function merchantPage() {
+    if (!merchant) return "<div class='card muted'>loading…</div>";
+    var b = merchant.budget || {};
+    var merchLive = characters().filter(function (c) { return c.live && c.live.role === "merchant"; })[0];
+    var tiles = "<div class='tiles'>" + tile("Gold", merchLive ? gp(merchLive.live.gold) : "–") + tile("Gear pot", gp(b.goals), "what it may spend on gear now") +
+      tile("Ladder pot", gp(b.ladder), "fire weapons, essence") + tile("Income 24 h", gp(b.income), "fighters " + human(b.fighters) + " · sales/other " + human(b.sales)) +
+      tile("Spent 24 h", gp(b.gearSpent), "consumables " + human(b.consumables)) + tile("Primlings", b.primlings == null ? "–" : String(b.primlings), "inflow " + (b.primlingInflow || 0) + "/day") + "</div>";
+    var work = "<section><h3>Working on <span class='muted small'>" + (b.at ? hhmm(b.at) : "") + "</span></h3><div class='card'>" +
+      ((b.workingOn || []).length ? b.workingOn.map(function (w) { var p = /^(.*?)\s+(\w+)$/.exec(w); return p ? itemChip(p[1], esc(p[2])) : itemChip(w); }).join("") : "<span class='muted'>nothing right now</span>") +
+      ((b.materials || []).length ? "<div class='muted small' style='margin-top:8px'>" + b.materials.map(esc).join("<br>") + "</div>" : "") + "</div></section>";
+    var flow = "<section><h3>Gold flow, last 24 h <span class='muted small'>per 10 min</span></h3><div class='card'>" + barChart(merchant.flow) + "</div></section>";
+    var jobs = "<section><h3>Ladder round <span class='muted small'>the next step per fighter and slot</span></h3><div class='card'><table class='srcs'><tr><th>fighter</th><th>slot</th><th>builds</th><th>beats</th><th>gain</th></tr>" +
+      (merchant.jobs.length ? merchant.jobs.map(function (j) { return "<tr><td>" + esc(j.fighter) + "</td><td>" + esc(j.slot) + "</td><td>" + itemChip(j.item) + "</td><td>" + itemChip(j.beats) + "</td><td>+" + j.gain + " %</td></tr>"; }).join("") : "<tr><td colspan='5' class='muted'>no ladder jobs logged in this run</td></tr>") + "</table></div></section>";
+    var hunts = Object.keys(merchant.hunts).map(function (f) { return "<div class='hrow'><b>" + esc(f) + "</b> " + merchant.hunts[f].items.map(function (x) { return itemChip(x); }).join("") + "</div>"; }).join("");
+    var huntBox = "<section><h3>Looking for <span class='muted small'>Ponty, players' stands, buy orders, the farm list</span></h3><div class='card'>" + (hunts || "<span class='muted'>nothing logged in this run</span>") + "</div></section>";
+    var wishes = Object.keys(merchant.wishes).map(function (f) { var l = merchant.wishes[f] || []; return "<div class='hrow'><b>" + esc(f) + "</b> " + (l.length ? l.map(function (w) { return itemChip({ name: w.name, level: w.level }, w.count > 1 ? "×" + w.count : ""); }).join("") : "<span class='muted small'>none</span>") + "</div>"; }).join("");
+    var wishBox = "<section><h3>The fighters' own wishes <span class='muted small'>carried pieces, swap sets</span></h3><div class='card'>" + (wishes || "<span class='muted'>none</span>") + "</div></section>";
+    var short = Object.keys(merchant.shortages || {});
+    var shortBox = "<section><h3>Missing <span class='muted small'>drops and ingredients we can't buy</span></h3><div class='card'>" + (short.length ? short.map(function (k) { var s = merchant.shortages[k]; return itemChip({ name: k, level: s.level || 0 }, s.forItem ? "for " + esc(itemName(s.forItem)) + (s.need ? " ×" + s.need : "") : ""); }).join("") : "<span class='muted'>nothing</span>") + "</div></section>";
+    var recent = "<section><h3>Workshop, last 3 h</h3><div class='card'><ul class='list'>" + (merchant.recent.length ? merchant.recent.slice().reverse().map(function (x) { return "<li><span class='time'>" + hhmm(x.t) + "</span>" + esc(x.msg) + "</li>"; }).join("") : "<li class='muted'>nothing</li>") + "</ul></div></section>";
+    var bank = "<section><h3>Bank <span class='muted small'>" + merchant.bank.length + " kinds" + (merchant.bankAt ? " · seen " + hhmm(merchant.bankAt) : "") + "</span></h3><div class='filters'><input id='bk-text' placeholder='filter the bank' value='" + esc(bankFilter) + "'></div><div class='gamebox'><div class='inv bankinv'>" +
+      merchant.bank.filter(function (it) { return !bankFilter || (itemName(it.name) + " " + it.name).toLowerCase().indexOf(bankFilter.toLowerCase()) >= 0; }).map(function (it) {
+        var lv = Object.keys(it.levels).map(Number).sort(function (a, b) { return b - a; })[0] || 0;
+        return cell({ name: it.name, level: lv, q: it.q });
+      }).join("") + "</div></div></section>";
+    return tiles + work + flow + jobs + huntBox + wishBox + shortBox + recent + bank + "<div id='picked' class='picked muted small'>Tap an item for its name.</div>";
+  }
+  var bankFilter = "";
+  function wireMerchant() {
+    var t = document.getElementById("bk-text");
+    if (t) t.oninput = function () { bankFilter = t.value; var pos = t.selectionStart; forceRender = true; render(); var n = document.getElementById("bk-text"); if (n) { n.focus(); n.setSelectionRange(pos, pos); } };
+  }
+
+  // ---- Market ----
+  function marketPage() {
+    if (!market) return "<div class='card muted'>loading…</div>";
+    var r0 = market.rounds[0];
+    var rounds = "<section><h3>Ponty rounds <span class='muted small'>all servers, the merchant's secondhand shop and players' stands</span></h3><div class='card'><table class='srcs'><tr><th>time</th><th>servers</th><th>items seen</th><th>bought</th></tr>" +
+      market.rounds.map(function (r) { return "<tr><td>" + hhmm(r.at) + "</td><td>" + r.servers + "</td><td>" + r.items + "</td><td>" + (r.bought ? "<b>" + r.bought + "</b>" : "0") + "</td></tr>"; }).join("") + "</table>" +
+      (r0 ? "<div class='muted small' style='margin-top:6px'>Last: " + r0.visits.map(function (v) { return esc(v.server) + " " + v.items + (v.bought ? " (+" + v.bought + ")" : ""); }).join(" · ") + "</div>" : "") + "</div></section>";
+    var bought = "<section><h3>Bought <span class='muted small'>at Ponty and on players' stands</span></h3><div class='card'><ul class='list'>" + (market.bought.length ? market.bought.map(function (b) { return "<li><span class='time'>" + hhmm(b.t) + "</span>" + itemChip(b.item) + " " + gp(b.price) + " <span class='muted small'>" + esc(b.kind || "") + "</span></li>"; }).join("") : "<li class='muted'>nothing yet</li>") + "</ul></div></section>";
+    var finds = "<section><h3>Finds <span class='muted small'>offers the merchant rated (gain for a fighter, % per 1M gold)</span></h3><div class='card'><table class='srcs'><tr><th>item</th><th>for</th><th>price</th><th>gain</th><th>per 1M</th></tr>" +
+      market.finds.slice(0, 25).map(function (f) { return "<tr" + (f.better ? "" : " class='off'") + "><td>" + itemChip(f.item) + "</td><td>" + esc(f.fighter || "") + "</td><td>" + gp(f.price) + "</td><td>" + (f.gain != null ? "+" + f.gain + " %" : "–") + "</td><td>" + (f.perM != null ? f.perM : "–") + "</td></tr>"; }).join("") + "</table></div></section>";
+    var sales = "<section><h3>Sold to players' buy orders</h3><div class='card'><ul class='list'>" + (market.sales.length ? market.sales.map(function (s) { return "<li><span class='time'>" + hhmm(s.at) + "</span>" + itemChip({ name: s.item, level: s.level || 0 }, s.q > 1 ? "×" + s.q : "") + " " + gp(s.price * (s.q || 1)) + " <span class='muted small'>to " + esc(s.buyer || "?") + " · " + esc(s.server || "") + "</span></li>"; }).join("") : "<li class='muted'>nothing yet</li>") + "</ul></div></section>";
+    var vr = market.valueReport ? "<p class='muted small'>Leader's gold value estimate: " + human(market.valueReport.goldPerHour) + " gold/h (" + hhmm(market.valueReport.at) + ").</p>" : "";
+    return rounds + bought + finds + sales + vr;
+  }
+
+  // ---- History ----
+  function historyPage() {
+    var pick = "<div class='subnav'>" + [6, 24, 72, 168].map(function (h) { return "<a href='#' data-hh='" + h + "'" + (h === historyHours ? " class='on'" : "") + ">" + (h < 48 ? h + " h" : h / 24 + " days") + "</a>"; }).join("") + "</div>";
+    if (!histData) return pick + "<div class='card muted'>loading…</div>";
+    var S = histData.samples;
+    var namesAll = {};
+    S.forEach(function (s) { Object.keys(s.chars).forEach(function (n) { namesAll[n] = s.chars[n]; }); });
+    var fighters = Object.keys(namesAll).filter(function (n) { return n !== "VizMerch"; }).sort();
+    var colorOf = function (n) {
+      var c = characters().filter(function (x) { return x.name === n; })[0];
+      return ccol(c && c.live ? c.live.ctype : null);
+    };
+    var series = function (fn, list) { return (list || fighters).map(function (n) { return { name: n, color: colorOf(n), points: S.filter(function (s) { return s.chars[n] && fn(s.chars[n]) != null; }).map(function (s) { return [s.t, fn(s.chars[n])]; }) }; }); };
+    var xp = lineChart(series(function (c) { return c.xph; }), { zero: true });
+    var lvl = lineChart(series(function (c) { return c.level + (c.max_xp ? c.xp / c.max_xp : 0); }), { fmt: function (v) { return (Math.round(v * 100) / 100).toFixed(2); } });
+    var gph = lineChart(series(function (c) { return c.chests && c.chests.spanMs > 60000 ? c.chests.gold / c.chests.spanMs * 3600000 : null; }), { zero: true });
+    var kills = lineChart([{ name: "team", color: "#8d96a8", points: S.map(function (s) { var k = 0; Object.keys(s.chars).forEach(function (n) { var c = s.chars[n]; if (c.chests && c.chests.spanMs > 60000) k = Math.max(k, c.chests.count / c.chests.spanMs * 3600000); }); return [s.t, k]; }).filter(function (p) { return p[1] > 0; }) }], { zero: true });
+    var gold = lineChart([{ name: "VizMerch", color: CLASS_COLOR.merchant, points: S.filter(function (s) { return s.chars.VizMerch; }).map(function (s) { return [s.t, s.chars.VizMerch.gold]; }) }]);
+    return pick + "<p class='muted small'>" + S.length + " samples (one every 5 min, kept 7 days) since " + (S.length ? hhmm(S[0].t) : "–") + ".</p>" +
+      "<section><h3>XP per hour</h3><div class='card'>" + xp + "</div></section>" +
+      "<section><h3>Level progress</h3><div class='card'>" + lvl + "</div></section>" +
+      "<section><h3>Chest gold per hour (each fighter's own share)</h3><div class='card'>" + gph + "</div></section>" +
+      "<section><h3>Kills per hour (chests opened)</h3><div class='card'>" + kills + "</div></section>" +
+      "<section><h3>Merchant gold</h3><div class='card'>" + gold + "</div></section>";
+  }
+  function wireHistory() {
+    document.querySelectorAll("#page [data-hh]").forEach(function (a) {
+      a.onclick = function (e) { e.preventDefault(); historyHours = Number(a.getAttribute("data-hh")); histData = null; render(); loadHistory(); };
+    });
+  }
+  function loadMerchant() { getJson("/api/merchant").then(function (m) { merchant = m; render(); }).catch(function (e) { steerMsg = "merchant: " + e.message; render(); }); }
+  function loadMarket() { getJson("/api/market").then(function (m) { market = m; render(); }).catch(function (e) { steerMsg = "market: " + e.message; render(); }); }
+  function loadHistory() { getJson("/api/history?h=" + historyHours).then(function (h) { histData = h; render(); }).catch(function (e) { steerMsg = "history: " + e.message; render(); }); }
+  var pageLoadedAt = {};
+  function loadForPage(p, force) {
+    var every = { merchant: 30000, market: 60000, history: 60000, overview: 120000 };
+    if (!every[p]) return;
+    if (!force && Date.now() - (pageLoadedAt[p] || 0) < every[p]) return;
+    pageLoadedAt[p] = Date.now();
+    if (p === "merchant") loadMerchant();
+    if (p === "market") loadMarket();
+    if (p === "history") loadHistory();
+    if (p === "overview") loadMonsters();
+  }
+
   // ---- routing and refresh ----
   function route() {
     var h = location.hash.replace(/^#\/?/, "");
@@ -797,6 +985,9 @@
     if (h === "control") return { page: "control" };
     if (h === "control/monsters") return { page: "monsters" };
     if (h === "control/items") return { page: "items" };
+    if (h === "merchant") return { page: "merchant" };
+    if (h === "market") return { page: "market" };
+    if (h === "history") return { page: "history" };
     if (h === "gear") return { page: "gear", name: null };
     if (/^gear\//.test(h)) return { page: "gear", name: decodeURIComponent(h.slice(5)) };
     return { page: "overview" };
@@ -808,12 +999,14 @@
     var el = document.getElementById("page");
     var focus = document.activeElement && document.activeElement.id === "f-text";
     // Control: no redraw while a choice or the password field has the focus (the 5 s refresh would drop it)
-    var busy = !forceRender && (r.page === "control" || r.page === "monsters" || r.page === "items" || r.page === "gear") && document.activeElement && el.contains(document.activeElement) && /^(SELECT|INPUT)$/.test(document.activeElement.tagName);
-    if (!busy) el.innerHTML = r.page === "char" ? characterPage(r.name, now) : r.page === "drops" ? dropsPage() : r.page === "run" ? runPage(now) : r.page === "control" ? controlPage() : r.page === "monsters" ? monstersPage() : r.page === "items" ? itemsPage() : r.page === "gear" ? gearPage() : overview(now);
+    var busy = !forceRender && (r.page === "control" || r.page === "monsters" || r.page === "items" || r.page === "gear" || r.page === "merchant") && document.activeElement && el.contains(document.activeElement) && /^(SELECT|INPUT)$/.test(document.activeElement.tagName);
+    if (!busy) el.innerHTML = r.page === "char" ? characterPage(r.name, now) : r.page === "drops" ? dropsPage() : r.page === "run" ? runPage(now) : r.page === "control" ? controlPage() : r.page === "monsters" ? monstersPage() : r.page === "items" ? itemsPage() : r.page === "gear" ? gearPage() : r.page === "merchant" ? merchantPage() : r.page === "market" ? marketPage() : r.page === "history" ? historyPage() : overview(now);
     if ((r.page === "control" || r.page === "monsters" || r.page === "items") && !busy) wireControl();
     if (r.page === "items" && !busy) wireItems();
     if (r.page === "monsters" && !busy) wireMonsters();
     if (r.page === "gear" && !busy) wireGear();
+    if (r.page === "merchant" && !busy) wireMerchant();
+    if (r.page === "history" && !busy) wireHistory();
     forceRender = false;
     if (r.page === "drops") {
       var sel = document.getElementById("f-who"), inp = document.getElementById("f-text");
@@ -831,6 +1024,7 @@
       live = res[0]; report = res[1]; lastOk = Date.now();
       if (/^(control|monsters|items)$/.test(route().page)) { loadSteer(); loadModel(); }
       if (route().page === "gear" && !gearEdit) { loadSteer(); loadGear(); }
+      loadForPage(route().page);
       document.getElementById("error").style.display = "none";
       render();
     }).catch(function (e) {
@@ -839,7 +1033,7 @@
       el.style.display = "block";
     });
   }
-  window.addEventListener("hashchange", function () { picked = ""; steerMsg = ""; gearEdit = null; gearSearch = ""; forceRender = true; render(); if (/^(control|monsters|items)$/.test(route().page)) { loadSteer(); loadMonsters(); loadModel(); } if (route().page === "gear") { loadSteer(); loadGear(); } });
+  window.addEventListener("hashchange", function () { picked = ""; steerMsg = ""; gearEdit = null; gearSearch = ""; forceRender = true; render(); if (/^(control|monsters|items)$/.test(route().page)) { loadSteer(); loadMonsters(); loadModel(); } if (route().page === "gear") { loadSteer(); loadGear(); } loadForPage(route().page, true); });
   // A tap on an item cell shows its name under the sheet (phones have no hover); kept across the 5 s refresh.
   var picked = "";
   document.getElementById("page").addEventListener("click", function (e) {
@@ -858,6 +1052,7 @@
   getJson("/api/names").then(function (n) { names = n; render(); }).catch(function () { /* keys instead of names */ });
   if (/^(control|monsters|items)$/.test(route().page)) { loadSteer(); loadMonsters(); loadModel(); }
   if (route().page === "gear") { loadSteer(); loadGear(); }
+  loadForPage(route().page, true);
   load();
   setInterval(load, 5000);
 })();

@@ -163,6 +163,15 @@ const man = await postJ("/api/command", { cmd: "manual", on: true }, C);
 check(man.status === 200 && man.json.sent.to === "VizPri" && man.json.sent.args[0] === "on", "manual on: to the leader");
 check((await postJ("/api/command", { cmd: "release", name: "Stranger" }, C)).status === 400 && (await postJ("/api/command", { cmd: "release", name: "VizWar" }, C)).status === 200, "release: our characters only");
 check((await postJ("/api/command", { cmd: "eval", code: "x" }, C)).status === 400, "any other command: refused");
+// 2026-12-02: the Merchant, Market and History pages (pages.mjs)
+const mv = JSON.parse((await get("/api/merchant")).text);
+check(Array.isArray(mv.flow) && Array.isArray(mv.jobs) && Array.isArray(mv.bank) && typeof mv.wishes === "object", "GET /api/merchant: flow, ladder jobs, bank, wishes");
+const kv = JSON.parse((await get("/api/market")).text);
+check(Array.isArray(kv.rounds) && Array.isArray(kv.bought) && Array.isArray(kv.finds) && Array.isArray(kv.sales), "GET /api/market: Ponty rounds, purchases, finds, sales");
+const { sampleNow } = await import("../headless/web/pages.mjs");
+const smp = sampleNow(dir, () => [{ name: "VizPri", at: Date.now(), level: 70, xp: 5, max_xp: 10, gold: 9, xpPerHour: 100, chests: { count: 3, gold: 30, spanMs: 3600000 } }]);
+const hv = JSON.parse((await get("/api/history?h=6")).text);
+check(smp && hv.samples.length >= 1 && hv.samples[hv.samples.length - 1].chars.VizPri.xph === 100, "GET /api/history: the 5-min samples (one written here)");
 // v1.240.75: the Gear page - ladder slots and swap sets as live settings, checked like the bot does
 const gv = JSON.parse((await get("/api/gear")).text);
 check(gv.slots.helmet && gv.items.helmet && gv.items.helmet[1] === 12 && gv.items.emberseal[0] === "ring" && Array.isArray(gv.swapSets) && gv.rules.luck && gv.rules.aoe,

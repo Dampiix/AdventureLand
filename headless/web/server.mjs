@@ -13,6 +13,7 @@
 //   GET /api/gear     the Gear page (v1.240.75): ladders and swap sets from config.js and live, the characters' classes
 //                     and worn gear, the items that fit each slot, problems, the sell protection list
 //   POST /api/login, /api/logout, /api/command   steering with the password from headless.json (steer.mjs, phase D)
+//   GET /api/merchant, /api/market, /api/history?h=24   the Merchant, Market and History pages (pages.mjs, 2026-12-02)
 //   GET /api/health   { ok, now }
 // Watching needs no login; steering needs the password (none set: steering is off).
 // =====================================================================
@@ -25,6 +26,7 @@ import crypto from "node:crypto";
 import { collect, readStore } from "../../scripts/caracal-report.mjs";
 import * as steer from "./steer.mjs";
 import { itemSources } from "./drops.mjs";
+import { merchantView, marketView, readHistory, startHistory } from "./pages.mjs";
 import { DIR, settings, isPrivate } from "../run.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -254,6 +256,9 @@ export function createServer(dir) {
             if (url.pathname === "/api/live") return send(200, "application/json; charset=utf-8", JSON.stringify({ now: Date.now(), characters: readLive(dir) }));
             if (url.pathname === "/api/settings") return send(200, "application/json; charset=utf-8", JSON.stringify(steer.settingsView(steer.repoConfig(), readStore(dir), settings(dir), req)));
             if (url.pathname === "/api/gear") return send(200, "application/json; charset=utf-8", JSON.stringify(gearView(dir)));
+            if (url.pathname === "/api/merchant") return send(200, "application/json; charset=utf-8", JSON.stringify(merchantView(dir, steer.repoConfig())));
+            if (url.pathname === "/api/market") return send(200, "application/json; charset=utf-8", JSON.stringify(marketView(dir)));
+            if (url.pathname === "/api/history") return send(200, "application/json; charset=utf-8", JSON.stringify({ now: Date.now(), samples: readHistory(dir, Math.min(168, Math.max(1, Number(url.searchParams.get("h")) || 24))) }));
             if (url.pathname === "/api/health") return send(200, "application/json; charset=utf-8", JSON.stringify({ ok: true, now: Date.now() }));
             return send(404, "text/plain; charset=utf-8", "not found");
         } catch (e) {
@@ -265,4 +270,5 @@ export function createServer(dir) {
 if (import.meta.url === pathToFileURL(process.argv[1] || "").href) {
     const s = settings();
     createServer().listen(s.port, s.listen, () => console.log(new Date().toISOString() + " web app on " + s.listen + ":" + s.port + " for " + DIR));
+    startHistory(DIR, readLive); // the History page: a sample of every character every 5 min
 }
