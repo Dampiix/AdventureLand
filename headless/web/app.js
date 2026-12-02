@@ -777,7 +777,7 @@
   // ---- charts: plain inline SVG, no library ----
   function lineChart(series, opts) {
     opts = opts || {};
-    var W = 640, H = opts.height || 170, L = 46, R = 10, T = 10, B = 22;
+    var W = opts.width || Math.max(320, Math.min(1400, (window.innerWidth || 1000) - 80)), H = opts.height || 190, L = 46, R = 10, T = 10, B = 22;
     var pts = [];
     series.forEach(function (s) { s.points.forEach(function (p) { pts.push(p); }); });
     if (pts.length < 2) return "<div class='muted small chartempty'>Not enough samples yet - one every 5 min.</div>";
@@ -809,11 +809,11 @@
       var last = s.points.length ? s.points[s.points.length - 1][1] : null;
       return "<span class='lg'><span class='lgdot' style='background:" + s.color + "'></span>" + esc(s.name) + (last != null ? " <b>" + esc(fmt(last)) + "</b>" : "") + "</span>";
     }).join("");
-    return "<div class='chart'><svg viewBox='0 0 " + W + " " + H + "' preserveAspectRatio='none' role='img'>" + grid + ticks + lines + "</svg><div class='legend'>" + legend + "</div></div>";
+    return "<div class='chart'><svg viewBox='0 0 " + W + " " + H + "' style='max-width:" + W + "px' role='img'>" + grid + ticks + lines + "</svg><div class='legend'>" + legend + "</div></div>";
   }
   function barChart(bars, opts) {
     opts = opts || {};
-    var W = 640, H = opts.height || 150, L = 46, R = 10, T = 10, B = 22;
+    var W = opts.width || Math.max(320, Math.min(1400, (window.innerWidth || 1000) - 80)), H = opts.height || 170, L = 46, R = 10, T = 10, B = 22;
     if (!bars.length) return "<div class='muted small chartempty'>Nothing booked yet.</div>";
     // One huge bucket (a big sale) would flatten the rest: the scale stops at 1.3 x the second largest, the big one is cut
     // and labelled with its value.
@@ -831,7 +831,7 @@
     }).join("");
     var axis = [0, 0.5, 1].map(function (f) { var v = max * f; return "<text x='" + (L - 6) + "' y='" + (y(v) + 4) + "' class='caxis' text-anchor='end'>" + human(v) + "</text><line x1='" + L + "' x2='" + (W - R) + "' y1='" + y(v) + "' y2='" + y(v) + "' class='cgrid'/>"; }).join("");
     var lbl = "<text x='" + L + "' y='" + (H - 6) + "' class='caxis'>" + hhmm(bars[0].t) + "</text><text x='" + (W - R) + "' y='" + (H - 6) + "' class='caxis' text-anchor='end'>" + hhmm(bars[bars.length - 1].t) + "</text>";
-    return "<div class='chart'><svg viewBox='0 0 " + W + " " + H + "' preserveAspectRatio='none'>" + axis + out + lbl + "</svg><div class='legend'><span class='lg'><span class='lgdot bin'></span>gold in</span><span class='lg'><span class='lgdot bout'></span>gold out</span></div></div>";
+    return "<div class='chart'><svg viewBox='0 0 " + W + " " + H + "' style='max-width:" + W + "px'>" + axis + out + lbl + "</svg><div class='legend'><span class='lg'><span class='lgdot bin'></span>gold in</span><span class='lg'><span class='lgdot bout'></span>gold out</span></div></div>";
   }
 
   // ---- the overview: a team banner, then a card per character ----
@@ -888,11 +888,13 @@
   }
   function goldChart() {
     var pick = "<span class='gpick'>" + [24, 72, 168].map(function (h) { return "<a href='#' data-gh='" + h + "'" + (h === goldHours ? " class='on'" : "") + ">" + (h < 48 ? h + " h" : h / 24 + " d") + "</a>"; }).join("") + "</span>";
+    // drawn at about the width it gets beside the drops (half the page on a wide screen, the page on a phone)
+    var w = Math.max(320, Math.min(1100, Math.round((window.innerWidth || 1000) > 1100 ? ((window.innerWidth || 1000) - 80) * 0.6 : (window.innerWidth || 1000) - 64)));
     var body = !goldData ? "<div class='muted small chartempty'>loading…</div>" : lineChart([
       { name: "merchant", color: CLASS_COLOR.merchant, points: goldData.merchant },
       { name: "all characters", color: "#f0c24a", points: goldData.total },
-    ]);
-    return "<section><h3 class='hrow2'><span>Gold balance</span>" + pick + "</h3><div class='card'>" + body +
+    ], { width: w, height: 230 });
+    return "<section class='halfsec'><h3 class='hrow2'><span>Gold balance</span>" + pick + "</h3><div class='card'>" + body +
       "<div class='muted small'>The merchant's own samples (every 10 min, its last 24 h) and, since 2026-12-02, every character every 5 min. Bank gold is not counted.</div></div></section>";
   }
   function loadGold() { getJson("/api/gold?h=" + goldHours).then(function (g) { goldData = g; render(); }).catch(function () { /* chart waits */ }); }
@@ -915,7 +917,9 @@
       (report ? tile("Deaths", report.deaths && report.deaths.count ? "<span class='bad'>" + report.deaths.count + "</span>" : "<span class='ok'>0</span>") + tile("Errors", report.errors && report.errors.last ? "<span class='warn'>" + report.errors.caught + "</span>" : "<span class='ok'>0</span>") : "") +
       "</div></div>";
     var panels = "<div class='gpanels'>" + cs.map(function (c) { return charPanel(c, now); }).join("") + "</div>";
-    return banner + panels + "<div id='picked' class='picked muted small'>Tap an item for its name.</div>" + goldChart() + latestDrops(8, "");
+    // the gold chart and the latest drops side by side, one height (2026-12-02)
+    return banner + panels + "<div id='picked' class='picked muted small'>Tap an item for its name.</div>" +
+      "<div class='duo'>" + goldChart() + latestDrops(14, "").replace("<section>", "<section class='halfsec dropsec'>") + "</div>";
   }
 
   // ---- Merchant ----

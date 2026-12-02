@@ -133,6 +133,7 @@ export function goldView(dir, cfg, hours) {
     const merchant = (income.samples || []).filter((s) => s.t >= since).map((s) => [s.t, s.gold]);
     const total = [];
     readHistory(dir, hours).forEach((s) => {
+        if (!s.chars[merch]) return; // a sample without the merchant (it holds nearly all the gold) is no total
         let sum = 0;
         Object.keys(s.chars).forEach((n) => { sum += s.chars[n].gold || 0; });
         total.push([s.t, sum]);
