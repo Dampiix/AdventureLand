@@ -344,6 +344,21 @@ module.exports = function install(w, deps) {
                 (e.target === game.me().name || !inBadZone(e));
         });
     }
+    // Free monsters of the farm target on its spot (v1.240.99, player decision 2026-12-03): inside one of its spawn boxes
+    // (+ 60 px for the ones walking about), free, not another player's, not in a failing rage zone, within the leader's
+    // farm radius (member). Agitate goes out for spotFree of them where the rules allow it - also when they stand
+    // beyond the 320 px reach (a step first) or some are on allies.
+    function spotFreeList() {
+        if (!(ag.spotFree > 0) || !w.auto.type) return [];
+        const boxes = ((game.data().maps[game.me().map] || {}).monsters || []).filter(function (p) { return p.type === w.auto.type; })
+            .reduce(function (all, p) { return all.concat(util.spawnBoxes(p, game.me().map)); }, []);
+        if (!boxes.length) return [];
+        return packAround(700).filter(function (e) {
+            if (e.target || e.mtype !== w.auto.type) return false;
+            const q = util.xy(e);
+            return boxes.some(function (b) { return q.x >= b[0] - 60 && q.x <= b[2] + 60 && q.y >= b[1] - 60 && q.y <= b[3] + 60; });
+        });
+    }
     // Monsters Agitate would pull as well although we don't want them: other kinds (when
     // agitate.monsters lists some) and anything that returns damage - Agitate taunts all
     // within 320 px, at the crocs it pulled armadillos (dreturn 30) too (2026-11-18).
@@ -385,6 +400,7 @@ module.exports = function install(w, deps) {
         farmTargetIn: farmTargetIn,
         inBadZone: inBadZone,
         packAround: packAround,
+        spotFreeList: spotFreeList,
         unwantedAround: unwantedAround,
     });
 };

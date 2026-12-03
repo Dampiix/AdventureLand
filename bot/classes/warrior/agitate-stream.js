@@ -122,13 +122,37 @@ module.exports = function install(w, deps) {
         if (cap !== null) n = Math.min(n, cap);
         return n;
     }
+    let spotStep = null, spotLogAt = 0;
+    function towardSpotFree(fresh, coming) {
+        const need = ag.spotFree || 0;
+        if (!(need > 0) || fresh.length >= need) { spotStep = null; return null; }
+        const free = w.spotFreeList();
+        if (free.length < need) { spotStep = null; return null; }
+        const cap = w.autoCap();
+        if (cap !== null && coming + need > cap) return null;
+        const p = w.agitatePoint(w.onMe(), free, { strict: false, mid: w.spotMiddle(), keepMust: true, maxD: ag.clearSearch || 240 });
+        if (!p || p.free < need) return null;
+        if (!game.isMoving(game.me()) || !spotStep || Math.hypot(spotStep.x - p.x, spotStep.y - p.y) > 25) {
+            spotStep = { x: p.x, y: p.y };
+            quiet(game.walkStraight(p.x, p.y));
+            if (Date.now() - spotLogAt > 60 * 1000) {
+                spotLogAt = Date.now();
+                util.log("warrior", "agitate: " + free.length + " free " + w.auto.type + " on the spot, " + fresh.length + " in reach - stepping " + Math.round(p.d) + " px (" + p.free + " in reach there)", "white");
+            }
+        }
+        util.status("agitate: to " + p.free + " free ones", "orange");
+        return "step";
+    }
     function streamAgitate(splash) {
         if (!util.canCast("agitate") || game.me().mp < game.data().skills.agitate.mp + w.reserve()) return;
         // Not on the way: a route walk (smart_move) pulled bats before we reached the spot (2026-11-18).
         if ((game.path() && game.path().moving)) return;
         const coming = w.onMe().length;
         if (coming >= streamLimit(splash)) return; // Agitate only while fewer than the limit attack us
-        const fresh = w.packAround(game.data().skills.agitate.range).filter(function (m) { return m.target !== game.me().name; });
+        let fresh = w.packAround(game.data().skills.agitate.range).filter(function (m) { return m.target !== game.me().name; });
+        // spotFree free ones on the spot but fewer in reach (v1.240.99): a step to where Agitate reaches them first.
+        const step = towardSpotFree(fresh, coming);
+        if (step) return step;
         if (fresh.length < (ag.streamFrom || 1)) return;
         if (!w.farmTargetIn(fresh)) return;
         // Agitate taunts everything in reach, not just up to our limit: the safe count must cover

@@ -884,7 +884,7 @@ Every skill checks its level, weapon type, MP and cooldown. Most keep an MP rese
 | **Charge** | Whenever we walk (cooldown). |
 | **Dash** | **Off.** Combat only, ≤ 49 px towards the target. |
 | **Taunt** | A monster on an ally below 80 % HP, or hitting for ≥ 5 % of its HP, a boss, or anything on the priest. The warrior walks up first unless the ally is below 50 %. |
-| **Agitate** (lvl 68) | 3+ monsters on allies, with no bystanders and no other kind than the farm target in reach. After the priest's luck catch one is enough (v1.240.98, player decision 2026-12-03, `agitate.pullBack`): once the dying monster is dead, what Absorb Sins took along comes back with Agitate, where Agitate is allowed on the farm target. |
+| **Agitate** (lvl 68) | 3+ monsters on allies, with no bystanders and no other kind than the farm target in reach. After the priest's luck catch one is enough (v1.240.98, player decision 2026-12-03, `agitate.pullBack`): once the dying monster is dead, what Absorb Sins took along comes back with Agitate, where Agitate is allowed on the farm target. One free farm monster on the spot is enough too (v1.240.99, `agitate.spotFree`): with one on an ally, or a step first when they stand beyond the 320 px reach. |
 | **Cleave / Stomp** | 3+ / 2+ monsters around, never near damage-return monsters. |
 | **War Cry** | Party: targets needing 4+ hits. Solo: before a pull-point Agitate. |
 

@@ -132,8 +132,12 @@ module.exports = function install(w, deps) {
             // (taunt.agitateOver on allies) - it also pulls the free monsters around.
             const tf = c.taunt || {};
             const back = pullBack(others); // left on the luck catcher: one is enough, also with Taunt first
-            const from = back.length ? 1 : (c.agitateFrom || 3);
-            const crowd = !tf.first || back.length > 0 || others.length >= (tf.agitateOver || 6);
+            // spotFree free ones of the farm target in reach as well (v1.240.99): one on an ally is enough - Agitate takes
+            // them all at once, where the stream rules allow Agitate (packOn) and we are not low.
+            const spotPull = !back.length && ag.spotFree > 0 && w.packOn() && util.hpRatio() >= (ag.streamLowHp || 0.6) &&
+                w.spotFreeList().filter(function (m) { return util.distanceTo(m) <= game.data().skills.agitate.range; }).length >= ag.spotFree;
+            const from = back.length || spotPull ? 1 : (c.agitateFrom || 3);
+            const crowd = !tf.first || back.length > 0 || spotPull || others.length >= (tf.agitateOver || 6);
             // Other kinds in reach that are not on allies (a roaming Fire Spirit, 2026-11-23): step clear of them first
             // (agitateClear) - the ones on allies stay in reach where possible. Only when Agitate would go out otherwise.
             if (!bystanders && !foreignOnAllies && !sparing && crowd && others.length >= from && util.canCast("agitate") && mpLeftAfter("agitate") >= w.reserve() &&
@@ -146,7 +150,8 @@ module.exports = function install(w, deps) {
                     if (back.length) {
                         w.lastAgitate = { at: Date.now(), type: back[0].mtype };
                         notePullBack(back.length);
-                    } else util.log("warrior", "Agitate (" + others.length + " monsters on allies)", "yellow");
+                    } else if (spotPull) w.lastAgitate = { at: Date.now(), type: others[0].mtype };
+                    else util.log("warrior", "Agitate (" + others.length + " monsters on allies)", "yellow");
                     return false;
                 }
             }

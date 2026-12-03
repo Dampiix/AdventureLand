@@ -116,6 +116,32 @@ const SCENARIOS = {
         run: c => { c.always(); parent.entities.b.target = "VizPri"; c.always(); c.support(); },
         expect: calls => !calls.some(c => c[0] === "skill" && c[1] === "agitate"),
     },
+    // v1.240.99: free ones on the spot (spotFree 1, player 2026-12-03)
+    "one on the priest and two free ones in reach: Agitate": {
+        party: PARTY, players: { VizPri: Object.assign({}, PRI, { hp: 5900 }) },
+        entities: { a: M("a", 320, 310, { target: "VizPri" }), b: M("b", 420, 330), c: M("c", 380, 260) },
+        run: c => c.support(),
+        expect: calls => calls.some(c => c[0] === "skill" && c[1] === "agitate"),
+    },
+    "one on the priest and one free: Agitate (spotFree 1)": {
+        party: PARTY, players: { VizPri: Object.assign({}, PRI, { hp: 5900 }) },
+        entities: { a: M("a", 320, 310, { target: "VizPri" }), b: M("b", 420, 330) },
+        run: c => c.support(),
+        expect: calls => calls.some(c => c[0] === "skill" && c[1] === "agitate"),
+    },
+    "one on the priest and nothing free: Taunt": {
+        party: PARTY, players: { VizPri: Object.assign({}, PRI, { hp: 5900 }) },
+        entities: { a: M("a", 320, 310, { target: "VizPri" }) },
+        run: c => c.support(),
+        expect: calls => !calls.some(c => c[0] === "skill" && c[1] === "agitate") && calls.some(c => c[1] === "taunt"),
+    },
+    "a free one on the spot beyond reach: a step toward it": {
+        party: PARTY, players: { VizPri: Object.assign({}, PRI, { hp: 5900 }) },
+        entities: { b: M("b", 560, 300) },
+        me: { x: 100, y: 300, real_x: 100, real_y: 300 },
+        run: c => c.support(),
+        expect: calls => calls.some(c => c[0] === "xmove" || c[0] === "move") && !calls.some(c => c[0] === "skill" && c[1] === "agitate"),
+    },
     "protective Agitate for many on allies": {
         party: PARTY, players: { VizPri: PRI },
         entities: Object.fromEntries([0, 1, 2, 3, 4, 5].map(i => [ "m" + i, M("m" + i, 320 + i * 10, 310, { target: "VizPri" }) ])),
