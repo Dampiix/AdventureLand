@@ -335,6 +335,10 @@ module.exports = function createFighter(ctx, cls) {
         if (cls.always) cls.always(); // every tick, also while a trip keeps the loop busy
         if (!inCave) ftr.lootChests(); // the cave module opens cave chests itself
         party.manage();
+        // Our combat stats to the other fighters (every 60 s): the team model, the warrior's Agitate and the boss check read
+        // them. Here, not in the events tick (v1.240.101, player report 2026-12-03): with events off nobody sent them, the
+        // leader judged the Hawks "one at a time" and the warrior counted no healing.
+        if (ctx.teamStats && ctx.teamStats.shareStats) ctx.teamStats.shareStats();
         // Leader: share position every tick – also while searching, travelling or at Daisy,
         // so members never lose track (party.broadcast throttles itself).
         party.broadcast(ftr.lastFarm, ftr.lastTarget, cave ? null : ctx.events.current());

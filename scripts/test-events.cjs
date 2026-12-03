@@ -157,7 +157,9 @@ async function run(load, sc) {
 
 (async function () {
     for (const sc of SCENARIOS) {
-        const o = await run(loadOld, sc), n = await run(loadNew, sc);
+        // v1.240.101: the fighter tick sends the team stats now, the events tick no longer does - left out of the comparison.
+        const noShare = (c) => c[0] !== "shareStats";
+        const o = (await run(loadOld, sc)).filter(noShare), n = (await run(loadNew, sc)).filter(noShare);
         const same = JSON.stringify(o) === JSON.stringify(n);
         const threw = o.filter(c => /threw/.test(c[0]));
         check(same, sc.name + " (" + o.length + " records, " + threw.length + " threw in both)");

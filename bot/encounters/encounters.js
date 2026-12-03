@@ -12,7 +12,6 @@ module.exports = function install(evs, deps) {
     const cfg = config.events;
     const leads = !party.isMember;
     const rcfg = cfg.runner || {};
-    const shareStats = deps.teamStats.shareStats;
 
     // The leader's wait for the team (fighter.waitForTeam) is going on: marked every waiting tick.
     function teamWaiting() {
@@ -121,7 +120,6 @@ module.exports = function install(evs, deps) {
     // Called every fighter tick. Returns "busy" while travelling/joining/searching.
     function tick() {
         if (!cfg.enabled) return "ok";
-        shareStats();
         evs.watchBossDeaths();
         evs.reportSightings();
         // Every tick, also while we search or fight (v1.220.4: the plan went stale during the leader's own search,

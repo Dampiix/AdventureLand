@@ -1,7 +1,8 @@
 // =====================================================================
 // bot_team_stats - every fighter's combat stats for the team model (module plan, stage 4a; moved out of
 // core/events.js unchanged). One instance per bot (main.js), used by events (boss check) and targeting (team model).
-//   shareStats()  every 60 s our stats to every other team fighter in the party (comms "stats")
+//   shareStats()  every 60 s our stats to every other team fighter in the party (comms "stats"); called every fighter
+//                 tick (combat/fighter.js, v1.240.101 - independent of the events switch)
 //   teamStats()   our stats + each party fighter's: live from the team view when it runs in our client (step 2),
 //                 else its fresh report (3 min)
 //   reports       the raw reports by name ({ s, at })

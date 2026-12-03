@@ -118,7 +118,7 @@ function world(sc, calls) {
     const bus = freshRequire("lib/bus.js")();
     const ctx = { config, util, comms, bus };
     ctx.party = require(path.join(root, "bot", "team", "party.js"))({ config, util, comms, bus });
-    ctx.teamStats = { teamStats: () => [util.combatStats()], shareStats: () => {}, reports: {} };
+    ctx.teamStats = { teamStats: () => [util.combatStats()], shareStats: () => { ctx.statsShared = (ctx.statsShared || 0) + 1; }, reports: {} };
     ctx.cave = { active: () => false, caveManual: () => false, paused: () => false, mayFight: () => true, inCave: () => false };
     ctx.hunts = { tick: () => "ok", abort: () => {}, target: () => null, blocked: () => [] };
     ctx.drops = { target: () => null };
@@ -161,6 +161,7 @@ async function run(load, sc) {
     const calls = [];
     sc.routes = ROUTES;
     const w = world(sc, calls);
+    g.__lastCtx = w.ctx;
     g.get_progression = () => ({ routes: ROUTES });
     let f;
     try { f = load()(w.ctx, w.cls); } catch (e) { calls.push(["create threw", String(e && e.stack).slice(0, 300)]); return calls; }
@@ -183,6 +184,9 @@ async function run(load, sc) {
         if (!same) for (let i = 0; i < Math.max(o.length, n.length); i++) if (JSON.stringify(o[i]) !== JSON.stringify(n[i])) { console.log("  first difference at " + i + "\n  old " + JSON.stringify(o[i]).slice(0, 300) + "\n  new " + JSON.stringify(n[i]).slice(0, 300)); break; }
         if (process.env.SHOW) { errs.slice(0, 3).forEach(c => console.log("    " + JSON.stringify(c).slice(0, 300))); o.filter(c => !/^(set|status|socket)/.test(c[0])).slice(0, 14).forEach(c => console.log("    " + JSON.stringify(c).slice(0, 200))); }
     }
+    // v1.240.101: the fighter tick sends our stats itself - events.tick ("ok" here, as with events off) no longer does
+    await run(loadNew, SCENARIOS[0]);
+    check(g.__lastCtx.statsShared > 0, "the fighter tick shares the team stats, also without the events tick (" + g.__lastCtx.statsShared + " calls)");
     console.log(failed ? failed + " FAILED" : "all passed");
     process.exit(failed ? 1 : 0);
 })();

@@ -117,7 +117,8 @@ module.exports = function createEvents(ctx) {
     //            priests' healing (potions may add healCover - 1 on top)
     //   time:    the team alone kills it within maxFightMinutes (if set)
     // A death while fighting a boss pauses it for pauseAfterDeathMs (persisted).
-    // The team's combat stats (shareStats, teamStats) live in team/team-stats.js (stage 4a).
+    // The team's combat stats (shareStats, teamStats) live in team/team-stats.js (stage 4a); the fighter tick sends them
+    // (v1.240.101 - they went with the events tick before, and stopped with events off).
     evs.paused = (function () { try { return get(PAUSE_KEY) || {}; } catch (e) { return {}; } })();
     evs.verdicts = {};             // boss -> { ok, why, at }
 
