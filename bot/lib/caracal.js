@@ -15,6 +15,7 @@
 
 const basics = require("./basics.js");
 const storage = require("./storage.js");
+const merchantAway = require("../roles/merchant/away.js"); // the one "merchant away" rule (v1.240.104)
 
 // "EU IV" -> "SR_EUIV" (caracAL's realm key; an unknown key silently falls back to EU I, tested 2026-11-30).
 function realmKey(server) {
@@ -88,16 +89,13 @@ module.exports = function createCaracal(config, util, settings) { // settings: l
         const done = [];
         siblings().forEach(function (n) {
             if (n === me || !Object.prototype.hasOwnProperty.call(config.characters || {}, n)) return;
-            const beat = getS("bot_beat:" + n) || {};
+            const beat = getS(storage.beatKey(n)) || {};
             const hop = getS("bot_hop_request:" + n);
             if (hop && (!hop.done || now - hop.done < 2 * 60 * 1000)) return; // a hop under way is no silence
-            const round = n === merch ? getS("bot_ponty_round:" + n) : null;
-            const trip = n === merch ? getS("bot_trade_trip:" + n) : null;
             const home = storage.teamServer(config);
-            // A sell trip on the home server is no away trip (as main.js's hop watcher since 2026-11-20; v1.240.102: this copy
-            // still restarted the merchant on a long walk there and its trip state was lost).
-            const tripAway = trip && trip.phase !== "fetch" && trip.beat && !(trip.deal && trip.deal.server === home);
-            const awayBeat = round && round.phase !== "prep" && round.beat ? round.beat : tripAway ? trip.beat : 0;
+            // Away on a Ponty round or a sell trip abroad: the one rule (roles/merchant/away.js, v1.240.104).
+            const away = n === merch ? merchantAway.state(n, home, getS).away : null;
+            const awayBeat = away ? away.beat : 0;
             const tripSilent = awayBeat && now - awayBeat > 6 * 60 * 1000;
             if (!tripSilent && beat.at && now - beat.at < silentMs) return;
             const claim = getS("bot_caracal_restart:" + n) || {};
@@ -108,7 +106,7 @@ module.exports = function createCaracal(config, util, settings) { // settings: l
             const to = tripSilent ? home : (beat.server || home);
             setS("bot_caracal_restart:" + n, { at: now, by: me, to: to });
             list.push(now);
-            if (tripSilent) { setS("bot_ponty_round:" + n, null); setS("bot_trade_trip:" + n, null); }
+            if (tripSilent) merchantAway.clear(n, setS);
             log("watchdog: " + n + (tripSilent ? " silent for 6 min abroad - bringing it home to " : " silent for " +
                 (beat.at ? Math.round((now - beat.at) / 60000) + " min" : "ever") + " - restarting on ") + to, "orange");
             if (deploy(n, to)) done.push(n);

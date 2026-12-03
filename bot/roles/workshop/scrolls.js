@@ -405,7 +405,7 @@ module.exports = function install(wks, deps) {
         const listed = ((config.phases && config.phases.party && config.phases.party.party) || (config.team && config.team.fighters) || []);
         const team = listed.filter(function (f) {
             let b = null;
-            try { b = get("bot_beat:" + f); } catch (e) { /* storage unavailable */ }
+            b = util.beatOf(f);
             return !!b && b.at && Date.now() - b.at < (cfg.onlineMs || 10 * 60 * 1000) && (!b.role || b.role === "leader" || b.role === "member");
         });
         const xpKnown = team.length > 0 && team.every(function (f) { return wks.fighterValues[f] && typeof wks.fighterValues[f].xpPower === "number"; });

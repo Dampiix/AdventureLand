@@ -47,7 +47,7 @@ module.exports = function install(ftr, deps) {
             // meeting point was where the warrior first saw Dracul, 560 px away; the hold waits until
             // everyone is within holdRange of the boss, so all three stood at the meeting point and
             // waited for each other).
-            if (String(farm.source || "").indexOf("event ") === 0 && farm.monster) {
+            if (farm.kind === "event" && farm.monster) {
                 const boss = get_nearest_monster({ type: farm.monster });
                 // An aggressive boss we hold for the team (2026-11-22, targeting.bossHoldRing): we wait outside its
                 // spawn box - inside, Jr. walked into the ranger and the fight began alone. The ring is kept for a
@@ -87,7 +87,7 @@ module.exports = function install(ftr, deps) {
                 return;
             }
             // A Cavalry plan walks right into the spot (the call needs the monsters within 320 px).
-            const hold =String(farm.source || "").startsWith("cavalry") ? null : targeting.waitForLone(farm.monster);
+            const hold = farm.kind === "cavalry" ? null : targeting.waitForLone(farm.monster);
             if (hold) {
                 // Too strong ones close: the spot check judges from here (2026-11-22).
                 if (hold === "strong" && targeting.spotGateWatchNow) targeting.spotGateWatchNow(farm);

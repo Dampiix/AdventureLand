@@ -32,7 +32,7 @@ module.exports = function createPriest(ctx) {
 
     const heal = createHeal({
         game: game, members: members, partyEnabled: partyEnabled,
-        strikeHeal: function (e) { return ctx.strike.heal(e); }, moveToEntity: util.moveToEntity,
+        strikeHeal: function (e) { return ctx.strike.heal(e); }, moveToEntity: util.moveToEntity, beatOf: util.beatOf,
     }, { partyHealBelow: c.partyHealBelow, partyHealDanger: c.partyHealDanger, partyHealOne: c.partyHealOne });
     const absorb = createAbsorb({
         game: game, members: members, partyEnabled: partyEnabled, distanceTo: util.distanceTo, noArea: noArea,

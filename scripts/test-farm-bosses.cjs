@@ -20,7 +20,7 @@ function scout(farmBosses) {
     config.events.farmBosses = farmBosses;
     config.merchant = "VizMerch";
     const evs = { scoutAvail: { at: 0 }, nextSearchAt: {}, planSent: {}, policy: () => "always", cipherActive: () => false };
-    require(path.join(root, "bot", "encounters", "boss-search.js"))(evs, { config, util: { log: () => {} }, party: { isMember: false, enabled: false } });
+    require(path.join(root, "bot", "encounters", "boss-search.js"))(evs, { config, util: { log: () => {}, beatOf: (n) => store["bot_beat:" + n] || null }, party: { isMember: false, enabled: false } });
     return evs;
 }
 let evs = scout(["phoenix"]);

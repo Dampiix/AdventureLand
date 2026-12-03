@@ -208,6 +208,7 @@ function hideGoldLogs() {
 var BOT_DPS_REPORT = null;  // damage meter report (set by bot_fighter)
 var BOT_KILLS_REPORT = null; // kills by target at death (set by bot_fighter, 2026-11-22)
 var BOT_POT_ADJUST = null; // the merchant's gear / ladder pot (set by the merchant role, v1.240.91)
+var BOT_AGITATE_SET = null; // the warrior's /agitate override (set by classes/warrior/agitate-mode.js, v1.240.104)
 var BOT_FOLLOWS_LEADER = null; // party member following its leader (set in startBot)
 
 function startBot() {
@@ -373,7 +374,7 @@ function startLeaderRescue() {
             const T = top;
             if (!T || !T.character || T.character.name !== L || typeof T.api_call !== "function") return; // not in the leader's page
             if (T.code_run === false) return; // stopped on purpose
-            const b = get("bot_beat:" + L);
+            const b = BOT_UTIL.beatOf(L);
             const silent = b && b.at ? Date.now() - b.at : Infinity;
             if (silent < (lr.silentMs || 3 * 60 * 1000)) return;
             const claim = get("bot_leader_rescue") || {};
@@ -449,7 +450,7 @@ function startWatchdog() {
             });
             const watch = mine.concat(Object.keys(hosted).filter(function (n) { return !mine.includes(n); }));
             for (const n of watch) {
-                const beat = get("bot_beat:" + n) || {};
+                const beat = BOT_UTIL.beatOf(n) || {};
                 if (reopening[n]) continue; // a hop or restart of it is under way
                 const hasWindow = !!parent.document.getElementById("ichar" + n.toLowerCase());
                 const list = (restarts[n] || []).filter(function (t) { return now - t < 60 * 60 * 1000; });
@@ -490,7 +491,8 @@ function startHopWatcher() {
     if (hopWatcherOn || !merch || character.name === merch) return;
     hopWatcherOn = true;
     const rid = "ichar" + merch.toLowerCase();
-    const HOP_KEY = "bot_hop_request:" + merch, ROUND_KEY = "bot_ponty_round:" + merch, TRIP_KEY = "bot_trade_trip:" + merch;
+    const HOP_KEY = "bot_hop_request:" + merch;
+    const merchantAway = BOT_UTIL.merchantAway; // roles/merchant/away.js: the one "away" rule (v1.240.104)
     let home =BOT_UTIL.teamServer(BOT_CONFIG); // where the leader runs, read again each check (2026-11-21)
     let hosting = false, handled = null, hopping = false;
     async function hopTo(to) {
@@ -505,17 +507,11 @@ function startHopWatcher() {
             if (parent.document.getElementById(rid)) hosting = true;
             if (!hosting) return;
             const req = get(HOP_KEY);
-            const st = get(ROUND_KEY);
-            const trip = get(TRIP_KEY);
-            // A sell trip on the home server is no away trip (review 2026-11-20: a long walk there
-            // got it restarted and cleared).
-            const tripAway = trip && trip.phase !== "fetch" && trip.beat && !(trip.deal && trip.deal.server === home);
-            const away = (st && st.phase !== "prep" && st.beat) ? st : (tripAway ? trip : null);
+            const away = merchantAway.state(merch, home, get).away;
             if (away && Date.now() - away.beat > 6 * 60 * 1000 && !(req && !req.done)) {
                 hopping = true;
-                BOT_UTIL.log("bot", merch + " silent for 6 min on its " + (away === st ? "Ponty round" : "sell trip") + " - bringing it home", "orange");
-                set(ROUND_KEY, null);
-                set(TRIP_KEY, null);
+                BOT_UTIL.log("bot", merch + " silent for 6 min on its " + away.kind + " - bringing it home", "orange");
+                merchantAway.clear(merch, set);
                 await hopTo(home);
                 return;
             }
@@ -560,7 +556,7 @@ function handle_command(command, args) {
     // /ponty (player request 2026-11-21): the merchant starts a Ponty round on its next check, from
     // any of our windows (shared storage; the merchant's round reads and clears the flag).
     if (command === "ponty" || command === "ponti") {
-        try { set("bot_ponty_force", Date.now()); } catch (e) { /* storage unavailable */ }
+        BOT_UTIL.merchantAway.requestRound(set); // roles/merchant/away.js owns the key (v1.240.104)
         try { parent.add_chat("", "[bot] Ponty round requested - the merchant starts it on its next check", "#9be36d"); } catch (e) { /* chat only */ }
         return true;
     }
@@ -583,13 +579,11 @@ function handle_command(command, args) {
     // "/agitate off|swords|splash|chain|splashstream|config": the warrior's Agitate mode, kept across restarts
     // ("config" = back to config.classes.warrior.agitate).
     if (command === "agitate") {
-        const v = (Array.isArray(args) ? args[0] : args) || "";
-        if (["off", "swords", "splash", "chain", "splashstream", "config"].includes(v)) {
-            set("agitate_mode:" + character.name, v === "config" ? null : v);
-            game_log("[warrior] agitate mode set to " + v, "yellow");
-        } else {
-            game_log("usage: /agitate off|swords|splash|chain|splashstream|config", "orange");
-        }
+        // The warrior owns its modes and key (classes/warrior/agitate-mode.js, v1.240.104 - this file kept a copy of both).
+        const v = String((Array.isArray(args) ? args[0] : args) || "");
+        if (typeof BOT_AGITATE_SET !== "function") { game_log("no warrior here", "orange"); return true; }
+        const bad = BOT_AGITATE_SET(v);
+        game_log(bad ? bad : "[warrior] agitate mode set to " + v, bad ? "orange" : "yellow");
         return true;
     }
     // "/kills" and "/dps": the kill log and the damage meter now (bot_fighter, the leader counts the whole party).

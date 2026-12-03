@@ -243,7 +243,7 @@ module.exports = function createHunts(deps) {
             pick = open[0];
             sticky = { name: pick.name, id: pick.hunt.id };
         }
-        return { monster: pick.hunt.id, source: "hunt of " + pick.name + ", " + pick.hunt.c + " left" };
+        return { monster: pick.hunt.id, kind: "hunt", source: "hunt of " + pick.name + ", " + pick.hunt.c + " left" };
     }
 
     // A finished hunt goes to Daisy at once (its token is lost when the hunt expires);

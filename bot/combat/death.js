@@ -6,6 +6,8 @@
 // gear, teamStats, cls - the class module).
 // =====================================================================
 
+const combatLog = require("../lib/combat-log.js"); // the page's combat logs, one owner (v1.240.104)
+
 module.exports = function install(ftr, deps) {
     const config = deps.config;
     const util = deps.util;
@@ -37,7 +39,7 @@ module.exports = function install(ftr, deps) {
             // switched to booboos and the death closed the booboo spot.
             const dealt = {};
             const now = Date.now();
-            (PAGE.__botHits || []).forEach(function (h) {
+            combatLog.hits().forEach(function (h) {
                 if (now - h.t > HIT_LOG_MS) return;
                 const type = String(h.who || "").split(" ")[0];
                 if (G.monsters[type]) dealt[type] = (dealt[type] || 0) + h.dmg;

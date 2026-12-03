@@ -6,28 +6,24 @@
 // gear, teamStats, cls - the class module).
 // =====================================================================
 
+const cavalryState = require("../lib/cavalry-state.js"); // the account-wide Cavalry state, one owner (v1.240.104)
+
 module.exports = function install(ftr, deps) {
     const config = deps.config;
     const util = deps.util;
     const targeting = deps.targeting;
     const party = deps.party;
-    const CAV_KEY = "bot_cavalry_next";
-
-    function cavalryReady() {
-        let next = 0;
-        try { next = get(CAV_KEY) || 0; } catch (e) { /* storage unavailable */ }
-        return Date.now() >= next && Date.now() >= ftr.cavTryAt;
-    }
+    function cavalryReady() { return cavalryState.ready() && Date.now() >= ftr.cavTryAt; }
     function callCavalry(why) {
         ftr.cavTryAt = Date.now() + 60 * 1000; // one try per minute at most
         util.log("cavalry", "calling the Cavalry: " + why, "yellow");
         interact("cavalry").then(function (r) {
             const wait = (r && (r.cooldown_ms || (r.next_call ? new Date(r.next_call).getTime() - Date.now() : 0))) || 0;
-            try { set(CAV_KEY, Date.now() + Math.max(wait, 10 * 60 * 1000)); set("bot_cavalry_called", Date.now()); } catch (e) { /* storage unavailable */ }
+            cavalryState.noteCalled(Math.max(wait, 10 * 60 * 1000));
             util.log("cavalry", "Cavalry answered (" + ((r && r.assigned) || 0) + " sentries" + (r && r.queued ? ", queued" : "") + ")", "green");
         }).catch(function (e) {
             const ms = e && (e.cooldown_ms || e.ms);
-            if (ms) try { set(CAV_KEY, Date.now() + ms); } catch (x) { /* storage unavailable */ }
+            if (ms) cavalryState.noteRefused(ms);
             util.log("cavalry", "Cavalry refused: " + util.errReason(e), "orange");
         });
     }
@@ -100,14 +96,14 @@ module.exports = function install(ftr, deps) {
         if (foreign(ftr.lastFarm.monster)) return;
         if (party.enabled && party.isMember && !party.detached()) return;
         // Cavalry plan (targeting): nuke = any level-3+ one of the kind in reach; reset = grown ones.
-        const src = String(ftr.lastFarm.source || "");
-        if (src === "cavalry nuke" || src === "cavalry reset") {
+        const mode = ftr.lastFarm.kind === "cavalry" ? ftr.lastFarm.cavMode : null;
+        if (mode === "nuke" || mode === "reset") {
             const lvl = 3; // the plan wants this spot cleared - any level the Cavalry takes
             const these = all.filter(function (e) { return grown(e) && e.mtype === ftr.lastFarm.monster && (e.level || 1) >= lvl; });
             // Most of the pack in reach first (2026-11-19: the call came with 1 mummy in reach and the
             // Cavalry left after killing it): planMinCount of them, or all we see if fewer.
             const seen = all.filter(function (e) { return e && e.type === "monster" && !e.dead && e.mtype === ftr.lastFarm.monster && (e.level || 1) >= lvl; }).length;
-            if (these.length && these.length >= Math.min(cv.planMinCount || 5, seen)) guardedCall(src.slice(8) + " " + these.length + "x " + ftr.lastFarm.monster + " (levels " + these.map(function (e) { return e.level || 1; }).join(",") + ")", all.filter(grown));
+            if (these.length && these.length >= Math.min(cv.planMinCount || 5, seen)) guardedCall(mode + " " + these.length + "x " + ftr.lastFarm.monster + " (levels " + these.map(function (e) { return e.level || 1; }).join(",") + ")", all.filter(grown));
             return;
         }
         if (!cv.reset) return;

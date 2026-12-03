@@ -42,6 +42,11 @@ let lastBeatAt = 0;
 // the leader's party as it plays now.
 let beatRole = null;
 function setBeatRole(role) { beatRole = role; lastBeatAt = 0; }
+// Our characters' heartbeats in the shared storage (v1.240.104, repo review: nine places read the key themselves).
+// beatKey(name): the key; beatOf(name): { at, server, hp, rip, role, ... } or null.
+function beatKey(name) { return "bot_beat:" + name; }
+function beatOf(name) { try { return get(beatKey(name)) || null; } catch (e) { return null; } }
+
 function heartbeat() {
     const now = Date.now();
     if (now - lastBeatAt < 10000) return;
@@ -49,7 +54,7 @@ function heartbeat() {
     try {
         const server = typeof parent !== "undefined" && parent.server_region ? parent.server_region + " " + parent.server_identifier : null;
         // hp: for the priest's Party Heal on members out of its sight (2026-11-21).
-        set("bot_beat:" + character.name, { at: now, server: server, hp: character.max_hp ? Math.round(character.hp / character.max_hp * 100) / 100 : 1, rip: !!character.rip, role: beatRole });
+        set(beatKey(character.name), { at: now, server: server, hp: character.max_hp ? Math.round(character.hp / character.max_hp * 100) / 100 : 1, rip: !!character.rip, role: beatRole });
     } catch (e) { /* storage unavailable */ }
 }
 
@@ -61,7 +66,7 @@ function heartbeat() {
 // storage apart from the Steam leader's): the server caracAL logged in to, from its config - not the configured one.
 function teamServer(config) {
     try {
-        const b = get("bot_beat:" + config.leader);
+        const b = beatOf(config.leader);
         if (b && b.server) return b.server;
     } catch (e) { /* storage unavailable */ }
     if (basics.underCaracal() && parent.server_region && parent.server_identifier) return parent.server_region + " " + parent.server_identifier;
@@ -70,6 +75,8 @@ function teamServer(config) {
 }
 
 module.exports = {
+    beatKey: beatKey,
+    beatOf: beatOf,
     JOURNAL_TAGS: JOURNAL_TAGS,
     journal: journal,
     quietJournal: quietJournal,

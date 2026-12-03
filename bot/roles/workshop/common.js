@@ -22,7 +22,7 @@ module.exports = function install(wks, deps) {
         const c = wks.onlineCache[f];
         if (c && Date.now() - c.t < 5000) return c.v;
         let v = true;
-        try { const b = get("bot_beat:" + f); v = !!(b && b.at && Date.now() - b.at < (cfg.onlineMs || 10 * 60 * 1000)); } catch (e) { /* storage unavailable: count it */ }
+        try { const b = util.beatOf(f); v = !!(b && b.at && Date.now() - b.at < (cfg.onlineMs || 10 * 60 * 1000)); } catch (e) { /* storage unavailable: count it */ }
         wks.onlineCache[f] = { t: Date.now(), v: v };
         return v;
     }

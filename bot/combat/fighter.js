@@ -52,6 +52,8 @@ const PARTS = [
     require("../events/giga-crab.js"),
 ];
 
+const combatLog = require("../lib/combat-log.js"); // the page's combat logs, one owner (v1.240.104)
+
 module.exports = function createFighter(ctx, cls) {
     // Outside dependencies of the parts (module plan, stage 5): read when used, as the old code read ctx.
     const deps = {
@@ -91,14 +93,14 @@ module.exports = function createFighter(ctx, cls) {
     // log filled with "{}", 2026-11-18), and each load swaps the previous listener for its own.
     const PAGE = parent;
     try {
-        PAGE.__botHits = PAGE.__botHits || [];
         game.onSocket("hit", "Hit", function (d) {
             try {
                 if (!d || !d.damage || !PAGE.character || d.id !== PAGE.character.id) return;
                 const a = PAGE.entities && PAGE.entities[d.hid];
-                PAGE.__botHits.push({ t: Date.now(), dmg: d.damage, who: a ? a.mtype + " L" + (a.level || 1) : String(d.hid || "?") });
+                const hits = combatLog.hits();
+                hits.push({ t: Date.now(), dmg: d.damage, who: a ? a.mtype + " L" + (a.level || 1) : String(d.hid || "?") });
                 util.noteHitTaken(d, a); // learned hit factor for the safety checks (2026-11-22)
-                while (PAGE.__botHits.length && Date.now() - PAGE.__botHits[0].t > HIT_LOG_MS) PAGE.__botHits.shift();
+                while (hits.length && Date.now() - hits[0].t > HIT_LOG_MS) hits.shift();
             } catch (e) { /* analysis only */ }
         });
     } catch (e) { /* no socket */ }
@@ -107,15 +109,15 @@ module.exports = function createFighter(ctx, cls) {
     // config.meter.everyMs, "/dps" prints it now. Listener swapped on each load like the one above.
     const meterCfg = config.meter || {};
     try {
-        PAGE.__botDps = PAGE.__botDps || [];
         game.onSocket("hit", "Dps", function (d) {
             try {
                 if (!d || !d.damage || !PAGE.entities || !d.hid) return;
                 const target = PAGE.entities[d.id];
                 if (!target || target.type !== "monster") return; // damage on monsters only (no heals, no hits on us)
-                PAGE.__botDps.push({ t: Date.now(), who: String(d.hid), dmg: d.damage, kill: !!d.kill });
+                const dps = combatLog.dps();
+                dps.push({ t: Date.now(), who: String(d.hid), dmg: d.damage, kill: !!d.kill });
                 const keep = (meterCfg.windowMs || 5 * 60 * 1000) + 5000;
-                while (PAGE.__botDps.length && Date.now() - PAGE.__botDps[0].t > keep) PAGE.__botDps.shift();
+                while (dps.length && Date.now() - dps[0].t > keep) dps.shift();
             } catch (e) { /* meter only */ }
         });
     } catch (e) { /* no socket */ }
@@ -127,16 +129,16 @@ module.exports = function createFighter(ctx, cls) {
     // so every tick notes each monster's target (noteTargets) and a death is counted under the last one seen - our
     // members by name, "none" (no target), "others" (another player). Logged with twice the damage meter's
     // interval, "/kills" prints it now.
-    PAGE.__botLastTarget = PAGE.__botLastTarget || {};
+    combatLog.lastTargets();
     try {
-        PAGE.__botKills = PAGE.__botKills || [];
         game.onSocket("death", "Death", function (d) {
             try {
-                const last = d && PAGE.__botLastTarget && PAGE.__botLastTarget[d.id];
+                const last = d && combatLog.lastTargets()[d.id];
                 if (!last) return; // not a monster we saw
-                PAGE.__botKills.push({ t: Date.now(), target: last.target, mtype: last.mtype, luckm: d.luckm });
+                const kills = combatLog.kills();
+                kills.push({ t: Date.now(), target: last.target, mtype: last.mtype, luckm: d.luckm });
                 const keep = Math.max((meterCfg.windowMs || 5 * 60 * 1000) * 2 + 5000, 60 * 60 * 1000); // an hour: spots-taken.js counts slow kills
-                while (PAGE.__botKills.length && Date.now() - PAGE.__botKills[0].t > keep) PAGE.__botKills.shift();
+                while (kills.length && Date.now() - kills[0].t > keep) kills.shift();
             } catch (err) { /* statistics only */ }
         });
     } catch (e) { /* no socket */ }

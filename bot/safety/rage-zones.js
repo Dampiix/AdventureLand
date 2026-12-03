@@ -24,10 +24,8 @@ module.exports = function install(tgt, deps) {
     function rageZones(mapName) {
         if (!tgt.zonesByMap[mapName]) {
             const map = G.maps[mapName] || {};
-            // travel.wallMonsters (2026-11-22): packs without a rage box that attack on sight count as zones too, with their
-            // spawn box - the Vampire Rats in level1 (aggro 1, 9,200 HP, level 20): the ranger walked through them on the way
-            // out of Spooky Town and died. Every path walk plans around them (rage walls); farming them stays possible.
-            const walls = ((config.travel || {}).wallMonsters) || [];
+            // (travel.wallMonsters - the Vampire Rats - were zones here too until v1.240.104; they are travel's own walls now,
+            // travel/rage-walls.js: the safety switch targeting.rage turned the path walls off with it.)
             tgt.zonesByMap[mapName] = [];
             (map.monsters || []).forEach(function (p) {
                 if (!G.monsters[p.type]) return;
@@ -36,11 +34,7 @@ module.exports = function install(tgt, deps) {
                     (p.rage ? [p.rage] : util.spawnBoxes(p, mapName)).forEach(function (bx) {
                         if (bx && bx.length >= 4) tgt.zonesByMap[mapName].push({ type: p.type, b: bx.slice(0, 4), count: p.count || 1, key: mapName + ":" + bx.slice(0, 4).join(","), map: mapName, whole: true });
                     });
-                    return;
                 }
-                if (!walls.includes(p.type)) return;
-                (p.boundary ? [p.boundary] : (p.boundaries || []).filter(function (x) { return !x[4] || x[4] === mapName; }).map(function (x) { return x.length > 4 ? x.slice(0, 4) : x; }))
-                    .forEach(function (bx) { if (bx && bx.length >= 4) tgt.zonesByMap[mapName].push({ type: p.type, b: bx.slice(0, 4), count: p.count || 1, key: mapName + ":" + bx.slice(0, 4).join(","), map: mapName }); });
             });
         }
         return tgt.zonesByMap[mapName];

@@ -412,7 +412,7 @@ module.exports = function install(wks, deps) {
         let held = rule.keep || 0;
         if (rule.demandHours) {
             let seen = {};
-            try { seen = get("bot_sell_demand") || {}; } catch (e) { /* storage unavailable */ }
+            seen = sellToRules.demandSeen(); // roles/sell-to-rules.js (v1.240.104)
             const last = seen[name + ":" + level] || seen._since;
             if (!last || Date.now() - last < rule.demandHours * 60 * 60 * 1000) held = Math.max(held, typeof rule.holdMax === "number" ? rule.holdMax : Infinity);
         }

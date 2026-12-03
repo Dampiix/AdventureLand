@@ -65,7 +65,7 @@ fs.rmSync(tmp, { recursive: true, force: true });
     const make = new Function("BOT_CONFIG", "BOT_UTIL", "top", "get", "set", "setInterval", "character", "Date", fn + "\nreturn startLeaderRescue;");
     const FakeDate = { now: () => NOW };
     const start = make({ leader: "VizPri", mode: "member", party: { leaderRescue: { silentMs: 180000, gapMs: 300000, checkMs: 30000, slot: 20 } } },
-        { log: (t, m) => logs.push(m), errReason: e => String(e) }, page, k => store[k] || null, (k, v) => { store[k] = v; },
+        { log: (t, m) => logs.push(m), errReason: e => String(e), beatOf: (n) => store["bot_beat:" + n] || null }, page, k => store[k] || null, (k, v) => { store[k] = v; },
         (f) => { tick = f; }, { name: "VizWar" }, FakeDate);
     start();
     store["bot_beat:VizPri"] = { at: NOW };

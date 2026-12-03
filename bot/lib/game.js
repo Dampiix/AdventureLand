@@ -27,6 +27,7 @@ function mainhandType() {
 function canCast(skill) {
     const def = G.skills[skill];
     if (!def) return false;
+    if (def.class && ![].concat(def.class).includes(character.ctype)) return false; // not our class's skill (v1.240.104)
     if (def.level && character.level < def.level) return false;
     if (def.wtype && ![].concat(def.wtype).includes(mainhandType())) return false; // e.g. Smash needs a mace
     if (def.mp && character.mp < def.mp) return false;

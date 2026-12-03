@@ -61,7 +61,7 @@ module.exports = function createLive(config, util, opts) {
     function onDeath(d) {
         if (!d || !d.id) return;
         const e = parent.entities ? parent.entities[d.id] : null;
-        const noted = parent.__botLastTarget ? parent.__botLastTarget[d.id] : null;
+        const noted = require("./combat-log.js").lastTargets()[d.id] || null; // the page's combat log (v1.240.104)
         const mtype = (e && e.type === "monster" && e.mtype) || (noted && noted.mtype) || null;
         if (!mtype) return;
         const death = { t: now(), mtype: mtype, x: e ? e.x : null, y: e ? e.y : null, map: character.map };

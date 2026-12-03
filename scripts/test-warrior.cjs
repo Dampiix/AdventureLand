@@ -68,6 +68,7 @@ function setup(scenario) {
             packVerdict: () => ({ ok: true, lost: 0 }), teamVerdict: (t) => (sc.reject || []).includes(t) ? { ok: false, why: "too strong" } : { ok: true },
             liveDanger: () => ({ ttd: 99, mult: 1, dps: 0, sustain: 0 }), spotGate: () => null, heldBossNear: () => false,
             inOccupied: () => false, failingZoneAt: () => null, luckCatcherNear: () => !!sc.dying, diesSoon: m => (sc.dying || []).includes(m.id),
+            isLuckCatcher: (p) => !!sc.dying && !!p && p.ctype === "priest", luckCatchHits: () => 2,
         },
         gear: { holdWeapons: ms => calls.push(["hold", ms]), equipBatch: b => { calls.push(["equip", JSON.stringify(b)]); return Promise.resolve(); }, weaponsHeld: () => false },
         strike: { attack: (t) => calls.push(["strike", t.id]) },

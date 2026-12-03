@@ -107,7 +107,7 @@ module.exports = function createTargeting(ctx) {
             if (!config.characters[from]) return;
             tgt.reports[from] = { listed: data.listed || null, safe: data.safe || data.list || [], sure: data.sure || data.list || [], at: Date.now() };
             // Our current guide spot is not acceptable for this member: pick again right away.
-            if (tgt.farm && String(tgt.farm.source).startsWith("guide") && tgt.lastingObjector(tgt.farm.monster, null)) tgt.nextPickAt = 0;
+            if (tgt.farm && tgt.farm.kind === "guide" && tgt.lastingObjector(tgt.farm.monster, null)) tgt.nextPickAt = 0;
         });
     }
 
@@ -240,7 +240,6 @@ module.exports = function createTargeting(ctx) {
     // The listeners live on the game page and are swapped on each load (like the hit log).
     try {
         PAGE.__botInflight = {};
-        PAGE.__botDoomedSkips = PAGE.__botDoomedSkips || 0;
         game.onSocket("action", "Act", function (d) {
             try {
                 if (!d || !d.damage || d.heal || !d.target || !d.pid) return;
@@ -267,7 +266,7 @@ module.exports = function createTargeting(ctx) {
 
     return { currentFarm: tgt.currentFarm, farmNow: function () { return tgt.farm; }, repick: function () { tgt.nextPickAt = 0; }, pick: tgt.pick, xpRanking: tgt.teamXpRanking, heldBossNear: tgt.heldBossNear, doomed: tgt.doomed, noteRefused: tgt.noteRefused, noteLanded: tgt.noteLanded, refusedNow: tgt.refusedNow, reportSearch: tgt.reportSearch, isTeamSafe: tgt.isTeamSafe, whyUnsafe: tgt.whyUnsafe,
         diesSoon: tgt.diesSoon, luckCatcherNear: tgt.luckCatcherNear,
-        teamModelOn: tgt.teamModelOn, teamVerdict: tgt.teamVerdict, spotGate: tgt.spotGate, liveDanger: tgt.liveDanger, healingOnMe: tgt.healingOnMe, rageZoneHere: tgt.rageZoneHere, failingZoneAt: tgt.failingZoneAt, bossHoldRing: tgt.bossHoldRing, holdingBoss: tgt.holdBossQuiet, inSpotArea: tgt.spots.inSpotArea, cavalryEdge: tgt.cavalryEdge, spotGateWatchNow: tgt.spotGateWatchNow, rageBoxes: tgt.rageBoxes, failingZoneNear: tgt.failingZoneNear, safetyReport: tgt.safetyReport, waitForLone: tgt.waitForLone, watchPoint: tgt.spots.watchPoint, standPoint: tgt.standPoint, aggressive: tgt.aggressive, diedAt: tgt.diedAt, deathAt: tgt.deathAt, spotFor: tgt.spotFor, inOccupied: tgt.inOccupied, packVerdict: tgt.packVerdict, 
+        teamModelOn: tgt.teamModelOn, teamVerdict: tgt.teamVerdict, spotGate: tgt.spotGate, liveDanger: tgt.liveDanger, healingOnMe: tgt.healingOnMe, isLuckCatcher: tgt.isLuckCatcher, luckCatchHits: tgt.luckCatchHits, rageZoneHere: tgt.rageZoneHere, failingZoneAt: tgt.failingZoneAt, bossHoldRing: tgt.bossHoldRing, holdingBoss: tgt.holdBossQuiet, inSpotArea: tgt.spots.inSpotArea, cavalryEdge: tgt.cavalryEdge, spotGateWatchNow: tgt.spotGateWatchNow, rageBoxes: tgt.rageBoxes, failingZoneNear: tgt.failingZoneNear, safetyReport: tgt.safetyReport, waitForLone: tgt.waitForLone, watchPoint: tgt.spots.watchPoint, standPoint: tgt.standPoint, aggressive: tgt.aggressive, diedAt: tgt.diedAt, deathAt: tgt.deathAt, spotFor: tgt.spotFor, inOccupied: tgt.inOccupied, packVerdict: tgt.packVerdict, 
         // HP a solo fight against this monster costs (0 if it was never checked: harmless or low level).
         soloCost: function (e) { return (e && tgt.soloCostById[e.id]) || 0; } };
 };

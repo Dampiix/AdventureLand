@@ -7,6 +7,8 @@
 // gear, teamStats, cls - the class module).
 // =====================================================================
 
+const combatLog = require("../lib/combat-log.js"); // the page's combat logs, one owner (v1.240.104)
+
 module.exports = function install(ftr, deps) {
     const config = deps.config;
     const util = deps.util;
@@ -23,7 +25,7 @@ module.exports = function install(ftr, deps) {
         if (win < 10 * 1000) return;
         const team = party.enabled ? party.memberNames() : [character.name];
         const per = {}; let total = 0, kills = 0;
-        (PAGE.__botDps || []).forEach(function (h) {
+        combatLog.dps().forEach(function (h) {
             if (now - h.t > win || !team.includes(h.who)) return;
             per[h.who] = (per[h.who] || 0) + h.dmg; total += h.dmg;
             if (h.kill) kills++;
@@ -37,9 +39,10 @@ module.exports = function install(ftr, deps) {
     function noteTargets() {
         const now = Date.now();
         Object.values(PAGE.entities || {}).forEach(function (e) {
-            if (e && e.type === "monster" && !e.dead) PAGE.__botLastTarget[e.id] = { target: e.target || "", mtype: e.mtype, t: now };
+            if (e && e.type === "monster" && !e.dead) combatLog.lastTargets()[e.id] = { target: e.target || "", mtype: e.mtype, t: now };
         });
-        Object.keys(PAGE.__botLastTarget).forEach(function (id) { if (now - PAGE.__botLastTarget[id].t > 60 * 1000) delete PAGE.__botLastTarget[id]; });
+        const lt = combatLog.lastTargets();
+        Object.keys(lt).forEach(function (id) { if (now - lt[id].t > 60 * 1000) delete lt[id]; });
     }
     function killReport(force) {
         const now = Date.now();
@@ -48,7 +51,7 @@ module.exports = function install(ftr, deps) {
         ftr.lastKillLog = now;
         const team = party.enabled ? party.memberNames() : [character.name];
         const by = {}, luck = {}; let total = 0;
-        (PAGE.__botKills || []).forEach(function (k) {
+        combatLog.kills().forEach(function (k) {
             if (now - k.t > every) return;
             const key = !k.target ? "none" : team.includes(k.target) ? k.target : "others";
             if (key === "others") return; // other players' fights: not ours
@@ -69,7 +72,7 @@ module.exports = function install(ftr, deps) {
     }
     function logDeathAnalysis() {
         const now = Date.now();
-        const hits = (PAGE.__botHits || []).filter(function (h) { return now - h.t <= HIT_LOG_MS; });
+        const hits = combatLog.hits().filter(function (h) { return now - h.t <= HIT_LOG_MS; });
         const by = {};
         hits.forEach(function (h) { const b = by[h.who] = by[h.who] || { n: 0, dmg: 0 }; b.n++; b.dmg += h.dmg; });
         const parts = Object.keys(by).sort(function (a, b) { return by[b].dmg - by[a].dmg; })

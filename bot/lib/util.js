@@ -22,6 +22,7 @@ const liveModel = require("./live-model.js");
 
 module.exports = {
     hitsToKill: combatMath.hitsToKill, // v1.240.103
+    merchantAway: require("../roles/merchant/away.js"), // main.js's hop watcher (v1.240.104)
     killsPerHour: combatMath.killsPerHour,
     teamDpsOf: combatMath.teamDpsOf,
     courageOf: combatMath.courageOf,
@@ -31,6 +32,8 @@ module.exports = {
     damageTypeOf: combatMath.damageTypeOf,
     teamServer: storage.teamServer,
     heartbeat: storage.heartbeat,
+    beatOf: storage.beatOf,
+    beatKey: storage.beatKey,
     setBeatRole: storage.setBeatRole,
     journal: storage.journal,
     tooSpiky: monsterRules.tooSpiky,

@@ -57,7 +57,7 @@ module.exports = function createHeal(deps, options) {
         return deps.members().find(function (n) {
             if (n === me.name || game.player(n)) return false;
             let b = null;
-            try { b = game.storageGet("bot_beat:" + n); } catch (e) { /* storage unavailable */ }
+            b = deps.beatOf ? deps.beatOf(n) : null; // lib/storage.js beatOf (v1.240.104)
             return !!b && Date.now() - b.at < 15000 && !b.rip && typeof b.hp === "number" && b.hp < (o.partyHealOne || 0.5);
         }) || null;
     }

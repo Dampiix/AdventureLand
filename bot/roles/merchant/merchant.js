@@ -150,7 +150,7 @@ module.exports = function createMerchant(ctx) {
     //   home:   back on the home server, normal work again.
     // The hop itself is done by the client that hosts our bot window (main.js hop watcher):
     // we only write a request into the shared storage (CODE messages don't cross servers).
-    mer.ROUND_KEY = "bot_ponty_round:" + character.name;
+    mer.ROUND_KEY = require("./away.js").roundKey(character.name); // roles/merchant/away.js reads it for the others (v1.240.104)
     mer.HOP_KEY = "bot_hop_request:" + character.name;
     mer.LAST_KEY = "bot_ponty_round_last:" + character.name;
     // The leader's client makes the hops (main.js startHopWatcher): no round without a fresh leader heartbeat
@@ -164,7 +164,7 @@ module.exports = function createMerchant(ctx) {
     // take the surplus above "keep" out of the bank, hop to that server (same hop as the Ponty
     // round), walk to the buyer's stand, sell into the order, hop home. The server only sells
     // near the stand and when the buyer still has the gold (trade_sell: distance, buyer_gold).
-    mer.TRIP_KEY = "bot_trade_trip:" + character.name;
+    mer.TRIP_KEY = require("./away.js").tripKey(character.name);
     // The next scan time survives a hop (review 2026-11-20): the 5-min wait after a buyer or seller
     // was away from its stand was set on the far server and lost on the way home - with a stale
     // merchant list the merchant hopped there and back every few minutes.
@@ -182,7 +182,7 @@ module.exports = function createMerchant(ctx) {
     // When a buyer at our minPrice was last seen per "item:level" (any server, open stand): the
     // workshop compounds sellTo items only after demandHours without one (player decision
     // 2026-11-20: sell Vitality earrings +0 while someone pays, else build +2 for stock).
-    mer.DEMAND_KEY = "bot_sell_demand";
+    mer.DEMAND_KEY = require("../sell-to-rules.js").DEMAND_KEY; // one owner of the key (v1.240.104)
     mer.demand = (function () { try { return get(mer.DEMAND_KEY) || {}; } catch (e) { return {}; } })();
 
     async function work() {

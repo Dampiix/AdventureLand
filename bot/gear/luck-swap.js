@@ -5,6 +5,8 @@
 // dependencies come in deps (config, util, comms, WEARABLE).
 // =====================================================================
 
+const combatLog = require("../lib/combat-log.js"); // the page's combat logs, one owner (v1.240.104)
+
 module.exports = function install(gr, deps) {
     const config = deps.config;
     const util = deps.util;
@@ -77,7 +79,7 @@ module.exports = function install(gr, deps) {
             back: (prev ? prev.back : []).concat(back) };
         // While the luck gear is on (and 5 s after) our stats are not our fighting stats: the farm choice keeps its
         // target instead of judging the spots with them (v1.240.82, farming/farm-choice.js luckGearOn).
-        try { parent.__botLuckUntil = gr.luck.until + 5000; } catch (e) { /* no game window */ }
+        combatLog.setLuckUntil(gr.luck.until + 5000);
         gr.lockedUntil = gr.luck.until + 2000;
         return true;
     }
@@ -106,7 +108,7 @@ module.exports = function install(gr, deps) {
         });
         if (batch.length) gr.quiet(equip_batch(batch));
         gr.luck = null;
-        try { parent.__botLuckUntil = Date.now() + 5000; } catch (e) { /* no game window */ }
+        combatLog.setLuckUntil(Date.now() + 5000);
         gr.lockedUntil = Date.now() + 1500; // the bag settles before the next equip pass
     }
 

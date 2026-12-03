@@ -120,7 +120,7 @@ const SCENARIOS = [
         a.travel({ map: "spookytown", x: 10, y: 20 }, "to stoneworm", { monster: "stoneworm", map: "spookytown" });
         await tick(); c.push(["searching", a.searching()]);
     }],
-    ["event farms set no team goal", { leader: true }, async (a) => { a.travel("bee", "to bee", { monster: "bee", source: "event crabxx" }); }],
+    ["event farms set no team goal", { leader: true }, async (a) => { a.travel("bee", "to bee", { monster: "bee", kind: "event", source: "event crabxx" }); }],
     ["waypoint map: to its door first, then the goal", { me: { map: "halloween", real_x: 0, real_y: 0 } }, async (a, c) => {
         c.push(["via", JSON.stringify(a.viaFor({ map: "spookytown", x: 1, y: 2 }))]);
         character.real_x = 470; character.real_y = 590;

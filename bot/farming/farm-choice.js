@@ -5,6 +5,8 @@
 // dependencies come in deps (game, util, config, comms, party, events, hunts, drops, cave, teamStats).
 // =====================================================================
 
+const combatLog = require("../lib/combat-log.js"); // the page's combat logs, one owner (v1.240.104)
+
 module.exports = function install(tgt, deps) {
     const config = deps.config;
     const util = deps.util;
@@ -50,7 +52,7 @@ module.exports = function install(tgt, deps) {
     function lastingObjector(monster, own) {
         const who = objector(monster, own);
         if (!who) { delete tgt.objectedSince[monster]; return null; }
-        const here = tgt.farm && tgt.farm.monster === monster && String(tgt.farm.source).startsWith("guide");
+        const here = tgt.farm && tgt.farm.monster === monster && tgt.farm.kind === "guide";
         if (!here || tgt.recentDeath(monster)) return who;
         const now = Date.now();
         if (!tgt.objectedSince[monster]) {
@@ -101,7 +103,7 @@ module.exports = function install(tgt, deps) {
     // the stats we have now - in the priest's luck gear (ATK 256 instead of 895) the Scorpions fell below the Squigtoads
     // and the Bat Wing drop looked worth more, and the farm target flipped back and forth every few minutes.
     function luckGearOn() {
-        try { return (parent.__botLuckUntil || 0) > Date.now(); } catch (e) { return false; }
+        return combatLog.luckUntil() > Date.now();
     }
     // The guide's XP per second of a monster's best route (for the change log line).
     function guideXp(monster) {
@@ -144,7 +146,7 @@ module.exports = function install(tgt, deps) {
                     .filter(function (r) { return r && G.monsters[r.monster] && walkable(r) && !lastingObjector(r.monster, own); })
                     .sort(function (a, b) { return calcXp(b) - calcXp(a); })
                     .filter(function (r) { if (seen[r.monster]) return false; seen[r.monster] = true; return true; })
-                    .map(function (r) { return { monster: r.monster, map: r.map, source: "guide, team model" }; });
+                    .map(function (r) { return { monster: r.monster, map: r.map, kind: "guide", source: "guide, team model" }; });
                 if (teamList.length) {
                     // The best one not crowded/occupied, however far down the list (2026-11-19: with the
                     // top three only, squigtoads and giant scorpions both taken sent the team straight
@@ -167,7 +169,7 @@ module.exports = function install(tgt, deps) {
                 .filter(function (c) { return c.kind === "farm" && G.monsters[c.monster]; });
             list = raw
                 .filter(function (c) { return !lastingObjector(c.monster, own); })
-                .map(function (c) { return { monster: c.monster, map: c.map, source: "guide" }; });
+                .map(function (c) { return { monster: c.monster, map: c.map, kind: "guide", source: "guide" }; });
             if (raw.length && list.length < raw.length) {
                 // The guide's best pick is too risky for someone: say so once.
                 const first = raw[0];
@@ -183,7 +185,7 @@ module.exports = function install(tgt, deps) {
                     .sort(function (a, b) { return calcXp(b) - calcXp(a); })
                     .filter(function (r) { if (seen[r.monster]) return false; seen[r.monster] = true; return true; })
                     .slice(0, 3)
-                    .map(function (r) { return { monster: r.monster, map: r.map, source: "guide, team-safe" }; });
+                    .map(function (r) { return { monster: r.monster, map: r.map, kind: "guide", source: "guide, team-safe" }; });
             }
             if (Array.isArray(advice.routes)) {
                 const seen = {};
@@ -191,13 +193,13 @@ module.exports = function install(tgt, deps) {
                     .filter(function (r) { return r && r.safe && G.monsters[r.monster] && walkable(r) && !objector(r.monster, own); })
                     .sort(function (a, b) { return calcXp(b) - calcXp(a); })
                     .filter(function (r) { if (seen[r.monster]) return false; seen[r.monster] = true; return true; })
-                    .map(function (r) { return { monster: r.monster, map: r.map, source: "guide, next free spot" }; });
+                    .map(function (r) { return { monster: r.monster, map: r.map, kind: "guide", source: "guide, next free spot" }; });
             }
             if (!list.length && !raw.length) {
                 const row = (advice.rows || []).find(function (r) {
                     return r.action && r.action.kind === "farm" && r.action.route && G.monsters[r.action.route.monster];
                 });
-                if (row) list = [{ monster: row.action.route.monster, map: row.action.route.map, source: "guide task" }];
+                if (row) list = [{ monster: row.action.route.monster, map: row.action.route.map, kind: "guide", source: "guide task" }];
             }
         } catch (e) {
             util.log("target", "get_progression failed: " + util.errReason(e), "red");
@@ -225,10 +227,10 @@ module.exports = function install(tgt, deps) {
         return Object.keys(types);
     }
 
-    // Source kind of a farm target ("leader", "hunt", "drop", "guide" ...): the log line
-    // also shows a change of source, not only of the monster (2026-11-18: a member farming on
+    // Kind of a farm target ("leader", "hunt", "drop", "guide" ... - its kind field since v1.240.104): the log line
+    // also shows a change of kind, not only of the monster (2026-11-18: a member farming on
     // its own kept the leader's mole without a line and died there three times).
-    function srcKind(f) { return f ? String(f.source || "").split(",")[0].replace(/ of .*/, "") : ""; }
+    function srcKind(f) { return f ? f.kind || "" : ""; }
     function currentFarm() {
         // Cave of Many Dreams, manual mode (bot_cave, v1.231.0): no spot, no travel - pickInner fights only what the
         // player starts or what attacks the party.
@@ -236,7 +238,7 @@ module.exports = function install(tgt, deps) {
         if (deps.cave && deps.cave.active()) {
             const src = deps.cave.caveManual() ? "cave" : "manual";
             if (!tgt.farm || tgt.farm.source !== src) util.log("target", "now: " + src + " (the player walks the leader; fights only what it starts or what attacks us)", "yellow");
-            tgt.farm = { monster: null, any: true, types: [], cave: true, source: src };
+            tgt.farm = { monster: null, any: true, types: [], cave: true, kind: "manual", source: src };
             tgt.nextPickAt = 0; // v1.231.2: after /manual off a fresh pick at once (the manual farm stuck until refreshMs)
             return tgt.farm;
         }
@@ -246,8 +248,8 @@ module.exports = function install(tgt, deps) {
         const ev = deps.events ? deps.events.current() : null;
         if (ev) {
             const next = ev.join
-                ? { monster: null, any: true, types: eventMonsters(ev.name), source: "event " + ev.name }
-                : { monster: ev.monster || ev.name, dest: ev.dest || ev.monster || ev.name, source: "event " + ev.name };
+                ? { monster: null, any: true, types: eventMonsters(ev.name), kind: "event", source: "event " + ev.name }
+                : { monster: ev.monster || ev.name, dest: ev.dest || ev.monster || ev.name, kind: "event", source: "event " + ev.name };
             if (!tgt.farm || tgt.farm.source !== next.source) util.log("target", "now: " + next.source, "yellow");
             tgt.farm = next;
             tgt.nextPickAt = 0;
@@ -257,7 +259,7 @@ module.exports = function install(tgt, deps) {
         const lead = party.leaderInfo();
         if (lead && lead.farm && !party.detached()) {
             if (!tgt.farm || tgt.farm.monster !== lead.farm || srcKind(tgt.farm) !== "leader") util.log("target", "farm target: " + lead.farm + " (leader)", "yellow");
-            tgt.farm = { monster: lead.farm, source: "leader" };
+            tgt.farm = { monster: lead.farm, kind: "leader", source: "leader" };
             if (tgt.followTaken) tgt.followTaken(lead.taken); // the leader's taken spots (v1.240.92)
             tgt.nextPickAt = 0;
             return tgt.farm;
@@ -266,13 +268,13 @@ module.exports = function install(tgt, deps) {
         // own (2026-11-22: warrior and ranger ran off to the CGoos in the desert while the leader went to the booboos).
         if (party.enabled && party.isMember && !party.detached()) {
             if (!tgt.farm || tgt.farm.source !== "waiting for the leader") util.log("target", "waiting for the leader's farm target", "white");
-            tgt.farm = { monster: null, source: "waiting for the leader" };
+            tgt.farm = { monster: null, kind: "waiting", source: "waiting for the leader" };
             tgt.nextPickAt = 0;
             return tgt.farm;
         }
 
         // No new choice while our luck swap gear is on: the farm target we have stays (v1.240.82).
-        if (tgt.farm && !tgt.farm.cave && !/^event /.test(String(tgt.farm.source || "")) && luckGearOn()) return tgt.farm;
+        if (tgt.farm && !tgt.farm.cave && tgt.farm.kind !== "event" && luckGearOn()) return tgt.farm;
 
         const own = config.characters[character.name] || {};
         const override = own.farm || config.targeting.farm;
@@ -283,7 +285,7 @@ module.exports = function install(tgt, deps) {
         if (cf && cf.list.length) {
             const pickC = cf.list.find(function (m) { return G.monsters[m] && !farmBlocked(m); });
             if (pickC) {
-                const nextC = { monster: pickC, source: "witch's cipher: " + cf.ingredient };
+                const nextC = { monster: pickC, kind: "cipher", source: "witch's cipher: " + cf.ingredient };
                 if (!tgt.farm || tgt.farm.monster !== nextC.monster || tgt.farm.source !== nextC.source) util.log("target", "farm target: " + pickC + " (" + nextC.source + ")", "yellow");
                 tgt.farm = nextC;
                 tgt.nextPickAt = 0; // the normal choice right after the window
@@ -341,12 +343,12 @@ module.exports = function install(tgt, deps) {
         // strong, every spot taken, a recent death), else the guide's choice (2026-11-19).
         const list = farmList(override);
         const listed = list.find(function (m) { return !farmBlocked(m); });
-        let next = listed ? { monster: listed, source: list.length > 1 ? "config list" : "config" } : (list.length === 1 ? { monster: list[0], source: "config" } : null);
+        let next = listed ? { monster: listed, kind: list.length > 1 ? "configList" : "config", source: list.length > 1 ? "config list" : "config" } : (list.length === 1 ? { monster: list[0], kind: "config", source: "config" } : null);
         if (!next) next = fromProgression();
-        if (!next) next = { monster: config.targeting.fallback, source: "fallback" };
+        if (!next) next = { monster: config.targeting.fallback, kind: "fallback", source: "fallback" };
 
         // The guide may not be ready right after login: retry soon instead of waiting minutes.
-        tgt.nextPickAt = now + (next.source === "fallback" ? 30 * 1000 : config.targeting.refreshMs);
+        tgt.nextPickAt = now + (next.kind === "fallback" ? 30 * 1000 : config.targeting.refreshMs);
 
         if (!tgt.farm || tgt.farm.monster !== next.monster || srcKind(tgt.farm) !== srcKind(next)) {
             // why (v1.240.82): what it replaces, and for a guide choice both monsters' XP per second as the guide rates them now
@@ -354,7 +356,7 @@ module.exports = function install(tgt, deps) {
             const was = tgt.farm && tgt.farm.monster;
             if (was && was !== next.monster) {
                 why = " - was " + was;
-                if (/^guide/.test(next.source)) {
+                if (next.kind === "guide") {
                     const a = guideXp(next.monster), b = guideXp(was);
                     why += "; guide XP/s " + next.monster + " " + a + ", " + was + " " + b + (tgt.crowdedUntil[was] > now ? " (" + was + " crowded)" : "") +
                         (tgt.recentDeath(was) ? " (" + was + ": recent death)" : "") + (tgt.allSpotsTaken(was) ? " (" + was + ": every spot taken)" : "");
@@ -364,7 +366,7 @@ module.exports = function install(tgt, deps) {
         }
         // The standing reason for the web app's Overview (v1.240.86, player request 2026-12-02): a guide pick its XP/s, a
         // config list the entries skipped before it and why.
-        if (/^guide/.test(next.source)) {
+        if (next.kind === "guide") {
             const x = guideXp(next.monster);
             if (x != null) next.why = "guide XP/s " + x;
         } else if (listed && list.indexOf(listed) > 0) {

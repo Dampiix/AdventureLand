@@ -6,6 +6,7 @@
 // =====================================================================
 
 const combatMath = require("../lib/combat-math.js"); // the one kills-per-hour formula (v1.240.103)
+const combatLog = require("../lib/combat-log.js"); // the page's combat logs, one owner (v1.240.104)
 
 module.exports = function install(tgt, deps) {
     const config = deps.config;
@@ -110,7 +111,7 @@ module.exports = function install(tgt, deps) {
     function notJudged(s) {
         const m = (typeof G !== "undefined" && G.monsters && G.monsters[s.type]) || {};
         if (m.cooperative) return "cooperative";
-        if (tgt.farm && /^event /.test(tgt.farm.source || "")) return "event";
+        if (tgt.farm && tgt.farm.kind === "event") return "event";
         let ev = null;
         try { ev = deps.events && deps.events.current ? deps.events.current() : null; } catch (e) { ev = null; }
         if (ev) return "event";
@@ -121,7 +122,7 @@ module.exports = function install(tgt, deps) {
     function checkOccupied() {
         // Only the leader judges (v1.240.92): a member that follows its farm target uses the leader's marks (followTaken).
         // Three lists of marks drifted apart - with a mark on all three the team had hardly a monster left to attack.
-        if (tgt.farm && tgt.farm.source === "leader") return;
+        if (tgt.farm && tgt.farm.kind === "leader") return;
         releaseFreedSpots();
         const s = tgt.lastSpot;
         // Only the spot of our current farm target (2026-11-20): a spot remembered from an earlier
@@ -219,7 +220,7 @@ module.exports = function install(tgt, deps) {
         const now = Date.now();
         const since = tgt.busyLog.length ? tgt.busyLog[0][0] : now;
         const ms = Math.max(1, now - since);
-        const kills = ((parent.__botKills || []).filter(function (k) {
+        const kills = ((combatLog.kills()).filter(function (k) {
             return k.t >= since && k.mtype === s.type && !!config.characters[k.target];
         })).length;
         const def = G.monsters[s.type] || {};
@@ -313,7 +314,6 @@ module.exports = function install(tgt, deps) {
     // the odd monster is crowded too: we measure the share of time without a target over
     // a sliding window (crowdedWindowMs) and give up above crowdedIdleShare.
     function reportSearch(found) {
-        const src = tgt.farm ? String(tgt.farm.source) : "";
         const now = Date.now();
         if (found) tgt.lastFoundAt = now;
         // Only on the spot of our farm target (walking there is no idle time on the spot).
@@ -324,7 +324,7 @@ module.exports = function install(tgt, deps) {
         }
         else tgt.busyLog.length = 0;
         if (tgt.busyLog.length > 4000) tgt.busyLog.splice(0, tgt.busyLog.length - 4000);
-        if (!tgt.farm || !(src.startsWith("guide") || src.startsWith("drop") || src === "config list") || character.map !== tgt.farm.map) {
+        if (!tgt.farm || ["guide", "drop", "configList"].indexOf(tgt.farm.kind) === -1 || character.map !== tgt.farm.map) {
             tgt.idleSince = 0;
             tgt.win = null;
             return;

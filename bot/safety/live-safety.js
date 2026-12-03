@@ -103,16 +103,24 @@ module.exports = function install(tgt, deps) {
     }
     // A party member that catches dying monsters for its luck (Absorb Sins, classes.priest.luckCatch) within `range` px
     // of p (default: us), or null. Any class that has the skill counts.
+    // The luck catch, as other modules see it (v1.240.104, repo review: the warrior had its own copies of "who catches" and
+    // read the priest's settings itself): is this player a luck catcher (the catch is on, it has Absorb Sins and its level),
+    // and within how many hits a monster counts as dying for it.
+    function luckCatch() { return ((config.classes || {}).priest || {}).luckCatch || {}; }
+    function isLuckCatcher(pl) {
+        const skillClasses = (G.skills.absorb && G.skills.absorb.class) || [];
+        return !!(luckCatch().enabled && party.enabled && pl && !pl.rip && skillClasses.includes(pl.ctype) &&
+            !(pl.level < ((G.skills.absorb && G.skills.absorb.level) || 0)));
+    }
+    function luckCatchHits() { return luckCatch().hits || 2; }
     function luckCatcherNear(p, range) {
-        const lc = ((config.classes || {}).priest || {}).luckCatch || {};
+        const lc = luckCatch();
         if (!lc.enabled || !party.enabled) return null;
         const at = p ? util.xy(p) : util.xy(character);
-        const skillClasses = (G.skills.absorb && G.skills.absorb.class) || [];
         const names = party.memberNames();
         for (const n of names) {
             const pl = n === character.name ? character : get_player(n);
-            if (!pl || pl.rip || !skillClasses.includes(pl.ctype)) continue;
-            if (pl.level < ((G.skills.absorb && G.skills.absorb.level) || 0)) continue;
+            if (!isLuckCatcher(pl)) continue;
             const q = util.xy(pl);
             if (Math.hypot(q.x - at.x, q.y - at.y) <= (range || 400)) return pl;
         }
@@ -144,7 +152,6 @@ module.exports = function install(tgt, deps) {
     }
     function skipDoomed(t) {
         if (!doomed(t)) return false;
-        PAGE.__botDoomedSkips = (PAGE.__botDoomedSkips || 0) + 1;
         return true;
     }
     function onFighter(name) {
@@ -219,6 +226,8 @@ module.exports = function install(tgt, deps) {
         isCoop: isCoop,
         diesSoon: diesSoon,
         luckCatcherNear: luckCatcherNear,
+        isLuckCatcher: isLuckCatcher,
+        luckCatchHits: luckCatchHits,
         doomed: doomed,
         skipDoomed: skipDoomed,
         onFighter: onFighter,

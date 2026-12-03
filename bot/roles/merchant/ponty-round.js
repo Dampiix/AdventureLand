@@ -29,10 +29,8 @@ module.exports = function install(mer, deps) {
         try { last = get(mer.LAST_KEY); } catch (e) { /* storage unavailable */ }
         const now = new Date();
         // /ponty chat command (2026-11-21): a requested round right away (requests older than 10 min drop).
-        let force = 0;
-        try { force = get("bot_ponty_force") || 0; } catch (e) { /* storage unavailable */ }
+        const force = require("./away.js").takeRoundRequest(get, set); // roles/merchant/away.js (v1.240.104)
         if (force) {
-            try { set("bot_ponty_force", 0); } catch (e) { /* storage unavailable */ }
             // In the first half hour it counts as this hour's round (no second round right after it).
             if (Date.now() - force < 10 * 60 * 1000) return now.getMinutes() < 30 ? now.toDateString() + " " + now.getHours() : "manual:" + force;
         }
@@ -45,7 +43,7 @@ module.exports = function install(mer, deps) {
     }
     function leaderOnline() {
         let b = null;
-        try { b = get("bot_beat:" + config.leader); } catch (e) { /* storage unavailable */ }
+        b = util.beatOf(config.leader);
         const ok = !!(b && b.at && Date.now() - b.at < (prc.leaderFreshMs || 2 * 60 * 1000));
         if (!ok && Date.now() - mer.leaderMissLogAt > 30 * 60 * 1000) {
             mer.leaderMissLogAt = Date.now();

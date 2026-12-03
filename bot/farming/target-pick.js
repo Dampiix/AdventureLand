@@ -288,7 +288,7 @@ module.exports = function install(tgt, deps) {
         // report 2026-11-29: the team kept healing the Reindeer - it never dies, so it stayed the target - while the Grinch
         // stood next to it for his 10-20 s). A current target on one of us (a boss's adds) stays as before.
         if (isValid(current) && !current.target && farmTarget && farmTarget.monster && current.mtype !== farmTarget.monster &&
-            String(farmTarget.source || "").indexOf("event ") === 0) {
+            farmTarget.kind === "event") {
             const boss = get_nearest_monster({ type: farmTarget.monster });
             if (isValid(boss)) return boss;
         }
@@ -329,7 +329,7 @@ module.exports = function install(tgt, deps) {
             // (player decision 2026-11-21: anyone may open on a boss alone). The warrior found the
             // Phoenix twice and only attacked once the priest saw it - members only assisted the
             // leader's target. Held bosses (events.holdFor) are still held by pick().
-            if (farmTarget && farmTarget.monster && String(farmTarget.source || "").indexOf("event ") === 0) {
+            if (farmTarget && farmTarget.monster && farmTarget.kind === "event") {
                 const boss = get_nearest_monster({ type: farmTarget.monster });
                 if (isValid(boss)) return boss;
             }

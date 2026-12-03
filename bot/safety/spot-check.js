@@ -19,8 +19,7 @@ module.exports = function install(tgt, deps) {
         if (!gcfg.enabled || !f || !f.monster || f.any || f.dest || !G.monsters[f.monster] || G.monsters[f.monster].cooperative) return false;
         if (party.enabled && (party.isMember && !party.detached())) return false;
         if (party.enabled && gcfg.party === false) return false;
-        const src = String(f.source || "");
-        return !src.startsWith("event") && !src.startsWith("cavalry");
+        return f.kind !== "event" && f.kind !== "cavalry";
     }
     // null: no restriction. { walk: true }: keep walking to the spot, pick nothing of the kind yet.
     // { hold: true, why }: stand here and watch.

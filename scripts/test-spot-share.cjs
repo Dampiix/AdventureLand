@@ -62,7 +62,7 @@ function farm(tgt, ms, ourKills) {
 
 // A: KiroDagger on the 8-bat spot, the 7-bat spot is free -> taken after 20 s, no sharing test, the free one next
 let tgt = setup();
-tgt.farm = { monster: "bat", map: "cave", source: "drop bwing" };
+tgt.farm = { monster: "bat", map: "cave", kind: "drop", source: "drop bwing" };
 check(tgt.spotFor("bat", "cave").x === 1202, "the 8-bat spot first");
 rogue(1150, -790);
 tgt.checkOccupied();
@@ -77,7 +77,7 @@ check(tgt.spotFor("bat", "cave").x === 324, "the next walk goes to the 7-bat spo
 
 // B: the rogue on the last free spot (the 8-bat one taken) - we stay only with enough kills
 tgt = setup();
-tgt.farm = { monster: "bat", map: "cave", source: "drop bwing" };
+tgt.farm = { monster: "bat", map: "cave", kind: "drop", source: "drop bwing" };
 tgt.occupiedUntil["cave:324:-1107"] = NOW + 3600000; // another player on the 7-bat spot
 tgt.spotFor("bat", "cave");
 parent.__botKills = [];
@@ -94,7 +94,7 @@ check(logs[logs.length - 1] === "every bat spot is taken - another farm target" 
 
 // B: enough kills -> we stay (the 2026-11-21 case: a lone bot on the giant scorpions left plenty for us)
 tgt = setup();
-tgt.farm = { monster: "bat", map: "cave", source: "drop bwing" };
+tgt.farm = { monster: "bat", map: "cave", kind: "drop", source: "drop bwing" };
 tgt.occupiedUntil["cave:324:-1107"] = NOW + 3600000;
 tgt.spotFor("bat", "cave");
 parent.__botKills = [];
@@ -122,18 +122,18 @@ function strangers(x, y) {
 parent.__botKills = [];
 character.map = "winterland"; character.real_x = 1175; character.real_y = -1562;
 tgt = setup();
-tgt.farm = { monster: "rudolph", dest: "rudolph", source: "event rudolph" };
+tgt.farm = { monster: "rudolph", dest: "rudolph", kind: "event", source: "event rudolph" };
 tgt.spotFor("rudolph", "winterland");
 strangers(1150, -1560);
 tgt.checkOccupied(); farm(tgt, 150000, 0); tgt.checkOccupied();
 check(!(tgt.occupiedUntil["winterland:1175:-1562"] > NOW) && !(tgt.crowdedUntil.rudolph > NOW), "the Reindeer event with 8 players on it: never marked taken (event, cooperative)");
 tgt = setup();
-tgt.farm = { monster: "rudolph", source: "guide" };
+tgt.farm = { monster: "rudolph", kind: "guide", source: "guide" };
 tgt.spotFor("rudolph", "winterland");
 tgt.checkOccupied(); farm(tgt, 150000, 0); tgt.checkOccupied();
 check(!(tgt.occupiedUntil["winterland:1175:-1562"] > NOW), "the Reindeer as a farm target (no event): cooperative - others help, never taken");
 tgt = setup();
-tgt.farm = { monster: "slowboss", source: "guide" };
+tgt.farm = { monster: "slowboss", kind: "guide", source: "guide" };
 tgt.spotFor("slowboss", "winterland");
 strangers(100, 100);
 character.real_x = 100; character.real_y = 100;
@@ -155,7 +155,7 @@ function field(type, x, y, free, onUs, onHim) {
 function plantoids() {
     const t = setup();
     parent.__botKills = [];
-    t.farm = { monster: "plantoid", map: "desertland", source: "config list" };
+    t.farm = { monster: "plantoid", map: "desertland", kind: "configList", source: "config list" };
     t.spotFor("plantoid", "desertland");
     return t;
 }
@@ -188,7 +188,7 @@ G.maps.desertland.monsters[0].count = 5;
 tgt = setup();
 parent.__botKills = [];
 character.real_x = 400; character.real_y = -1400;
-tgt.farm = { monster: "gscorpion", map: "desertland", source: "guide" };
+tgt.farm = { monster: "gscorpion", map: "desertland", kind: "guide", source: "guide" };
 tgt.spotFor("gscorpion", "desertland");
 field("gscorpion", 400, -1400, 3, 4, 2);
 tgt.checkOccupied(); farm(tgt, 180000, 1); tgt.checkOccupied();
@@ -197,7 +197,7 @@ check(tgt.occupiedUntil["desertland:400:-1400"] > NOW, "4 scorpions on us (Agita
 // only the leader judges; a member takes over its marks
 tgt = plantoids();
 character.real_x = -800; character.real_y = -300;
-tgt.farm = { monster: "plantoid", source: "leader" };
+tgt.farm = { monster: "plantoid", kind: "leader", source: "leader" };
 field("plantoid", -794, -301, 0, 1, 7);
 tgt.checkOccupied(); farm(tgt, 900000, 0); tgt.checkOccupied();
 check(!Object.keys(tgt.occupiedUntil).length, "a member that follows the leader marks nothing");
@@ -209,7 +209,7 @@ check(Object.keys(tgt.occupiedUntil).join() === A, "a leader without the list: n
 parent.entities = {};
 tgt.checkOccupied(); NOW += 31000; tgt.checkOccupied();
 check(tgt.occupiedUntil[A] > NOW, "and a member never frees a spot by itself");
-tgt.farm = { monster: "plantoid", map: "desertland", source: "config list" };
+tgt.farm = { monster: "plantoid", map: "desertland", kind: "configList", source: "config list" };
 tgt.checkOccupied(); NOW += 29000; tgt.checkOccupied(); NOW += 2000; tgt.checkOccupied();
 check(!tgt.takenList().length, "the leader does, once the other player left");
 

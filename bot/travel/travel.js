@@ -53,7 +53,7 @@ module.exports = function createTravel(deps) {
     // event goal (party.leaderGoal), not set here.
     function travel(destination, label, farm) {
         const party = deps.party, targeting = deps.targeting, cls = deps.cls;
-        if (farm && farm.monster && party.isLeader && String(farm.source || "").indexOf("event ") !== 0) {
+        if (farm && farm.monster && party.isLeader && farm.kind !== "event") {
             party.setGoal("spot", farm.monster, destination && typeof destination === "object" ? destination : (targeting.spotFor ? targeting.spotFor(farm.monster, farm.map) : null));
         }
         const goal = destination; // the real goal: a failed walk marks it, not the waypoint

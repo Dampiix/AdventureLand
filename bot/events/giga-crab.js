@@ -33,7 +33,7 @@ module.exports = function install(ftr, deps) {
         }
         util.status("fleeing " + crab.mtype, "red");
         if (!to) return true;
-        if (character.ctype === "mage" && r.blink !== false && util.canCast("blink")) {
+        if (r.blink !== false && util.canCast("blink")) {
             Promise.resolve(use_skill("blink", [Math.round(to.x), Math.round(to.y)])).catch(function () {});
             return true;
         }

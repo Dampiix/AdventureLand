@@ -76,6 +76,19 @@ module.exports = function createRageWalls(deps) {
             if (goal && goal.x >= z.b[0] && goal.x <= z.b[2] && goal.y >= z.b[1] && goal.y <= z.b[3]) return;
             boxes.push([z.b[0] - pad, z.b[1] - pad, z.b[2] + pad, z.b[3] + pad]);
         });
+        // travel.wallMonsters (2026-11-22): packs without a rage box that attack on sight - the Vampire Rats in level1 (aggro 1,
+        // 9,200 HP, level 20): the ranger walked through them on the way out of Spooky Town and died. Their spawn boxes are
+        // walls for every path walk (v1.240.104: travel's own, also with the safety switch targeting.rage off); our farm
+        // target's and the goal's own box stay open.
+        const walls = tc.wallMonsters || [];
+        ((game.data().maps[mapName] || {}).monsters || []).forEach(function (p) {
+            if (!walls.includes(p.type) || p.type === farmType) return;
+            util.spawnBoxes(p, mapName).forEach(function (b) {
+                if (!b || b.length < 4) return;
+                if (goal && goal.x >= b[0] && goal.x <= b[2] && goal.y >= b[1] && goal.y <= b[3]) return;
+                boxes.push([b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad]);
+            });
+        });
         cache = { at: now, map: mapName, pad: pad, goal: gk, farm: farmType, boxes: boxes };
         return boxes;
     }

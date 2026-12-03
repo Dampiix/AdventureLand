@@ -5,6 +5,8 @@
 // dependencies come in deps (game, util, config, comms, party, events, hunts, drops, cave, teamStats).
 // =====================================================================
 
+const cavalryState = require("../lib/cavalry-state.js"); // the account-wide Cavalry state, one owner (v1.240.104)
+
 module.exports = function install(tgt, deps) {
     const config = deps.config;
     const util = deps.util;
@@ -14,16 +16,8 @@ module.exports = function install(tgt, deps) {
     const spotBox = tgt.spots.spotBox;
     const boxDist = tgt.spots.boxDist;
 
-    function cavalryNext() { try { return get("bot_cavalry_next") || 0; } catch (e) { return 0; } }
-    // Cavalry readiness as the fighter records it (account-wide, see fighter.cavalryTick).
-    function cavalryReady() {
-        let next = 0;
-        try { next = get("bot_cavalry_next") || 0; } catch (e) { /* storage unavailable */ }
-        return Date.now() >= next;
-    }
-    function cavalryCalledAt() {
-        try { return get("bot_cavalry_called") || 0; } catch (e) { return 0; }
-    }
+    // The Cavalry's account-wide state (lib/cavalry-state.js - combat/cavalry.js calls, we read).
+    const cavalryNext = cavalryState.next, cavalryReady = cavalryState.ready, cavalryCalledAt = cavalryState.calledAt;
     // A spot of `type` found too strong that the team could take with fresh level-1 monsters (the Cavalry's reset
     // brings them back at level 1): the whole spawn at once where it comes at once (aggressive / rage), else one.
     // { map, x, y, why } of the cheapest such spot, or null. Spots other players hold are left out.
@@ -46,7 +40,7 @@ module.exports = function install(tgt, deps) {
     // Cavalry reset at a spot with a rage box (2026-11-22): we call from just outside the box, never from inside
     // (inside, the whole spawn targets us, and the sentries only take level 3+). { hold, why } or null (walk on).
     function cavalryEdge(f) {
-        if (!f || !String(f.source || "").startsWith("cavalry") || !tgt.cavPlan || !tgt.cavPlan.spot || character.map !== tgt.cavPlan.spot.map) return null;
+        if (!f || f.kind !== "cavalry" || !tgt.cavPlan || !tgt.cavPlan.spot || character.map !== tgt.cavPlan.spot.map) return null;
         const box = spotBox(f.monster, tgt.cavPlan.spot);
         if (!box || !box.rage) return null;
         const gap = boxDist(util.xy(character), box.b);
@@ -105,7 +99,7 @@ module.exports = function install(tgt, deps) {
                 tgt.nextPickAt = 0;
                 return null;
             }
-            return { monster: tgt.cavPlan.monster, source: "cavalry " + tgt.cavPlan.mode, map: tgt.cavPlan.spot ? tgt.cavPlan.spot.map : undefined };
+            return { monster: tgt.cavPlan.monster, kind: "cavalry", cavMode: tgt.cavPlan.mode, source: "cavalry " + tgt.cavPlan.mode, map: tgt.cavPlan.spot ? tgt.cavPlan.spot.map : undefined };
         }
         if (!cavalryReady()) return null;
         // An open hunt held back only by too-strong spots (player decision 2026-11-22): the Cavalry resets the spot
@@ -116,7 +110,7 @@ module.exports = function install(tgt, deps) {
             if (!spot) continue;
             tgt.cavPlan = { monster: m, mode: "reset", since: now, spot: spot, hunt: true };
             util.log("target", "Cavalry ready: reset at the " + m + " spot " + spot.map + " " + spot.x + "," + spot.y + " for the hunt (" + spot.why + ")", "yellow");
-            return { monster: m, source: "cavalry reset", map: spot.map };
+            return { monster: m, kind: "cavalry", cavMode: "reset", source: "cavalry reset", map: spot.map };
         }
         if (!list.length) {
             // Guide list: the best too-strong spot that ranks above where we farm now.
@@ -125,7 +119,7 @@ module.exports = function install(tgt, deps) {
             const m = rank.find(function (x) { return tgt.strongSpots[x] && !tgt.allSpotsTaken(x, true) && !tgt.recentDeath(x) && !(tgt.noResetUntil[x] > now); });
             if (m && (cur === -1 || rank.indexOf(m) < cur)) tgt.cavPlan = { monster: m, mode: "reset", since: now };
             if (tgt.cavPlan) util.log("target", "Cavalry ready: reset at " + tgt.cavPlan.monster + " (too strong before)", "yellow");
-            return tgt.cavPlan ? { monster: tgt.cavPlan.monster, source: "cavalry " + tgt.cavPlan.mode } : null;
+            return tgt.cavPlan ? { monster: tgt.cavPlan.monster, kind: "cavalry", cavMode: tgt.cavPlan.mode, source: "cavalry " + tgt.cavPlan.mode } : null;
         }
         // The first target skipped as too strong OR closed by a death (player decision 2026-11-19):
         // the Cavalry resets it, then it is farmed again.
@@ -137,7 +131,7 @@ module.exports = function install(tgt, deps) {
             if (t) tgt.cavPlan = { monster: t, mode: "nuke", since: now };
         }
         if (tgt.cavPlan) util.log("target", "Cavalry ready: " + tgt.cavPlan.mode + " at " + tgt.cavPlan.monster, "yellow");
-        return tgt.cavPlan ? { monster: tgt.cavPlan.monster, source: "cavalry " + tgt.cavPlan.mode } : null;
+        return tgt.cavPlan ? { monster: tgt.cavPlan.monster, kind: "cavalry", cavMode: tgt.cavPlan.mode, source: "cavalry " + tgt.cavPlan.mode } : null;
     }
 
     Object.assign(tgt, {

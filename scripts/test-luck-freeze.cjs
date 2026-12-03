@@ -48,19 +48,19 @@ check(f.monster === "squigtoad", "without the freeze (the stats really are that 
 check(/farm target: squigtoad \(guide, team model\) - was gscorpion; guide XP\/s squigtoad 533, gscorpion 343/.test(logs[logs.length - 1]), "the change says why (" + logs[logs.length - 1] + ")");
 check(f.why === "guide XP/s 533", "v1.240.86: the target carries its standing reason for the web app (" + f.why + ")");
 // events are never held
-tgt.farm = { monster: "phoenix", source: "event phoenix" };
+tgt.farm = { monster: "phoenix", kind: "event", source: "event phoenix" };
 parent.__botLuckUntil = NOW + 8000;
 check(!tgt.luckGearOn() || tgt.currentFarm().source === "event phoenix", "an event target is not held by the freeze (events come from bot_events)");
 
 // v1.240.83: a drop target's change says why too (the drop value against the XP spot)
 {
-    const t2 = Object.assign({}, tgt, { farm: { monster: "gscorpion", source: "guide, team model" }, nextPickAt: 0, crowdedUntil: {} });
+    const t2 = Object.assign({}, tgt, { farm: { monster: "gscorpion", kind: "guide", source: "guide, team model" }, nextPickAt: 0, crowdedUntil: {} });
     parent.__botLuckUntil = 0;
     require(path.join(root, "bot", "farming", "farm-choice.js"))(t2, {
         config, util: { log: (t, m) => logs.push(m), errReason: String, tooSpiky: () => false },
         party: { leaderInfo: () => null, enabled: false, isMember: false, detached: () => false, inParty: () => true },
         cave: { active: () => false }, events: { current: () => null }, hunts: null,
-        drops: { target: () => ({ monster: "bat", source: "drop bwing", why: "value bat 3.1%/h vs XP spot 2.4%/h (needs x1.2)" }) },
+        drops: { target: () => ({ monster: "bat", kind: "drop", source: "drop bwing", why: "value bat 3.1%/h vs XP spot 2.4%/h (needs x1.2)" }) },
     });
     t2.currentFarm();
     check(String(logs[logs.length - 1]).includes("farm target: bat (drop bwing) - was gscorpion; value bat 3.1%/h vs XP spot 2.4%/h (needs x1.2)"), "a drop target names the old one and the values (" + logs[logs.length - 1] + ")");

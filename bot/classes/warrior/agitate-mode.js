@@ -51,6 +51,14 @@ module.exports = function install(w, deps) {
         return m;
     }
     const SPLASH_MODES = ["splash", "chain", "splashstream"];
+    // "/agitate <mode>" (main.js) through this hook (v1.240.104): the modes and the key live here only.
+    const MODES = ["off", "swords"].concat(SPLASH_MODES);
+    if (typeof BOT_AGITATE_SET !== "undefined") BOT_AGITATE_SET = function (v) {
+        if (v !== "config" && MODES.indexOf(v) === -1) return "usage: /agitate " + MODES.join("|") + "|config";
+        try { game.storageSet(MODE_KEY, v === "config" ? null : v); } catch (e) { return "storage unavailable"; }
+        modeCache.at = 0; // read again at once
+        return null;
+    };
     function splashMode() {
         const m = effectiveMode();
         return SPLASH_MODES.includes(m); // "chain": splash pulls that start the next pull early; "splashstream": stream with splash
@@ -259,7 +267,8 @@ module.exports = function install(w, deps) {
     }
     w.auto = { at: 0, type: null, mode: "off", why: "" };
     function farmType() {
-        try { const fm = deps.targeting.currentFarm(); return fm && !fm.any ? fm.monster : null; } catch (e) { return null; }
+        // farmNow: read only (v1.240.104, repo review: currentFarm logs and may pick a new target - from a class hook)
+        try { const fm = deps.targeting.farmNow(); return fm && !fm.any ? fm.monster : null; } catch (e) { return null; }
     }
     w.speedRef = 0;
     function autoMode() {

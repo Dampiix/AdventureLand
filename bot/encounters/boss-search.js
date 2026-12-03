@@ -5,6 +5,8 @@
 // outside dependencies come in deps (game, util, config, comms, party, cave, bus, teamStats).
 // =====================================================================
 
+const merchantAway = require("../roles/merchant/away.js");
+
 module.exports = function install(evs, deps) {
     const config = deps.config;
     const util = deps.util;
@@ -33,11 +35,11 @@ module.exports = function install(evs, deps) {
         let ok = false, st = {};
         try {
             const m = config.merchant;
-            const b = get("bot_beat:" + m);
+            const b = util.beatOf(m);
             const here = parent.server_region + " " + parent.server_identifier;
             st = get("bot_scout:" + m) || {};
             ok = !!b && Date.now() - b.at < (scfg.freshMs || 90 * 1000) && b.server === here && !b.rip &&
-                !get("bot_ponty_round:" + m) && !get("bot_trade_trip:" + m) && !((st.pausedUntil || 0) > Date.now());
+                !merchantAway.state(m, here, get).busy && !((st.pausedUntil || 0) > Date.now()); // roles/merchant/away.js (v1.240.104)
         } catch (e) { ok = false; }
         evs.scoutAvail = { at: Date.now(), ok: ok, st: st };
         return ok;

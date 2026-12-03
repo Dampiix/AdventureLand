@@ -17,6 +17,7 @@
 // deps (module plan, stage 7a): { config, util, comms, bus, party, targeting } - targeting is created later (a getter).
 const MONSTERS = require("../monsters/monsters.js"); // isRareSpawn (v1.240.103)
 const createDropMath = require("./drop-math.js"); // the one drop arithmetic (v1.240.103)
+const combatLog = require("../lib/combat-log.js"); // the page's combat logs, one owner (v1.240.104)
 
 module.exports = function createDrops(deps) {
     const config = deps.config;
@@ -89,7 +90,7 @@ module.exports = function createDrops(deps) {
         const mean = team.reduce(function (s, n) { return s + luckOfMember(n); }, 0) / Math.max(1, team.length);
         // Normal roll: kills of ours by target (no target: the team's mean luck).
         let kills = 0, normal = 0;
-        (parent.__botKills || []).forEach(function (k) {
+        combatLog.kills().forEach(function (k) {
             if (now - k.t > 10 * 60 * 1000 || (k.target && !team.includes(k.target))) return;
             kills++;
             normal += k.target ? luckOfMember(k.target) : mean;
@@ -98,7 +99,7 @@ module.exports = function createDrops(deps) {
         // Bonus rolls: damage shares (equal shares while the meter has too little).
         const dmg = {};
         let total = 0;
-        (parent.__botDps || []).forEach(function (h) {
+        combatLog.dps().forEach(function (h) {
             if (now - h.t > 5 * 60 * 1000 || !team.includes(h.who)) return;
             dmg[h.who] = (dmg[h.who] || 0) + h.dmg;
             total += h.dmg;
@@ -318,7 +319,7 @@ module.exports = function createDrops(deps) {
         const f = deps.targeting && deps.targeting.farmNow ? deps.targeting.farmNow() : null;
         // Hunts count (v1.151.0): a monster's gold is the same whatever sent us there, and the
         // members got the leader's hunt target without its source and counted it anyway.
-        if (character.rip || !f || !f.monster || f.any || /^event/.test(f.source || "")) return;
+        if (character.rip || !f || !f.monster || f.any || f.kind === "event") return;
         if (!teamTogether()) return;
         const e = spotGold[f.monster] = spotGold[f.monster] || { gold: 0, sec: 0 };
         e.sec += dt;
@@ -361,7 +362,7 @@ module.exports = function createDrops(deps) {
     let normalSpot = null; // { monster, map } - the last farm target that was no drop, event or hunt
     function noteNormalSpot() {
         const f = deps.targeting && deps.targeting.farmNow ? deps.targeting.farmNow() : null;
-        if (!f || !f.monster || f.any || /^(drop|event|hunt)/.test(f.source || "")) return;
+        if (!f || !f.monster || f.any || ["drop", "event", "hunt"].indexOf(f.kind) !== -1) return;
         normalSpot = { monster: f.monster, map: f.map || null };
     }
     // { goldH, monster, at(monster) } for this pass, or null while the normal spot (the last
@@ -568,7 +569,7 @@ module.exports = function createDrops(deps) {
                 lastPick = vid;
                 util.log("drops", "farming " + vp.monster + " for " + G.items[vp.name].name + " (worth more than XP now, ~" + hours(vp.perCopy) + " per copy)", "yellow");
             }
-            return { monster: vp.monster, map: vp.map, source: "drop " + vp.name, why: lastValueWhy };
+            return { monster: vp.monster, map: vp.map, kind: "drop", source: "drop " + vp.name, why: lastValueWhy };
         }
         let pick = routes.find(function (r) { return !isCrowded(r.monster); });
         // Stay on the current drop spot while it is nearly as good (within 15 % XP): the
@@ -590,7 +591,7 @@ module.exports = function createDrops(deps) {
             lastPick = id;
             util.log("drops", "farming " + pick.monster + " for " + G.items[pick.name].name + " (" + pick.copies + " missing, ~" + hours(pick.perCopy) + " per copy)", "yellow");
         }
-        return { monster: pick.monster, map: pick.map, source: "drop " + pick.name, why: pick.copies + " missing, ~" + hours(pick.perCopy) + " per copy" };
+        return { monster: pick.monster, map: pick.map, kind: "drop", source: "drop " + pick.name, why: pick.copies + " missing, ~" + hours(pick.perCopy) + " per copy" };
     }
 
     return {

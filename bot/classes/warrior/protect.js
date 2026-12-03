@@ -22,8 +22,7 @@ module.exports = function install(w, deps) {
     // catcher (Absorb Sins) is near - it should die on the catcher. Neither Taunt nor Agitate takes it.
     function spareForLuck(m) {
         if (!m || m.target === game.me().name || !deps.targeting.luckCatcherNear || !deps.targeting.diesSoon) return false;
-        const lc = ((deps.config.classes || {}).priest || {}).luckCatch || {};
-        return !!deps.targeting.luckCatcherNear() && deps.targeting.diesSoon(m, lc.hits || 2);
+        return !!deps.targeting.luckCatcherNear() && deps.targeting.diesSoon(m, deps.targeting.luckCatchHits ? deps.targeting.luckCatchHits() : 2);
     }
     function worthTaunting(m) {
         if (spareForLuck(m)) return false;
@@ -68,14 +67,13 @@ module.exports = function install(w, deps) {
     function noteCatch() {
         if (ag.pullBack === false || !deps.party.enabled) return;
         const now = Date.now(), seen = {}, names = deps.party.memberNames();
-        const classes = (game.data().skills.absorb && game.data().skills.absorb.class) || [];
         Object.values(game.entities()).forEach(function (e) {
             if (!e || e.type !== "monster" || e.dead) return;
             seen[e.id] = true;
             const before = onWhom[e.id];
             if (e.target && e.target !== before) {
                 const p = e.target === game.me().name ? null : game.player(e.target);
-                if (p && classes.includes(p.ctype) && before && before !== e.target && (before === game.me().name || names.includes(before))) caught[e.id] = now;
+                if (p && deps.targeting.isLuckCatcher && deps.targeting.isLuckCatcher(p) && before && before !== e.target && (before === game.me().name || names.includes(before))) caught[e.id] = now;
                 else delete caught[e.id];
             }
             onWhom[e.id] = e.target || null;
