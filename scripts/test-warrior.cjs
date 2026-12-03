@@ -16,7 +16,7 @@ function setup(scenario) {
     const calls = [];
     const g = globalThis;
     g.G = {
-        skills: { agitate: { level: 68, mp: 420, range: 320, class: ["warrior"] }, taunt: { range: 200, mp: 40, class: ["warrior", "paladin"] },
+        skills: { absorb: { class: ["priest"], range: 240 }, agitate: { level: 68, mp: 420, range: 320, class: ["warrior"] }, taunt: { range: 200, mp: 40, class: ["warrior", "paladin"] },
             warcry: { mp: 320, level: 70 }, cleave: { range: 120, mp: 400, level: 52 }, stomp: { range: 120, mp: 200, level: 52 },
             hardshell: { mp: 480, level: 60 }, charge: {}, dash: { mp: 120 } },
         monsters: { gscorpion: { attack: 320, hp: 2400, speed: 9, range: 64, damage_type: "physical" },
@@ -66,7 +66,7 @@ function setup(scenario) {
             farmNow: () => ({ monster: farm }), currentFarm: () => ({ monster: farm }),
             packVerdict: () => ({ ok: true, lost: 0 }), teamVerdict: (t) => (sc.reject || []).includes(t) ? { ok: false, why: "too strong" } : { ok: true },
             liveDanger: () => ({ ttd: 99, mult: 1, dps: 0, sustain: 0 }), spotGate: () => null, heldBossNear: () => false,
-            inOccupied: () => false, failingZoneAt: () => null, luckCatcherNear: () => false, diesSoon: () => false,
+            inOccupied: () => false, failingZoneAt: () => null, luckCatcherNear: () => !!sc.dying, diesSoon: m => (sc.dying || []).includes(m.id),
         },
         gear: { holdWeapons: ms => calls.push(["hold", ms]), equipBatch: b => { calls.push(["equip", JSON.stringify(b)]); return Promise.resolve(); }, weaponsHeld: () => false },
         strike: { attack: (t) => calls.push(["strike", t.id]) },
@@ -90,6 +90,31 @@ const SCENARIOS = {
         entities: { a: M("a", 440, 300, { target: "VizPri" }) },
         run: c => c.support(),
         expect: calls => calls.some(c => c[0] === "xmove"),
+    },
+    // v1.240.98: after the luck catch (a and b were on us, Absorb Sins took both for the dying a)
+    "luck catch: while the caught one is dying, no Agitate": {
+        party: PARTY, players: { VizPri: PRI }, dying: ["a"],
+        entities: { a: M("a", 330, 300, { target: "VizWar" }), b: M("b", 340, 310, { target: "VizWar" }) },
+        run: c => { c.always(); parent.entities.a.target = "VizPri"; parent.entities.b.target = "VizPri"; c.always(); c.support(); },
+        expect: calls => !calls.some(c => c[0] === "skill" && c[1] === "agitate"),
+    },
+    "luck catch: it is dead, the one left comes back with Agitate": {
+        party: PARTY, players: { VizPri: PRI }, dying: ["a"],
+        entities: { a: M("a", 330, 300, { target: "VizWar" }), b: M("b", 340, 310, { target: "VizWar" }) },
+        run: c => { c.always(); parent.entities.a.target = "VizPri"; parent.entities.b.target = "VizPri"; c.always(); delete parent.entities.a; c.always(); c.support(); },
+        expect: calls => calls.some(c => c[0] === "skill" && c[1] === "agitate") && !calls.some(c => c[1] === "taunt"),
+    },
+    "one that attacked the priest by itself: Taunt, no Agitate": {
+        party: PARTY, players: { VizPri: PRI }, dying: [],
+        entities: { b: M("b", 320, 310) },
+        run: c => { c.always(); parent.entities.b.target = "VizPri"; c.always(); c.support(); },
+        expect: calls => !calls.some(c => c[0] === "skill" && c[1] === "agitate") && calls.some(c => c[1] === "taunt"),
+    },
+    "luck catch where Agitate is not allowed: Taunt as before": {
+        party: PARTY, players: { VizPri: PRI }, dying: [], farm: "fireroamer",
+        entities: { b: M("b", 320, 310, { target: "VizWar" }) },
+        run: c => { c.always(); parent.entities.b.target = "VizPri"; c.always(); c.support(); },
+        expect: calls => !calls.some(c => c[0] === "skill" && c[1] === "agitate"),
     },
     "protective Agitate for many on allies": {
         party: PARTY, players: { VizPri: PRI },

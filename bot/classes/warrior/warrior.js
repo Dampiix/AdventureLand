@@ -50,6 +50,7 @@ module.exports = function createWarrior(ctx) {
         // Charge (+30 speed for 3.2 s, 40 s cooldown, no MP) whenever we walk - farm trips, boss searches and Daisy trips too.
         always: function () {
             if (c.useCharge && game.isMoving(game.me())) w.tryCharge();
+            w.noteCatch();
             w.dropSplashOnTheWay();
             w.swordSwap();
         },

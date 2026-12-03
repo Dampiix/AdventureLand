@@ -61,6 +61,44 @@ module.exports = function install(w, deps) {
         return false;
     }
 
+    // Back from the luck catch (v1.240.98, player decision 2026-12-03): Absorb Sins takes everything off us for the one that
+    // is about to die. Once it is dead the rest comes back with Agitate - one monster is enough - instead of Taunt one by one
+    // (3 s each) or waiting for agitateFrom. Noted every tick (noteCatch, the always hook): monsters that went from a member
+    // to the luck catcher. Only where Agitate is allowed (packOn); dying ones stay on the catcher (spareForLuck).
+    const onWhom = {}; // monster id -> its last target
+    const caught = {}; // monster id -> when it went over to the catcher
+    function noteCatch() {
+        if (ag.pullBack === false || !deps.party.enabled) return;
+        const now = Date.now(), seen = {}, names = deps.party.memberNames();
+        const classes = (game.data().skills.absorb && game.data().skills.absorb.class) || [];
+        Object.values(game.entities()).forEach(function (e) {
+            if (!e || e.type !== "monster" || e.dead) return;
+            seen[e.id] = true;
+            const before = onWhom[e.id];
+            if (e.target && e.target !== before) {
+                const p = e.target === game.me().name ? null : game.player(e.target);
+                if (p && classes.includes(p.ctype) && before && before !== e.target && (before === game.me().name || names.includes(before))) caught[e.id] = now;
+                else delete caught[e.id];
+            }
+            onWhom[e.id] = e.target || null;
+        });
+        Object.keys(onWhom).forEach(function (id) { if (!seen[id]) { delete onWhom[id]; delete caught[id]; } });
+    }
+    function pullBack(others) {
+        if (ag.pullBack === false || !w.packOn() || util.hpRatio() < (ag.streamStopHp || 0.4)) return [];
+        const now = Date.now();
+        return others.filter(function (m) {
+            return caught[m.id] && now - caught[m.id] <= (ag.pullBackMs || 10000) && util.distanceTo(m) <= game.data().skills.agitate.range;
+        });
+    }
+    let backN = 0, backMonsters = 0, backLogAt = Date.now();
+    function notePullBack(n) {
+        backN++; backMonsters += n;
+        if (Date.now() - backLogAt < 10 * 60 * 1000) return;
+        util.log("warrior", "Agitate after the luck catch: " + backN + "x, " + backMonsters + " monsters back in " + Math.round((Date.now() - backLogAt) / 60000) + " min", "white");
+        backN = 0; backMonsters = 0; backLogAt = Date.now();
+    }
+
     // The support hook's ally part (was inline in support()): true when this tick is taken, false otherwise.
     function allies() {
             const others = w.onOthers();
@@ -93,17 +131,22 @@ module.exports = function install(w, deps) {
             // Taunt first (taunt.first, 2026-11-22 player test): Agitate only for more than Taunt can take one by one
             // (taunt.agitateOver on allies) - it also pulls the free monsters around.
             const tf = c.taunt || {};
-            const crowd = !tf.first || others.length >= (tf.agitateOver || 6);
+            const back = pullBack(others); // left on the luck catcher: one is enough, also with Taunt first
+            const from = back.length ? 1 : (c.agitateFrom || 3);
+            const crowd = !tf.first || back.length > 0 || others.length >= (tf.agitateOver || 6);
             // Other kinds in reach that are not on allies (a roaming Fire Spirit, 2026-11-23): step clear of them first
             // (agitateClear) - the ones on allies stay in reach where possible. Only when Agitate would go out otherwise.
-            if (!bystanders && !foreignOnAllies && !sparing && crowd && others.length >= (c.agitateFrom || 3) && util.canCast("agitate") && mpLeftAfter("agitate") >= w.reserve() &&
-                others.filter(function (m) { return util.distanceTo(m) <= game.data().skills.agitate.range; }).length >= (c.agitateFrom || 3) &&
+            if (!bystanders && !foreignOnAllies && !sparing && crowd && others.length >= from && util.canCast("agitate") && mpLeftAfter("agitate") >= w.reserve() &&
+                others.filter(function (m) { return util.distanceTo(m) <= game.data().skills.agitate.range; }).length >= from &&
                 protectiveAgitateOk()) {
                 const clear = w.agitateClear(others.filter(function (m) { return w.ourKind(m, true); }), [], true);
                 if (clear === "step") return true; // walking clear: no fight elsewhere meanwhile
                 if (clear === "go") {
                     game.useSkill("agitate").catch(function () {});
-                    util.log("warrior", "Agitate (" + others.length + " monsters on allies)", "yellow");
+                    if (back.length) {
+                        w.lastAgitate = { at: Date.now(), type: back[0].mtype };
+                        notePullBack(back.length);
+                    } else util.log("warrior", "Agitate (" + others.length + " monsters on allies)", "yellow");
                     return false;
                 }
             }
@@ -142,6 +185,7 @@ module.exports = function install(w, deps) {
         spareForLuck: spareForLuck,
         worthTaunting: worthTaunting,
         protectiveAgitateOk: protectiveAgitateOk,
+        noteCatch: noteCatch,
         allies: allies,
     });
 };

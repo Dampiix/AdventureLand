@@ -39,6 +39,7 @@ module.exports = {
                 partyEscape: true, // in a party too (healing counted), staying within the healer's reach where possible
                 // Gap step: minOnMe+ on us and the splash misses one in range -> `step` px into the largest angle gap.
                 gapStep: { enabled: true, step: 50, everyMs: 4000, minMs: 2500, minOnMe: 3 },
+                pullBack: true, pullBackMs: 10000, // after a luck catch: Agitate takes what is left on the catcher back, 1 is enough (v1.240.98)
                 minPack: 3,
                 minHp: 0.8,           // start a pull only above this HP share
                 abortHp: 0.3,         // below: walk away from the pack
