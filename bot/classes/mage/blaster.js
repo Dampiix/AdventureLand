@@ -235,7 +235,8 @@ module.exports = function createBlaster(deps, options) {
                 if (!game.inRange(m) || !safeAt(m)) return;
                 const n = packAround(m, r);
                 // Better pack (aim), or any safe one when the core's target is not safe.
-                if ((bl.aim !== false || bestN < 0) && n > bestN) { bestN = n; best = m; }
+                // ...among equal packs the fewest HP (v1.240.106).
+                if ((bl.aim !== false || bestN < 0) && (n > bestN || (n === bestN && best && (m.hp || 0) < (best.hp || 0)))) { bestN = n; best = m; }
             });
             if (best) {
                 game.changeTarget(best);

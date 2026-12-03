@@ -193,12 +193,14 @@ module.exports = function install(w, deps) {
         const inRange = around.filter(function (m) { return game.inRange(m); });
         // In a party we never walk off on our own: the normal combat (follow, assist) takes over.
         if (inRange.length) {
-            let t = inRange.find(function (m) { return m.target === game.me().name; }) || inRange[0];
+            // Lowest HP first (v1.240.106, player decision 2026-12-03), the nearest among equals.
+            let t = inRange.slice().sort(function (a, b) { return ((a.hp || 0) - (b.hp || 0)) || (util.distanceTo(a) - util.distanceTo(b)); })[0];
             if (splash) {
                 // Splash stream: the one in range with the most others in the splash radius.
                 const mine = w.onMe();
                 let bestN = -1;
-                inRange.forEach(function (m) { const n = w.splashNeighbours(m, mine); if (n > bestN) { bestN = n; t = m; } });
+                // The splash's reach first; among equal ones the fewest HP (v1.240.106).
+                inRange.forEach(function (m) { const n = w.splashNeighbours(m, mine); if (n > bestN || (n === bestN && (m.hp || 0) < (t.hp || 0))) { bestN = n; t = m; } });
                 // Some on us out of that splash (e.g. one behind us): a step into the emptiest direction first.
                 if (gapStep(mine, bestN + 1)) return true;
             }

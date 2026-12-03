@@ -586,15 +586,17 @@ The solo pack checks count the attack loss when a pull goes over our courage. Si
 
 ## 13. Picking the next monster
 
+**Lowest HP first** (v1.240.106, player decision 2026-12-03, `targeting.lowestHp`): after Absorb Sins the nearly dead monster on the priest lived on while everyone hit a fresh one. Every fighter now takes the one with the fewest HP - one in its range first, the nearest among equals; one the damage in the air already kills is left. Splash weapons (the warrior's Lolipops, the mage's Blaster) keep aiming at the most neighbours, the fewest HP decide among equals.
+
 1. A **rare monster** in reach.
-2. The **current target**, while it is still valid. It is dropped if it is now fought by another player (cooperative bosses excepted), doomed, or no longer isolated.
-3. The nearest monster **attacking us or a party member**.
+2. The **current target**, while it is still valid. It is dropped if it is now fought by another player (cooperative bosses excepted), doomed, or no longer isolated - or one attacking us has at least 10 % fewer HP (`lowestHp.switchShare`) and is in our range (or the current one is out of it too).
+3. The monster **attacking us or a party member** with the fewest HP (one in our range first).
 4. In a **join event**: the nearest wave monster.
 5. **Members:**
    - the event boss;
-   - their own nearest monster if the leader's target is **easy**: it hits for at most 2 % of our HP, or dies in 3 of our hits and hits for at most 5 % (`party.spread`);
+   - their own monster (fewest HP) if the leader's target is **easy**: it hits for at most 2 % of our HP, or dies in 3 of our hits and hits for at most 5 % (`party.spread`);
    - otherwise only the leader's target, and only once it is engaged. Members never open fights.
-6. **Leader or solo:** the nearest free, safe, isolated monster of the farm type that is not on a taken spot.
+6. **Leader or solo:** the free, safe, isolated monster of the farm type with the fewest HP (the nearest among equals) that is not on a taken spot.
 
 **Holding a boss.** In a party, an unengaged boss on `events.holdFor` (empty since 2026-11-22), or one too strong for this fighter alone (solo boss check, kiting included), gets no first hit until every living fighter is within 350 px. A boss already fighting someone is attacked at once.
 - **Aggressive bosses** (aggro or rage ≥ 0.3, e.g. Jr.: aggro 1, rage 1), since v1.204.0: the fighter waits **outside the boss's spawn box**, by its range + its charge (or speed) + 50 px. Status: `waiting outside the X spawn`.

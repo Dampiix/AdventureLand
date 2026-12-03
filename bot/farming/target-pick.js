@@ -56,17 +56,23 @@ module.exports = function install(tgt, deps) {
             return !util.tooSpiky(config, e) && tgt.liveSafe(e);
         });
     }
-    // Nearest of them that stands alone (see isolated).
+    // The one of them with the fewest HP that stands alone (see isolated), the nearest among equals - lowest HP first for
+    // every fighter (v1.240.106, player decision 2026-12-03; was the nearest).
     function nearestSafe(type) {
         let best = null;
-        let bestD = Infinity;
         safeCandidates(type).forEach(function (e) {
             if (!isolated(e)) return;
             if (!e.target && tgt.inOccupied(e)) return; // another player's spot
-            const d = util.distanceTo(e);
-            if (d < bestD && !tgt.skipDoomed(e) && !tgt.rageBlocks(e)) { bestD = d; best = e; }
+            if (tgt.skipDoomed(e) || tgt.rageBlocks(e)) return;
+            if (!best || lowerHp(e, best)) best = e;
         });
         return best;
+    }
+    // Lowest HP first (v1.240.106, player decision 2026-12-03: after Absorb Sins the nearly dead one on the priest lived on
+    // while the others were hit): fewer HP wins, the nearest among equals.
+    function lowerHp(a, b) {
+        const ha = a.hp || 0, hb = b.hp || 0;
+        return ha !== hb ? ha < hb : util.distanceTo(a) < util.distanceTo(b);
     }
     function explainNone(type) {
         const now = Date.now();
@@ -175,18 +181,18 @@ module.exports = function install(tgt, deps) {
 
     // Nearest monster attacking us or any party member (V1's party-aggro priority).
     // Doomed ones (dying to damage already in the air) are passed over (2026-11-20).
+    // The monster attacking one of us with the fewest HP (v1.240.106, was the nearest): one in our range first - a melee
+    // fighter would walk off to a lower one behind the pack - else the lowest of all. Not one the damage in the air kills.
     function nearestPartyAttacker() {
         const names = party.memberNames();
         if (!names.includes(character.name)) names.push(character.name);
-        let best = null;
-        let bestDistance = Infinity;
+        let best = null, bestIn = false;
         Object.values(parent.entities || {}).forEach(function (m) {
             if (!m || m.type !== "monster" || m.dead || !m.target || !names.includes(m.target)) return;
             if (util.foreignOnlyBlocks(config, m)) return; // a Giga Crab on one of us: never hit it (2026-11-23)
-            const d = util.distanceTo(m);
-            if (d >= bestDistance || tgt.skipDoomed(m)) return;
-            best = m;
-            bestDistance = d;
+            if (tgt.skipDoomed(m)) return;
+            const inR = !!is_in_range(m);
+            if (!best || (inR && !bestIn) || (inR === bestIn && lowerHp(m, best))) { best = m; bestIn = inR; }
         });
         return best;
     }
@@ -296,9 +302,15 @@ module.exports = function install(tgt, deps) {
         // White Wolf wandered deeper into the pack while the priest followed it (2026-11-17).
         // Dropped, we hold (waitForLone) until it – or another one – stands alone again.
         // A current target the damage in the air already kills is let go (2026-11-20).
-        if (isValid(current) && !(!current.target && tgt.aggressive(current) && !isolated(current)) && !tgt.skipDoomed(current)) return current;
-
         const attacker = nearestPartyAttacker();
+        // The current target stays while none attacking us has clearly fewer HP (v1.240.106: at least switchShare less, so
+        // nearly equal ones don't make us switch back and forth) - one in our range, or the current one is out of it too.
+        if (isValid(current) && !(!current.target && tgt.aggressive(current) && !isolated(current)) && !tgt.skipDoomed(current)) {
+            const lower = attacker && attacker !== current && !util.tooSpiky(config, attacker) &&
+                (attacker.hp || 0) < (current.hp || 0) * (1 - ((config.targeting.lowestHp || {}).switchShare || 0.1)) &&
+                (is_in_range(attacker) || !is_in_range(current));
+            return lower ? attacker : current;
+        }
         // Easy monsters (spread): help only with ones in our range or on us - the rest walk to
         // whoever they chase. After the warrior's Agitate the priest and the ranger waited for
         // the slow bees to reach him instead of taking free ones (2026-11-18).

@@ -34,6 +34,9 @@ module.exports = {
     },
 
     targeting: {
+        // Lowest HP first (v1.240.106, farming/target-pick.js): the current target is left for one attacking us with at least
+        // switchShare fewer HP.
+        lowestHp: { switchShare: 0.1 },
         // Waiting at a farm zone for the Cavalry: within this many px of the zone (farming/cavalry-plan.js).
         cavalryEdge: 90,
         // Rare monsters attacked first when in sight within range px; skipped while invulnerable.
