@@ -56,6 +56,16 @@ module.exports = function createPriest(ctx) {
     const darkBlessing = createDarkBlessing({ game: game, log: util.log },
         Object.assign({ enabled: false }, c.darkBlessing || {}, { mpReserveRatio: c.mpReserveRatio }));
 
+    // Who gets a heal (v1.240.97, player decision 2026-12-03): below healBelow as before, or in reach and missing at least a
+    // full heal - the warrior (12.5k HP, heal 2.1k) at 83 % instead of 75 %: five scorpions took him from there to 62 % in
+    // 1.5 s. Nobody later than before: the mage's full heal fits at 64 %, 75 % still counts for it. Never a step for a
+    // heal that only fits.
+    function needsHeal(m) {
+        if (m.ratio < c.healBelow) return true;
+        const me = game.me();
+        return c.healWhenFits !== false && me.heal > 0 && m.entity.max_hp - m.entity.hp >= me.heal && (m.entity === me || game.inRange(m.entity, "heal"));
+    }
+
     return {
         name: "priest",
 
@@ -70,7 +80,7 @@ module.exports = function createPriest(ctx) {
             const hurt = heal.hurtMembers();
             if (heal.partyHeal(hurt)) return false;
             const me = game.me();
-            const worst = hurt.find(function (m) { return m.ratio < c.healBelow && (m.entity === me || game.inRange(m.entity, "heal")); });
+            const worst = hurt.find(function (m) { return needsHeal(m) && (m.entity === me || game.inRange(m.entity, "heal")); });
             if (!worst) return false;
             ctx.strike.heal(worst.entity);
             return true;
@@ -81,8 +91,8 @@ module.exports = function createPriest(ctx) {
             const hurt = heal.hurtMembers();
             if (heal.partyHeal(hurt)) return false; // Party Heal is a skill: the heal/attack stays available
             if (!luckCatch.tryLuckCatch()) absorb.tryAbsorb(hurt); // skills too: the heal below still runs
-            const worst = hurt[0];
-            if (worst && worst.ratio < c.healBelow) return heal.heal(worst.entity, true);
+            const worst = hurt.find(needsHeal);
+            if (worst) return heal.heal(worst.entity, true);
             return false;
         },
 

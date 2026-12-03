@@ -81,6 +81,30 @@ const SCENARIOS = {
             run: c => c.support(),
             expect: calls => calls.some(c => c[0] === "strike.heal" && c[1] === "VizWar"),
         },
+        "a full heal fits: the warrior at 82 %": {
+            party: { VizPri: {}, VizWar: {}, VizMage: {} }, me: { heal: 2127 },
+            players: { VizWar: P("VizWar", "warrior", 10300, 12557), VizMage: P("VizMage", "mage", 4800, 5985) }, // mage 80 %, 1185 missing
+            run: c => c.support(),
+            expect: calls => calls.some(c => c[0] === "strike.heal" && c[1] === "VizWar"),
+        },
+        "no full heal fits: nobody is healed": {
+            party: { VizPri: {}, VizWar: {}, VizMage: {} }, me: { heal: 2127 },
+            players: { VizWar: P("VizWar", "warrior", 10600, 12557), VizMage: P("VizMage", "mage", 4800, 5985) },
+            run: c => c.support(),
+            expect: calls => !calls.some(c => c[0] === "strike.heal"),
+        },
+        "the mage below 75 % is healed before a full heal fits": {
+            party: { VizPri: {}, VizMage: {} }, me: { heal: 2127 },
+            players: { VizMage: P("VizMage", "mage", 4400, 5985) },
+            run: c => c.support(),
+            expect: calls => calls.some(c => c[0] === "strike.heal" && c[1] === "VizMage"),
+        },
+        "no step for a heal that only fits": {
+            party: { VizPri: {}, VizWar: {} }, me: { heal: 2127 },
+            players: { VizWar: P("VizWar", "warrior", 10300, 12557, { far: true }) },
+            run: c => c.support(),
+            expect: calls => !calls.some(c => c[0] === "strike.heal" || c[0] === "xmove"),
+        },
         "Party Heal for two hurt members": {
             party: { VizPri: {}, VizWar: {}, VizMage: {} },
             players: { VizWar: P("VizWar", "warrior", 7000, 12221), VizMage: P("VizMage", "mage", 2300, 3758) },

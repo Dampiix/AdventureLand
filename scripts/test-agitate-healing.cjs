@@ -66,6 +66,13 @@ check(w.safeLimit("bigbird") === withPri, "she is back: at once too");
 party.enabled = false;
 check(w.safeLimit("bigbird") === alone, "solo: potions only");
 party.enabled = true;
+// v1.240.97: other kinds only from the farm target's spot
+w.auto.type = "bigbird";
+check(!w.sharesSpot("scorpion") && !w.sharesSpot("spider") && !w.kindOk("scorpion"), "at the Hawks: scorpions and spiders have their own spot - not pulled along");
+g.character.map = "halloween"; w.auto.type = "osnake";
+check(w.sharesSpot("snake"), "the snakes among the O-Snakes still come along");
+g.character.map = "main"; w.auto.type = "bigbird";
+check(w.sharesSpot("goldenbat"), "a kind without a spawn on the map: as before");
 const giant = Object.assign({}, G.monsters.bigbird, { attack: 4000 });
 G.monsters.bigbird = giant;
 w = mk();

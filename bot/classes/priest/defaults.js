@@ -4,6 +4,7 @@ module.exports = {
     classes: {
         priest: {
             healBelow: 0.75, selfHealBelow: 0.6,   // heal a member below / ourselves below this HP ratio
+            healWhenFits: true,                    // ...and as soon as a full heal fits: the missing HP reach our heal (v1.240.97)
             // Party Heal: 2+ members below partyHealBelow, or one below partyHealDanger, or any (also out of sight) below partyHealOne.
             partyHealBelow: 0.65, partyHealDanger: 0.35, partyHealOne: 0.5,
             useCurse: true, mpReserveRatio: 0.4,   // Curse on sturdy targets; Curse and Dark Blessing keep this MP share

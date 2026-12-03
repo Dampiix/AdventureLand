@@ -289,9 +289,22 @@ module.exports = function install(w, deps) {
         w.auto.type = type; w.auto.mode = mode; w.auto.why = why;
         return mode;
     }
-    // Other kinds pulled along: each must pass the safety check itself (cached 10 s).
+    // Does the kind share the farm target's spawn (boxes that touch or overlap on this map)? v1.240.97, player decision
+    // 2026-12-03: the scorpions spawn 106 px from the Hawks - Agitate pulled five of them along and the warrior fled. The
+    // snakes among the O-Snakes still come along. A kind without a spawn here (a rare roamer): as before.
+    function sharesSpot(type) {
+        const boxes = function (t) {
+            return ((game.data().maps[game.me().map] || {}).monsters || []).filter(function (p) { return p.type === t; })
+                .reduce(function (all, p) { return all.concat(util.spawnBoxes(p, game.me().map)); }, []);
+        };
+        const ours = boxes(w.auto.type), theirs = boxes(type);
+        if (!ours.length || !theirs.length) return true;
+        return ours.some(function (a) { return theirs.some(function (b) { return a[0] <= b[2] && b[0] <= a[2] && a[1] <= b[3] && b[1] <= a[3]; }); });
+    }
+    // Other kinds pulled along: each must share the spot and pass the safety check itself (cached 10 s).
     const kindCache = {};
     function kindOk(type) {
+        if (!sharesSpot(type)) return false;
         const c = kindCache[type];
         if (c && Date.now() - c.at < 10 * 1000) return c.ok;
         const ok = autoAllowed(type).ok;
@@ -366,6 +379,7 @@ module.exports = function install(w, deps) {
         autoAllowed: autoAllowed,
         farmType: farmType,
         autoMode: autoMode,
+        sharesSpot: sharesSpot,
         kindOk: kindOk,
         autoCap: autoCap,
         farmTargetIn: farmTargetIn,
