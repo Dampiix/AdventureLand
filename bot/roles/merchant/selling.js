@@ -55,29 +55,51 @@ module.exports = function install(mer, deps) {
         if (workshop.isLadderStock && workshop.isLadderStock(item)) return false;
         return !workshop.isGoalStock(item);
     }
-    function isSellable(item) {
-        if (item.l) return false;                      // locked never
-        if (liveSettings.sellBlocked(m, item.name)) return false; // "never sell" in the web app, or its entry changed within 10 min
-        if (gearEditProtected(item.name)) return false; // just dropped off the gear plan in the web app (24 h)
+    function isSellable(item) { return sellVerdict(item).sell; }
+    // The NPC sell decision with the rule that made it (v1.240.110: "/why <item>" names the rule that keeps a copy;
+    // isSellable is this, so the answer can't drift from what the merchant does).
+    function sellVerdict(item) {
+        const no = function (why) { return { sell: false, why: why }; }, yes = function (why) { return { sell: true, why: why }; };
+        if (item.l) return no("locked");
+        if (liveSettings.sellBlocked(m, item.name)) return no("never sell in the web app, or its sell entry changed in the last 10 min");
+        if (gearEditProtected(item.name)) return no("dropped off the gear plan in the web app within 24 h (unprotect lifts it)");
         // Shiny / titled never - unless its sell entry lists that title (v1.240.54: "cavefound" Reed Scythes, Locktooth).
-        if (item.p) { const r = sellRule(item.name); if (!r || !r.titles.includes(item.p)) return false; }
-        if (workshop.isReserved(item)) return false;    // a fighter wishes for it
-        if (workshop.isLadderStock && workshop.isLadderStock(item)) return false; // a base for a later ladder step (gear plan v3)
-        if (workshop.fillsEmptySlot(item)) return false; // a team fighter has that slot empty (e.g. a new rogue) - before the spares (v1.240.102)
+        if (item.p) { const r = sellRule(item.name); if (!r || !r.titles.includes(item.p)) return no("titled (" + item.p + ")"); }
+        if (workshop.isReserved(item)) return no("a fighter wishes for it (wish or earmark)");
+        if (workshop.isLadderStock && workshop.isLadderStock(item)) return no("ladder stock: a base for a later ladder step");
+        if (workshop.fillsEmptySlot(item)) return no("a team fighter has that slot empty"); // before the spares (v1.240.102)
         // A sell entry's keep is a floor for every rule below (v1.240.102: spare armor, joy rings, outgrown copies,
         // potions and shop items went below it).
         const kept = sellRule(item.name);
-        if (kept && kept.keep && !aboveKeep(item.name, kept.keep)) return false;
-        if (workshop.isLadderSpare && workshop.isLadderSpare(item)) return true;  // armor on a ladder no fighter needs any more
-        if (workshop.isSpareJoyRing(item)) return true;     // every fighter wears two rings at +2 or better
-        if (workshop.isGoalStock(item)) return false;   // a gear-goal copy (worn piece, level 1+)
-        if (workshop.isOutgrownGoalCopy(item)) return true; // shop gear below a finished gear goal
+        if (kept && kept.keep && !aboveKeep(item.name, kept.keep)) return no("its sell entry keeps " + kept.keep);
+        if (workshop.isLadderSpare && workshop.isLadderSpare(item)) return yes("ladder armor no fighter needs any more");
+        if (workshop.isSpareJoyRing(item)) return yes("spare Ring of Small Joys");
+        if (workshop.isGoalStock(item)) return no("gear-goal copy (a worn piece, level 1+)");
+        if (workshop.isOutgrownGoalCopy(item)) return yes("shop gear below a finished gear goal");
         const rule = sellRule(item.name);
-        if (rule && (item.level || 0) <= rule.maxLevel && aboveKeep(item.name, rule.keep)) return true;
+        if (rule && (item.level || 0) <= rule.maxLevel && aboveKeep(item.name, rule.keep)) return yes("sell list (up to +" + rule.maxLevel + ")");
         // Leftover grace fodder (any level) has done its job.
-        if (config.workshop.grace && item.name === config.workshop.grace.fodder) return true;
-        if (isOutgrownPotion(item)) return true;
-        return isBuyableJunk(item);
+        if (config.workshop.grace && item.name === config.workshop.grace.fodder) return yes("grace fodder");
+        if (isOutgrownPotion(item)) return yes("outgrown potion");
+        if (isBuyableJunk(item)) return yes("a shop sells it anyway");
+        return no(rule ? "above the sell list's level (up to +" + rule.maxLevel + ")" : "not on the sell list");
+    }
+    // "/why <item>" (v1.240.110): every copy we hold (bag, bank as last seen), grouped by level and title, with the rule.
+    function sellWhy(name) {
+        const groups = {};
+        const add = function (it, where) {
+            if (!it || it.name !== name) return;
+            const v = sellVerdict(it);
+            const k = "+" + (it.level || 0) + (it.p ? " " + it.p : "") + (it.l ? " locked" : "") + " (" + where + ")";
+            const g = groups[k] = groups[k] || { n: 0, v: v };
+            g.n += it.q || 1;
+        };
+        character.items.forEach(function (it) { add(it, "bag"); });
+        ((workshop.bankSnapshot && workshop.bankSnapshot()) || { items: [] }).items.forEach(function (it) { add(it, "bank"); });
+        const keys = Object.keys(groups);
+        const out = keys.length ? keys.map(function (k) { const g = groups[k]; return g.n + "x " + k + ": " + (g.v.sell ? "SOLD - " : "kept - ") + g.v.why; }).join("; ") : "none held";
+        util.log("merchant", "why " + name + ": " + out, "yellow");
+        return out;
     }
 
     // How many of this bag stack go (v1.240.66): all of it, but a stack under a sell rule with "keep" (Hot Chocolate: keep
@@ -160,6 +182,8 @@ module.exports = function install(mer, deps) {
         mayLeave: mayLeave,
         isBuyableJunk: isBuyableJunk,
         isSellable: isSellable,
+        sellVerdict: sellVerdict,
+        sellWhy: sellWhy,
         sellQuantity: sellQuantity,
         sellJunk: sellJunk,
         isWantedPotion: isWantedPotion,

@@ -162,6 +162,17 @@ check(live.isHeld(ex, "gem0") && !live.exchangeNames(ex, G).includes("witchparce
     check(wc.heldIngredient("fierygloves") === "gloves", "a leveled ingredient counts too");
     lsOther.clear(H + "gloves"); lsW.apply();
     check((await wc.craftItem("k", "fierygloves")).ok && crafted.length === 3, "taken off the list: crafted again");
-    console.log(failed ? failed + " FAILED" : "all passed");
+    // v1.240.110: "/why <item>" - the same decision with the rule that made it, per copy in the bag and the bank
+const logs110 = []; util.log = (t, m) => logs110.push(m);
+character.items = [it("cclaw"), it("cclaw"), it("cclaw", 3), null];
+workshop.bankSnapshot = () => ({ items: [it("cclaw", 0, { q: 1 }), it("cclaw", 0, { p: "shiny" })] });
+const w = mer.sellWhy("cclaw");
+check(w.includes("2x +0 (bag): SOLD - sell list") && w.includes("1x +3 (bag): kept - above the sell list") && w.includes("1x +0 (bank): SOLD") && w.includes("1x +0 shiny (bank): kept - titled"), "why: per copy group the verdict and the rule: " + w);
+workshop.isReserved = (i) => i.name === "cclaw";
+check(/kept - a fighter wishes for it/.test(mer.sellWhy("cclaw")) && !mer.isSellable(it("cclaw")), "the verdict is the sell decision itself (a wish keeps every copy)");
+workshop.isReserved = () => false;
+check(mer.sellWhy("nothing") === "none held" && /why nothing: none held/.test(logs110[logs110.length - 1]), "an item we hold none of: says so in the log");
+
+console.log(failed ? failed + " FAILED" : "all passed");
     process.exit(failed ? 1 : 0);
 })();

@@ -730,6 +730,7 @@ module.exports = function createWorkshop(ctx) {
         isLadderStock: wks.isLadderStock, isLadderSpare: wks.isLadderSpare,
         ladderState: wks.ladderState,
         fillsEmptySlot: wks.fillsEmptySlot,
+        bankSnapshot: function () { return wks.bankSnapshot || null; }, // the bank as last seen (the merchant's "/why")
         classOf: function (fighter) { return wks.classes[fighter] || null; },
         oneEachFor: oneEachFor,
         markCarried: function (fighter, item) { (carries[fighter] = carries[fighter] || {})[item] = true; },
