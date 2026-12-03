@@ -228,6 +228,10 @@ scroll). Tests: the three endpoints in `scripts/test-headless-run.mjs`.
 
 **Farm reason, 2026-12-02 (player request, v1.240.86):** the Overview banner shows under the farm target why the team farms it - the leader's live `farm.source` and `farm.why` (a drop: the item and its value against the XP spot; the guide: its XP/s; a config list: what it skipped and why), monster keys turned into names.
 
+**Start order, 2026-12-03 (v1.240.100, player report):** the live settings are laid over config.js before the bot's
+modules start - a restart no longer runs a few ticks on config.js's values (the leader went to Daisy with the hunts off in
+the web app). Switching the hunts off stops a Daisy trip on its way and drops the team goal "Daisy".
+
 **Lists, 2026-12-03 (player request, v1.240.90):** Control -> Lists edits what the merchant sells to the NPC and what is
 exchanged or held. One live key per item (`merchantRole.sellLive.<item>` = `{ keep, maxLevel }`, `false` = never sold, or `"off"` = config.js's entry removed,
 the merchant's other sell rules still count (v1.240.95);

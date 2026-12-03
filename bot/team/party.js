@@ -96,6 +96,11 @@ module.exports = function createParty(deps) {
         if (!enabled || !isLeader) return;
         setGoalNow = { kind: kind, name: name || null, point: point && typeof point === "object" && point.map ? { map: point.map, x: Math.round(point.x || 0), y: Math.round(point.y || 0) } : null };
     }
+    // Drop the route goal of this kind (v1.240.100): a Daisy trip stopped because the hunts were switched off - the goal
+    // stayed and the mage kept porting the team to Daisy.
+    function dropGoal(kind) {
+        if (setGoalNow && setGoalNow.kind === kind) setGoalNow = null;
+    }
     function goalKey(g) {
         const p = g.kind === "boss" || !g.point || g.point.x === undefined ? "" : ":" + g.point.map + ":" + Math.round(g.point.x / 100) + ":" + Math.round(g.point.y / 100);
         return g.kind + ":" + (g.name || "") + p;
@@ -449,6 +454,7 @@ module.exports = function createParty(deps) {
         leaderTravels: leaderTravels,
         // Team goal (v1.236.0): the leader sets it (fighter.travel, hunts.visitDaisy), everyone reads it.
         setGoal: setGoal,
+        dropGoal: dropGoal,
         teamGoal: teamGoal,
         atGoal: atGoal,
         wasAtGoal: wasAtGoal,

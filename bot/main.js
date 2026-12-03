@@ -262,6 +262,16 @@ function startBot() {
     // one created later is there when used and the fighter's ctx.strike reaches the warrior.
     const ctx = { config: BOT_CONFIG, util: BOT_UTIL, comms: botComms, me: me };
     BOT_DEBUG_CTX = ctx;
+    // Live settings from the web app (v1.240.69, docs/headless/WEBAPP.md phase D) - applied BEFORE the modules start and
+    // every 2 s (v1.240.100, player report 2026-12-03: started after the fighter, the leader's first tick still saw
+    // config.js's "hunts on" and set off to Daisy although the web app had switched the hunts off). Under caracAL only.
+    let liveSettings = null;
+    if (BOT_UTIL.underCaracal()) {
+        try {
+            liveSettings = BOT_UTIL.createLiveSettings(BOT_CONFIG, BOT_UTIL, { repick: function () { if (ctx.targeting && ctx.targeting.repick) ctx.targeting.repick(); } });
+            liveSettings.start();
+        } catch (e) { BOT_UTIL.log("live", "live settings not started: " + BOT_UTIL.errReason(e), "orange"); }
+    }
     // The bus (stage 4a): state a lower module reads without calling the higher one (lib/bus.js lists the names).
     ctx.bus = require_code("bot_bus")();
 
@@ -322,12 +332,7 @@ function startBot() {
     // plus chat commands from files (v1.240.62). The Steam / browser client is unchanged.
     if (BOT_UTIL.underCaracal()) {
         BOT_UTIL.log("bot", "running under caracAL (headless): caracAL starts the team", "white");
-        // Live settings from the web app (v1.240.69, docs/headless/WEBAPP.md phase D): applied now and every 2 s.
-        let liveSettings = null;
-        try {
-            liveSettings = BOT_UTIL.createLiveSettings(BOT_CONFIG, BOT_UTIL, { repick: function () { if (ctx.targeting && ctx.targeting.repick) ctx.targeting.repick(); } });
-            liveSettings.start();
-        } catch (e) { BOT_UTIL.log("live", "live settings not started: " + BOT_UTIL.errReason(e), "orange"); }
+        // (the live settings started above, before the modules)
         BOT_UTIL.createCaracal(BOT_CONFIG, BOT_UTIL, liveSettings).start(handle_command);
         // The web app's state file (v1.240.67, docs/headless/WEBAPP.md phase B): live/<name>.json every 5 s.
         try { BOT_UTIL.createLive(BOT_CONFIG, BOT_UTIL, { entry: function () { return ctx.teamEntry; } }).start(); }

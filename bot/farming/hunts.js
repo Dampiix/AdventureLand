@@ -320,28 +320,40 @@ module.exports = function createHunts(deps) {
             const start = Date.now();
             await sleep(cfg.waitAtDaisyMs);
             let pending = membersPending();
-            while (pending.length && Date.now() - start < (cfg.waitAtDaisyMaxMs || 45000)) {
+            while (pending.length && active() && Date.now() - start < (cfg.waitAtDaisyMaxMs || 45000)) {
                 util.status("at Daisy, waiting for " + pending.join(", "), "yellow");
                 await sleep(1000);
                 pending = membersPending();
             }
-            if (pending.length) util.log("hunt", "left Daisy - still pending: " + pending.join(", "), "orange");
+            if (pending.length && active()) util.log("hunt", "left Daisy - still pending: " + pending.join(", "), "orange");
         } catch (e) {
             const reason = util.errReason(e);
             // Stopped on the way (e.g. the handover to the merchant stands us still): go again
             // right away instead of waiting out the trip cooldown (2026-11-17).
-            interrupted = /interrupt|stop/i.test(reason);
-            util.log("hunt", "trip to Daisy " + (interrupted ? "interrupted - going again" : "failed: " + reason), interrupted ? "yellow" : "red");
+            interrupted = /interrupt|stop/i.test(reason) && active(); // hunts switched off meanwhile: no new trip (v1.240.100)
+            if (active()) util.log("hunt", "trip to Daisy " + (interrupted ? "interrupted - going again" : "failed: " + reason), interrupted ? "yellow" : "red");
         } finally {
-            nextDaisyAt = interrupted ? 0 : Date.now() + cfg.visitCooldownMs;
-            lastTripAt = interrupted ? 0 : Date.now();
+            const off = !active(); // stopped by the switch: back on, the trip may go at once
+            nextDaisyAt = interrupted || off ? 0 : Date.now() + cfg.visitCooldownMs;
+            lastTripAt = interrupted || off ? 0 : Date.now();
             interrupted = false;
             busy = false;
+            if (off && party.dropGoal) party.dropGoal("daisy");
         }
     }
 
     // Called every fighter tick. Returns "busy" while the leader is on a Daisy trip.
+    // Hunts switched off (the web app) while a Daisy trip runs (v1.240.100): the walk stops, the team goal goes.
+    let offLogged = false;
+    function switchedOff() {
+        if (cfg.enabled !== false) { offLogged = false; return; }
+        if (!leads || !busy) return;
+        if (!offLogged) { offLogged = true; util.log("hunt", "hunts switched off - Daisy trip stopped", "yellow"); }
+        abort();
+        if (party.dropGoal) party.dropGoal("daisy");
+    }
     function tick() {
+        switchedOff();
         if (!active()) return "ok";
         share();
         // Members piggyback on the leader's trip: while the leader stands at Daisy, walk
