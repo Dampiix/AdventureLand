@@ -183,6 +183,7 @@ module.exports = function createParty(deps) {
             // dest: where a roaming boss was seen (a member's sighting) - members go there, not to its nearest spawn.
             event: event ? { name: event.name, join: !!event.join, monster: event.monster || null, dest: event.dest && typeof event.dest === "object" ? event.dest : null } : null,
             manual: !!bus.get("manualOwn"), // /manual: members use the manual rules too
+            taken: bus.get("takenSpots") || [], // spots other players hold: the leader judges for the team (farming/spots-taken.js)
             // The team goal: the end goal of the team's route, see leaderGoal.
             goal: g ? { id: g.id, kind: g.kind, name: g.name, map: g.map || null, x: g.x, y: g.y, reached: !!g.reached } : null,
         };

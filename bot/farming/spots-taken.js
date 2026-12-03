@@ -12,6 +12,8 @@ module.exports = function install(tgt, deps) {
     const CROWD_KEY = "bot_crowded:" + character.name;
     const STRONG_KEY = "bot_strong_spots:" + character.name;
 
+    const MAX_JUDGE_MS = 50 * 60 * 1000; // the kill log (fighter.js) and the busy log reach back an hour
+
     function spotKey(s) { return s.map + ":" + s.x + ":" + s.y; }
     function strangersNear(p, r) {
         return Object.values(parent.entities || {}).filter(function (e) {
@@ -25,6 +27,18 @@ module.exports = function install(tgt, deps) {
             .concat(Object.keys(tgt.strongSpotUntil).filter(function (k) { return tgt.strongSpotUntil[k] > now; })).map(function (k) {
             const p = k.split(":");
             return { map: p[0], x: Number(p[1]), y: Number(p[2]) };
+        });
+    }
+    // Taken, or so close to a taken spot that its free monsters are left alone as well (inOccupied): spots within
+    // occupiedRadius of each other are one place (v1.240.92, player report 2026-12-03: the two Plantoid spots lie 122 px
+    // apart - "taken by Templar, a free spot is left" led to the same place, where our own mark then blocked the monsters).
+    function samePlace(a, b) { return a.map === b.map && Math.hypot(a.x - b.x, a.y - b.y) <= (cfg.occupiedRadius || 300); }
+    function takenNear(spot) {
+        const now = Date.now();
+        return Object.keys(tgt.occupiedUntil).some(function (k) {
+            if (!(tgt.occupiedUntil[k] > now)) return false;
+            const p = k.split(":");
+            return samePlace(spot, { map: p[0], x: Number(p[1]), y: Number(p[2]) });
         });
     }
     function inOccupied(e) {
@@ -42,6 +56,29 @@ module.exports = function install(tgt, deps) {
             if (tgt.busyLog[i][1]) on += dt;
         }
         return { ms: ms, share: ms > 0 ? on / ms : 0 };
+    }
+    // Room for both (v1.240.92, player decision 2026-12-03): on a spot where we fight one monster at a time, another player
+    // is no competition while free monsters stay around - the average of the last roomWindowMs. Not where the warrior pulls
+    // groups (Agitate takes whatever is free): there only the kills tell. { free, ours, ok }, or null: not known yet.
+    function room() {
+        const now = Date.now();
+        const last = tgt.busyLog.filter(function (b) { return now - b[0] <= (cfg.roomWindowMs || 60 * 1000) && typeof b[2] === "number"; });
+        if (!last.length || now - last[0][0] < (cfg.roomMinMs || 30 * 1000)) return null;
+        const mean = function (i) { return last.reduce(function (sum, b) { return sum + b[i]; }, 0) / last.length; };
+        const free = mean(2), ours = mean(3);
+        return { free: free, ours: ours, ok: free >= (cfg.roomFree || 2) && ours <= (cfg.roomOurs || 1.5) };
+    }
+    // The spot's monsters right now: free ones we may attack, and the ones on us.
+    function countHere(s) {
+        let free = 0, ours = 0;
+        Object.values(parent.entities || {}).forEach(function (e) {
+            if (!e || e.type !== "monster" || e.mtype !== s.type || e.dead) return;
+            const p = util.xy(e);
+            if (Math.hypot(p.x - s.x, p.y - s.y) > 400) return;
+            if (!e.target) { if (!tgt.liveSafe || tgt.liveSafe(e)) free++; }
+            else if (config.characters[e.target]) ours++;
+        });
+        return [free, ours];
     }
     // Other players' fighters on a spot (merchants never count).
     function fightersNear(p) {
@@ -80,13 +117,16 @@ module.exports = function install(tgt, deps) {
         return null;
     }
     function checkOccupied() {
+        // Only the leader judges (v1.240.92): a member that follows its farm target uses the leader's marks (followTaken).
+        // Three lists of marks drifted apart - with a mark on all three the team had hardly a monster left to attack.
+        if (tgt.farm && tgt.farm.source === "leader") return;
         releaseFreedSpots();
         const s = tgt.lastSpot;
         // Only the spot of our current farm target (2026-11-20): a spot remembered from an earlier
         // target was marked taken while we stood next to it with the leader, and blocked it later.
         if (!s || !tgt.farm || tgt.farm.any || s.type !== tgt.farm.monster) return;
         if (notJudged(s)) return;
-        if (character.map !== s.map || tgt.occupiedUntil[spotKey(s)] > Date.now()) return;
+        if (character.map !== s.map || takenNear(s)) return;
         if (Math.hypot(character.real_x - s.x, character.real_y - s.y) > 400) return; // judged on the spot only
         // Only players who stay: merchants never count, and a fighter must be seen on the spot
         // for occupiedAfterMs (2026-11-18: a merchant walking past blocked the goo spot for 20 min).
@@ -101,7 +141,17 @@ module.exports = function install(tgt, deps) {
         // A free spot of the same monster left (v1.240.73, player report 2026-12-01: a rogue farmed the 8-bat spot in the
         // cave, we always got a bat or two and stayed - worse for both while four other bat spots were free): go there now,
         // no sharing test.
-        const free = freeSpots(s.type).filter(function (o) { return spotKey(o) !== spotKey(s); });
+        const r = room();
+        if (!r) return; // not enough seen of the spot yet
+        if (r.ok) {
+            if (tgt.sharedLogged !== "room|" + who + "|" + spotKey(s)) {
+                tgt.sharedLogged = "room|" + who + "|" + spotKey(s);
+                util.log("target", "spot " + s.map + " " + s.x + "," + s.y + " shared with " + who + " - staying, room for both: " + r.free.toFixed(1) +
+                    " free " + s.type + " on average, " + r.ours.toFixed(1) + " on us", "white");
+            }
+            return;
+        }
+        const free = freeSpots(s.type).filter(function (o) { return !samePlace(o, s); });
         if (free.length) {
             tgt.sharedLogged = "";
             tgt.occupiedUntil[spotKey(s)] = now + (cfg.occupiedForMs || 20 * 60 * 1000);
@@ -114,8 +164,12 @@ module.exports = function install(tgt, deps) {
         // more than enough for us): we stay while our kills reach stayIfKills of what the team kills alone (v1.240.73 - the
         // old test "we had a target 75 % of the time" held us at the bats with a bat or two in reach and few kills).
         // Judged once shareMinMs on the spot is known.
-        const busy = busyShare(cfg.shareWindowMs || 3 * 60 * 1000); // trims the busy log to the window (killRate's start)
-        if (cfg.stayIfKills && busy.ms < (cfg.shareMinMs || 2 * 60 * 1000)) return; // not enough known yet
+        // ...and judged only after the time the team alone needs for judgeKills kills (v1.240.92): a Plantoid takes ~25 s,
+        // so 2 min were 4-5 expected kills - two of them came late and the spot was "taken".
+        const alone = cfg.stayIfKills ? killRate(s).expected : 0;
+        const needMs = Math.max(cfg.shareMinMs || 2 * 60 * 1000, alone > 0 ? Math.min(MAX_JUDGE_MS, (cfg.judgeKills || 10) * 3600000 / alone) : 0);
+        const busy = busyShare(Math.max(cfg.shareWindowMs || 3 * 60 * 1000, needMs + 60 * 1000)); // trims the busy log to the window (killRate's start)
+        if (cfg.stayIfKills && busy.ms < needMs) return; // not enough known yet
         const rate = cfg.stayIfKills ? killRate(s) : null; // no stayIfKills: taken at once
         if (rate && rate.expected > 0 && rate.perHour >= cfg.stayIfKills * rate.expected) {
             if (tgt.sharedLogged !== who + "|" + spotKey(s)) {
@@ -162,7 +216,7 @@ module.exports = function install(tgt, deps) {
     function freeSpots(type, ignoreStrong) {
         const now = Date.now();
         return allSpots(type).filter(function (spot) {
-            return !(tgt.occupiedUntil[spotKey(spot)] > now) && (ignoreStrong || (!(tgt.strongSpotUntil[spotKey(spot)] > now) &&
+            return !takenNear(spot) && (ignoreStrong || (!(tgt.strongSpotUntil[spotKey(spot)] > now) &&
                 !(tgt.failingSpawnAt && tgt.failingSpawnAt(type, spot))));
         });
     }
@@ -216,7 +270,7 @@ module.exports = function install(tgt, deps) {
                     if (!failing && (!bestSafe || score > bestSafe.score)) bestSafe = spot;
                     // Nor one whose whole spawn (rage zone) the team can't take (v1.238.0): the mummies in level3 / level4
                     // instead of the 9 in Spooky Town's rage box.
-                    if (!(tgt.occupiedUntil[spotKey(spot)] > now) && !(tgt.strongSpotUntil[spotKey(spot)] > now) &&
+                    if (!takenNear(spot) && !(tgt.strongSpotUntil[spotKey(spot)] > now) &&
                         !failing && (!bestFree || score > bestFree.score)) bestFree = spot;
                 });
             });
@@ -227,6 +281,16 @@ module.exports = function install(tgt, deps) {
         const pickSpot = bestFree || bestSafe || best;
         if (pickSpot) tgt.lastSpot = { map: pickSpot.map, x: pickSpot.x, y: pickSpot.y, type: type, count: pickSpot.count };
         return pickSpot ? { map: pickSpot.map, x: pickSpot.x, y: pickSpot.y } : null;
+    }
+    // The leader's marks for its members, [["map:x:y", until], ...] in its report (team/party.js), and a member taking them over.
+    function takenList() {
+        const now = Date.now();
+        return Object.keys(tgt.occupiedUntil).filter(function (k) { return tgt.occupiedUntil[k] > now; }).map(function (k) { return [k, tgt.occupiedUntil[k]]; });
+    }
+    function followTaken(list) {
+        if (!Array.isArray(list)) return; // a leader without the list
+        tgt.occupiedUntil = {};
+        list.forEach(function (x) { if (Array.isArray(x) && typeof x[0] === "string" && x[1] > Date.now()) tgt.occupiedUntil[x[0]] = x[1]; });
     }
     function saveStrong() { try { set(STRONG_KEY, tgt.strongSpots); } catch (e) { /* storage unavailable */ } }
     function tooStrongHere(m) {
@@ -276,9 +340,12 @@ module.exports = function install(tgt, deps) {
         if (found) tgt.lastFoundAt = now;
         // Only on the spot of our farm target (walking there is no idle time on the spot).
         const sp = tgt.lastSpot;
-        if (sp && tgt.farm && sp.type === tgt.farm.monster && character.map === sp.map && Math.hypot(character.real_x - sp.x, character.real_y - sp.y) <= 400) tgt.busyLog.push([now, !!found]);
+        if (sp && tgt.farm && sp.type === tgt.farm.monster && character.map === sp.map && Math.hypot(character.real_x - sp.x, character.real_y - sp.y) <= 400) {
+            const lastLog = tgt.busyLog[tgt.busyLog.length - 1];
+            if (!lastLog || now - lastLog[0] >= 1000) tgt.busyLog.push([now, !!found].concat(countHere(sp))); // [time, had a target, free, on us]
+        }
         else tgt.busyLog.length = 0;
-        if (tgt.busyLog.length > 2000) tgt.busyLog.splice(0, tgt.busyLog.length - 2000);
+        if (tgt.busyLog.length > 4000) tgt.busyLog.splice(0, tgt.busyLog.length - 4000);
         if (!tgt.farm || !(src.startsWith("guide") || src.startsWith("drop") || src === "config list") || character.map !== tgt.farm.map) {
             tgt.idleSince = 0;
             tgt.win = null;
@@ -303,6 +370,9 @@ module.exports = function install(tgt, deps) {
         spotKey: spotKey,
         strangersNear: strangersNear,
         occupiedSpots: occupiedSpots,
+        takenNear: takenNear,
+        takenList: takenList,
+        followTaken: followTaken,
         inOccupied: inOccupied,
         busyShare: busyShare,
         fightersNear: fightersNear,

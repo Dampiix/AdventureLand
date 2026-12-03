@@ -41,7 +41,7 @@ module.exports = function install(tgt, deps) {
                 boxes.forEach(function (b) {
                     const spot = { map: b[0], x: Math.round((b[1] + b[3]) / 2), y: Math.round((b[2] + b[4]) / 2) };
                     const k = tgt.spotKey(spot);
-                    if (!(tgt.strongSpotUntil[k] > now) || tgt.occupiedUntil[k] > now) return;
+                    if (!(tgt.strongSpotUntil[k] > now) || tgt.takenNear(spot)) return;
                     const n = tgt.joinsFights(def) || pk.rage ? (pk.count || 1) : 1;
                     const fresh = { mtype: type, attack: def.attack, max_hp: def.hp, hp: def.hp, frequency: def.frequency, level: 1 };
                     const v = tgt.teamModelOn() ? tgt.teamVerdict(type, fresh, { pull: n }) : tgt.packVerdict(fresh, n);

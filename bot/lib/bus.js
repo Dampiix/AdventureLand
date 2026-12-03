@@ -13,6 +13,7 @@
 //   manualOwn  cave: our own /manual (cave.ownManual())                   read by party (the leader's broadcast)
 //   teamWaitAt fighter: when the leader last waited for the team (ms)      read by events (a stopped walk is no failed try)
 //   memberLuck fighter: the members' reported luck { name: { l, at } }   read by drops
+//   takenSpots targeting: the leader's taken spots [["map:x:y", until]]     read by party (the leader's broadcast)
 //   rageHold   fighter: where we last stopped in front of a failing rage zone { at, map, x, y }   read by the mage's team port
 // =====================================================================
 

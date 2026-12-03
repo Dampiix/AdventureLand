@@ -258,6 +258,7 @@ module.exports = function install(tgt, deps) {
         if (lead && lead.farm && !party.detached()) {
             if (!tgt.farm || tgt.farm.monster !== lead.farm || srcKind(tgt.farm) !== "leader") util.log("target", "farm target: " + lead.farm + " (leader)", "yellow");
             tgt.farm = { monster: lead.farm, source: "leader" };
+            if (tgt.followTaken) tgt.followTaken(lead.taken); // the leader's taken spots (v1.240.92)
             tgt.nextPickAt = 0;
             return tgt.farm;
         }

@@ -135,7 +135,7 @@ module.exports = function createFighter(ctx, cls) {
                 const last = d && PAGE.__botLastTarget && PAGE.__botLastTarget[d.id];
                 if (!last) return; // not a monster we saw
                 PAGE.__botKills.push({ t: Date.now(), target: last.target, mtype: last.mtype, luckm: d.luckm });
-                const keep = (meterCfg.windowMs || 5 * 60 * 1000) * 2 + 5000;
+                const keep = Math.max((meterCfg.windowMs || 5 * 60 * 1000) * 2 + 5000, 60 * 60 * 1000); // an hour: spots-taken.js counts slow kills
                 while (PAGE.__botKills.length && Date.now() - PAGE.__botKills[0].t > keep) PAGE.__botKills.shift();
             } catch (err) { /* statistics only */ }
         });

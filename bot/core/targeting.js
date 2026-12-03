@@ -263,6 +263,8 @@ module.exports = function createTargeting(ctx) {
     // on us or a member are fought as usual. Agitate decides with its own pack check.
     tgt.mobLogged = 0;
 
+    if (ctx.bus) ctx.bus.provide("takenSpots", tgt.takenList); // the leader's report to the members (team/party.js)
+
     return { currentFarm: tgt.currentFarm, farmNow: function () { return tgt.farm; }, repick: function () { tgt.nextPickAt = 0; }, pick: tgt.pick, xpRanking: tgt.teamXpRanking, heldBossNear: tgt.heldBossNear, doomed: tgt.doomed, noteRefused: tgt.noteRefused, noteLanded: tgt.noteLanded, refusedNow: tgt.refusedNow, reportSearch: tgt.reportSearch, isTeamSafe: tgt.isTeamSafe, whyUnsafe: tgt.whyUnsafe,
         diesSoon: tgt.diesSoon, luckCatcherNear: tgt.luckCatcherNear,
         teamModelOn: tgt.teamModelOn, teamVerdict: tgt.teamVerdict, spotGate: tgt.spotGate, liveDanger: tgt.liveDanger, rageZoneHere: tgt.rageZoneHere, failingZoneAt: tgt.failingZoneAt, bossHoldRing: tgt.bossHoldRing, holdingBoss: tgt.holdBossQuiet, inSpotArea: tgt.spots.inSpotArea, cavalryEdge: tgt.cavalryEdge, spotGateWatchNow: tgt.spotGateWatchNow, rageBoxes: tgt.rageBoxes, failingZoneNear: tgt.failingZoneNear, safetyReport: tgt.safetyReport, waitForLone: tgt.waitForLone, watchPoint: tgt.spots.watchPoint, standPoint: tgt.standPoint, aggressive: tgt.aggressive, diedAt: tgt.diedAt, deathAt: tgt.deathAt, spotFor: tgt.spotFor, inOccupied: tgt.inOccupied, packVerdict: tgt.packVerdict, 

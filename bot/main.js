@@ -295,7 +295,7 @@ function startBot() {
         // bus (v1.240.74): the mage's team port reads the fighter's rage hold through it - missing since the views of
         // 2026-11-24, so the rage-edge magiport (v1.240.36) never fired (test: scripts/test-module-views.cjs).
         const cls = classSlot ? require_code(classSlot)(moduleView(ctx, ["bus", "cave", "comms", "config", "events", "gear", "party", "strike", "targeting", "util"])) : noClassModule();
-        ctx.targeting = require_code("bot_targeting")(moduleView(ctx, ["cave", "comms", "config", "drops", "events", "hunts", "party", "teamStats", "util"]));
+        ctx.targeting = require_code("bot_targeting")(moduleView(ctx, ["bus", "cave", "comms", "config", "drops", "events", "hunts", "party", "teamStats", "util"]));
         botTargeting = ctx.targeting;
         ctx.gear = require_code("bot_gear")(moduleView(ctx, ["comms", "config", "supply", "util"]));
         ctx.supply = require_code("bot_supply")({ config: ctx.config, util: ctx.util, comms: ctx.comms, get gear() { return ctx.gear; }, get cave() { return ctx.cave; } });

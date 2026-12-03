@@ -54,6 +54,10 @@ module.exports = {
         // A free spot of the same monster left: we go there at once. On the last one we stay while our kills over the
         // last shareWindowMs (judged after shareMinMs on the spot) reach stayIfKills of what the team kills alone (v1.240.73).
         stayIfKills: 0.5, shareWindowMs: 3 * 60 * 1000, shareMinMs: 2 * 60 * 1000,
+        judgeKills: 10, // ...and not before the time the team alone needs for this many kills (v1.240.92)
+        // Before both: room for both. At most roomOurs monsters on us and at least roomFree free ones, on average over
+        // roomWindowMs (known for roomMinMs): we fight one at a time and the other player takes nothing from us.
+        roomFree: 2, roomOurs: 1.5, roomWindowMs: 60 * 1000, roomMinMs: 30 * 1000,
         crowdedMaxMs: 6 * 60 * 60 * 1000, // doubled each time the same spot is crowded again within a day
     },
 
