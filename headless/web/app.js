@@ -982,7 +982,7 @@
     var sets = setsOf({ ctype: L.ctype, name: c.name });
     if (!sets.length) return "";
     var held = {};
-    (L.items || []).concat(Object.keys(L.slots || {}).map(function (k) { return L.slots[k]; })).forEach(function (i) { if (i && i.name) held[i.name] = Math.max(held[i.name] || 0, i.level || 0) + 1; });
+    (L.items || []).concat(Object.keys(L.slots || {}).map(function (k) { return L.slots[k]; })).forEach(function (i) { if (i && i.name) held[i.name] = Math.max(held[i.name] || 0, (i.level || 0) + 1); });
     return "<div class='gswaps'>" + sets.map(function (x) {
       var s = x.s, rule = gear.rules[s.rule] || { label: s.rule };
       var cells = gear.order.filter(function (k) { return s.slots && s.slots[k]; }).map(function (k) {
