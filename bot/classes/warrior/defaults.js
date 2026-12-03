@@ -28,6 +28,7 @@ module.exports = {
                 offAfterMs: 60 * 1000, // a running auto mode goes off on a live "no" only after it held this long
                 fearMax: 0, // attackers of one damage type beyond our courage for it (each one more costs 20-40 % attack)
                 maxLevel: null, safetyShare: 0.5, // auto: null = no level cap; a pull may cost only this share of the HP the pack check allows
+                healShare: 1, healMinMp: 0.25, // party: share of the healing in reach that counts in the pack check (v1.240.96; 0 = potions only), from healers with this much MP
                 splashMin: 1.0, learnHits: 40, denseCount: 5, denseSpacing: 130, // auto: lolipops from 1.0 splash per hit (guess from spawn density first)
                 deathDenyMs: 2 * 60 * 60 * 1000, // auto: no Agitate on a kind for this long after dying to it
                 // Escape (escape.js, from slower monsters): below escapeHp, or when the HP lost over escapeLossSec kills us

@@ -190,13 +190,22 @@ module.exports = function install(w, deps) {
         if (st.hits >= (ag.learnHits || 40)) return st.nsum / st.hits >= (ag.splashMin || 1);
         return spawnDense(type);
     }
-    const safeCache = {}; // type -> { at, n }
+    // In a party the healers' healing counts (v1.240.96, player decision 2026-12-03: at the Hawks the check allowed 1-2 of 5
+    // because it counted only our potions, while the priest heals more than five of them deal): agitate.healShare of it,
+    // while the healer lives, stands within its range of us and has healMinMp of its MP. 0 = potions only, as before.
+    function partyHealing() {
+        const share = typeof ag.healShare === "number" ? ag.healShare : 1;
+        if (!share || !deps.party.enabled || !deps.targeting.healingOnMe) return 0;
+        return deps.targeting.healingOnMe(share, ag.healMinMp || 0) || 0;
+    }
+    const safeCache = {}; // type -> { at, n, healed }
     const safeLevel = {}; // type -> level of the strongest one in sight at the last check
     function safeLimit(type) {
         // Monsters level up while we fight them (2026-11-18: bats went from level 5 to 9 during
         // the pull and killed the warrior): judged by the strongest one in sight, every 10 s.
-        const c = safeCache[type];
-        if (c && Date.now() - c.at < 10 * 1000) return c.n;
+        // The healer gone (dead, out of reach, out of MP) or back: judged again at once.
+        const c = safeCache[type], healing = partyHealing();
+        if (c && Date.now() - c.at < 10 * 1000 && c.healed === healing > 0) return c.n;
         const def = game.data().monsters[type] || {};
         // Only those Agitate would reach (plus levelMargin px for ones walking in), not every one in sight.
         const reach = game.data().skills.agitate.range + (ag.levelMargin || 80);
@@ -215,6 +224,7 @@ module.exports = function install(w, deps) {
             const v = deps.targeting.packVerdict ? deps.targeting.packVerdict(e, k, {
                 mpPerSec: game.data().skills.agitate.mp / (ag.agitateEverySec || 6),
                 splash: st.hits >= (ag.learnHits || 40) ? st.nsum / st.hits : (spawnDense(type) ? 1 : 0),
+                healing: healing,
             }) : { ok: true, lost: 0 };
             if (v.ok && (v.lost || 0) <= allowed) { n = k; break; }
         }
@@ -225,7 +235,7 @@ module.exports = function install(w, deps) {
         const courage = dtype === "pure" ? game.me().pcourage : dtype === "magical" ? game.me().mcourage : game.me().courage;
         if (typeof courage === "number") n = Math.min(n, courage + (ag.fearMax || 0));
         safeLevel[type] = live ? (live.level || 1) : 1;
-        safeCache[type] = { at: Date.now(), n: n };
+        safeCache[type] = { at: Date.now(), n: n, healed: healing > 0 };
         return n;
     }
     function autoAllowed(type) {

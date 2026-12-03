@@ -256,6 +256,7 @@ module.exports = function install(tgt, deps) {
             util.kiteRisk(def, e, { speed: character.speed, range: character.range });
         let sustain = potionHps() * hpPotionShare(opts.mpPerSec || 0, me);
         if (me.ctype === "priest") sustain += (me.heal || me.attack || 0) * (me.frequency || 1) * 0.5;
+        sustain += opts.healing || 0; // healers with us, when the caller counts them (the warrior's Agitate, v1.240.96)
         const myDef = util.defenseVs(def, me.damage_type, me);
         // Fear (server.js, 2026-11-22): more attackers of one damage type than our courage for it cut our
         // attack to 60/40/20 % (and our speed by 20/40/70+). 3 booboos (pure courage 2) scared the warrior,

@@ -184,6 +184,19 @@ module.exports = function install(tgt, deps) {
         }
         return true;
     }
+    // Party (2026-11-22): what the living healers within their range of us heal per second (reported stats) x share.
+    // minMp (v1.240.96, the warrior's Agitate): a healer below that share of its MP does not count.
+    function healingOnMe(share, minMp) {
+        if (!party.enabled) return 0;
+        const team = deps.teamStats ? deps.teamStats.teamStats() : [];
+        return team.reduce(function (sum, f) {
+            if (!f || !(f.heal > 0) || f.name === character.name) return sum;
+            const p = get_player(f.name);
+            if (!p || p.rip || util.distanceTo(p) > (f.range || p.range || 0) + 20) return sum;
+            if (minMp && p.max_mp > 0 && typeof p.mp === "number" && p.mp < p.max_mp * minMp) return sum;
+            return sum + f.heal * (f.frequency || 1) * share;
+        }, 0);
+    }
     // What the monsters on us deal right now, with the live mobbing combo (util.mobNow) carried
     // mobbing.projectSec ahead: { dps, sustain, ttd (s until dead, Infinity if we gain), onMe, mult }.
     function liveDanger() {
@@ -212,16 +225,7 @@ module.exports = function install(tgt, deps) {
         });
         // Party (2026-11-22): every living healer within its range of us heals too - its heal per second
         // (reported stats) x mobbing.healShare, as it heals others now and then.
-        let healing = 0;
-        if (party.enabled) {
-            const team = deps.teamStats ? deps.teamStats.teamStats() : [];
-            team.forEach(function (f) {
-                if (!f || !(f.heal > 0) || f.name === me.name) return;
-                const p = get_player(f.name);
-                if (!p || p.rip || util.distanceTo(p) > (f.range || p.range || 0) + 20) return;
-                healing += f.heal * (f.frequency || 1) * (mcfg.healShare || 0.8);
-            });
-        }
+        const healing = healingOnMe(mcfg.healShare || 0.8);
         const sustain = tgt.potionHps() + healing;
         const net = dps - sustain;
         return { dps: dps, sustain: sustain, healing: healing, ttd: net > 0 ? me.hp / net : Infinity, onMe: on.length, mult: maxMult };
@@ -236,6 +240,7 @@ module.exports = function install(tgt, deps) {
         skipDoomed: skipDoomed,
         onFighter: onFighter,
         mobGuard: mobGuard,
+        healingOnMe: healingOnMe,
         liveDanger: liveDanger,
     });
 };
