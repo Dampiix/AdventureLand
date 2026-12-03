@@ -29,6 +29,7 @@ module.exports = function createLive(config, util, opts) {
     const drops = [];                    // { t, from, items: [{ name, level, q }], gold }
     const opened = [];                   // times of the chests we opened (kills per hour)
     const received = [];                 // [t, gold] our own gold from every chest of the party (gold per hour)
+    const looted = [];                   // [t, name, q] the items we looted (drops per hour, v1.240.107)
 
     // XP gained across level-ups: a level-up adds what was left of the old level.
     function sampleXp() {
@@ -105,8 +106,10 @@ module.exports = function createLive(config, util, opts) {
         const gold = d.gold > 0 ? Math.round(d.gold) : 0;
         if (d.opener === me) opened.push(t);
         if (gold) received.push([t, gold]);
+        mine.forEach(function (i) { looted.push([t, i.name, i.q]); });
         while (opened.length && t - opened[0] > XP_WINDOW_MS) opened.shift();
         while (received.length && t - received[0][0] > XP_WINDOW_MS) received.shift();
+        while (looted.length && t - looted[0][0] > XP_WINDOW_MS) looted.shift();
         if (!mine.length && !gold) return;
         drops.push({ t: t, from: c ? c.mtype : null, items: mine, gold: gold, opener: d.opener || null });
         while (drops.length > DROPS_KEEP) drops.shift();
@@ -137,6 +140,8 @@ module.exports = function createLive(config, util, opts) {
         const hourOpened = opened.filter(function (o) { return t - o <= XP_WINDOW_MS; });
         const hourGold = received.filter(function (o) { return t - o[0] <= XP_WINDOW_MS; });
         const span = Math.min(XP_WINDOW_MS, t - startedAt);
+        const hourItems = {};
+        looted.forEach(function (o) { if (t - o[0] <= XP_WINDOW_MS) hourItems[o[1]] = (hourItems[o[1]] || 0) + o[2]; });
         return {
             name: me, ctype: character.ctype, role: entry ? entry.role : null, version: config.version, at: t, startedAt: startedAt,
             server: parent.server_region + " " + parent.server_identifier, map: character.map, x: Math.round(character.x), y: Math.round(character.y),
@@ -147,8 +152,9 @@ module.exports = function createLive(config, util, opts) {
             status: opt(b.status), farm: opt(b.farm), goal: opt(b.goal), event: opt(b.event), manual: !!opt(b.manual),
             slots: slots(), items: bag(), isize: character.isize, esize: character.esize,
             drops: drops.slice().reverse(),
-            // count: chests we opened; gold: our own gold from all chests (the team's = the sum over its fighters)
-            chests: { count: hourOpened.length, gold: hourGold.reduce(function (s, o) { return s + o[1]; }, 0), spanMs: span },
+            // count: chests we opened; gold: our own gold from all chests (the team's = the sum over its fighters); items:
+            // what we looted, item -> copies (each item has one looter, so the team's = the sum; v1.240.107)
+            chests: { count: hourOpened.length, gold: hourGold.reduce(function (s, o) { return s + o[1]; }, 0), items: hourItems, spanMs: span },
             // the character sheet's numbers (the web app's Overview panel, 2026-12-02)
             stats: { attack: character.attack, heal: character.heal, armor: character.armor, resistance: character.resistance,
                 speed: character.speed, frequency: character.frequency, luck: character.luckm, goldm: character.goldm, xpm: character.xpm,

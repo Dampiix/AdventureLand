@@ -946,9 +946,22 @@
 
   // ---- the overview: a team banner, then a card per character ----
   function teamNumbers(cs) {
-    var t = { xph: 0, gph: 0, kph: 0, fighters: 0 };
+    var t = { xph: 0, gph: 0, kph: 0, fighters: 0, items: {}, counts: {}, dph: null, spanMs: null };
     cs.forEach(function (c) {
       var L = c.live;
+      // Drops per hour (v1.240.107, player request): each looted item has one looter, so the team's = the sum over all of us.
+      // A rate only after DROP_MIN_MS of measuring - one drop in the first minute is no "60 per hour".
+      if (L && L.chests && L.chests.items) {
+        var sp = L.chests.spanMs || 0, rated = sp >= DROP_MIN_MS;
+        t.spanMs = t.spanMs == null ? sp : Math.min(t.spanMs, sp);
+        if (rated && t.dph == null) t.dph = 0;
+        Object.keys(L.chests.items).forEach(function (k) {
+          t.counts[k] = (t.counts[k] || 0) + L.chests.items[k];
+          if (!rated) return;
+          var r = L.chests.items[k] / sp * 3600000;
+          t.items[k] = (t.items[k] || 0) + r; t.dph += r;
+        });
+      }
       if (!L || L.role === "merchant") return;
       t.fighters++;
       t.xph += L.xpPerHour || 0;
@@ -1052,6 +1065,20 @@
     var why = String(f.why || "").replace(/^guide XP\/s (\d+)/, "$1 XP/s by the guide").replace(/\b([a-z][a-z0-9_]*)\b/g, function (k) { return names.monsters[k] ? monName(k) : k; });
     return s + (why ? " · " + why : "");
   }
+  // Every item the team looted in the last hour: copies and copies per hour, the most first (v1.240.107, player request).
+  var DROP_MIN_MS = 5 * 60000;
+  function dropRates(t) {
+    var keys = Object.keys(t.counts).sort(function (a, b) { return t.counts[b] - t.counts[a] || itemName(a).localeCompare(itemName(b)); });
+    var rate = function (k) { var r = t.items[k]; return r == null ? "–" : r >= 10 ? human(r) : r.toFixed(1); };
+    var icon = function (k) { return names.icons && names.icons.skins[k] ? sprite(names.icons.skins[k], 28) : ""; };
+    var over = t.spanMs == null ? "" : t.spanMs >= 3600000 - 60000 ? "the last hour" : "the last " + Math.max(1, Math.round(t.spanMs / 60000)) + " min (since the start)";
+    var note = t.spanMs != null && t.spanMs < DROP_MIN_MS ? " · per hour from 5 min on" : "";
+    return "<section><h3>Drops per hour <span class='muted small'>" + esc(over + note) + "</span></h3><div class='card'>" + (keys.length
+      ? "<table class='srcs drates'><tr><th>item</th><th>copies</th><th>per hour</th></tr>" + keys.map(function (k) {
+          return "<tr><td><span class='drname'>" + icon(k) + esc(itemName(k)) + "</span></td><td>" + human(t.counts[k]) + "</td><td><b>" + rate(k) + "</b></td></tr>";
+        }).join("") + "</table>"
+      : "<div class='muted small'>no drops yet</div>") + "</div></section>";
+  }
   function overview(now) {
     var cs = characters();
     var leader = cs.filter(function (c) { return c.live && c.live.role === "leader"; })[0] || cs.filter(function (c) { return c.live && c.live.role !== "merchant"; })[0];
@@ -1063,9 +1090,9 @@
       "<div class='bfarm'>" + (m ? monPicture(m, 54) : "") + "<div><div class='tlabel'>" + (L0 && L0.event && L0.event.name ? "Event" : "Farming") + "</div>" +
       "<div class='bname'>" + esc(farmKey ? monName(farmKey) : "–") + "</div><div class='muted small'>" + esc(L0 ? mapName(L0.map) + " · " + (L0.server || "") : "") + "</div>" +
       (L0 && farmReason(L0.farm) ? "<div class='bwhy small'>" + esc(farmReason(L0.farm)) + "</div>" : "") + "</div></div>" +
-      "<div class='tiles'>" + tile("Team XP/h", human(t.xph)) + tile("Chest gold/h", gp(t.gph)) + tile("Kills/h", human(t.kph)) +
+      "<div class='tiles'>" + tile("Team XP/h", human(t.xph)) + tile("Chest gold/h", gp(t.gph)) + tile("Kills/h", human(t.kph)) + tile("Drops/h", t.dph == null ? "–" : human(t.dph)) +
       (report ? tile("Deaths", report.deaths && report.deaths.count ? "<span class='bad'>" + report.deaths.count + "</span>" : "<span class='ok'>0</span>") + tile("Errors", report.errors && report.errors.last ? "<span class='warn'>" + report.errors.caught + "</span>" : "<span class='ok'>0</span>") : "") +
-      "</div></div>";
+      "</div></div>" + dropRates(t);
     var panels = "<div class='gpanels'>" + cs.map(function (c) { return charPanel(c, now); }).join("") + "</div>";
     // the gold chart and the latest drops side by side, one height (2026-12-02)
     return banner + panels + "<div id='picked' class='picked muted small'>Tap an item for its name.</div>" +
