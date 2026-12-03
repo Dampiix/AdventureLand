@@ -127,7 +127,9 @@ module.exports = function install(mer, deps) {
         const want = m.bank.beforePickupFree || 0;
         if (!want || character.esize >= want || Date.now() < mer.nextPrePickupBankAt) return;
         const stored = await bankTrip(true, want);
-        mer.lastBankVisit = Date.now();
+        // No mer.lastBankVisit here (v1.240.111, player report 2026-12-03): this visit only stores - setting it pushed the
+        // 30-min full round (the one that takes sellables out of the bank) back with every pickup, so it ran 4 times in 17 h
+        // and 13 Wanderer's Caps stayed in the bank after their sell protection was lifted.
         if (!stored) mer.nextPrePickupBankAt = Date.now() + 10 * 60 * 1000;
     }
     async function bankIfNeeded() {
