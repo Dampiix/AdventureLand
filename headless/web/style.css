@@ -236,7 +236,9 @@ main { max-width: 2400px; }
 .gbody .ggrid { flex: 0 0 auto; }
 .gbody .gstats { flex: 1 1 170px; grid-template-columns: 1fr; align-content: start; gap: 4px; }
 .banner .tiles { max-width: 900px; }
-.drates td:nth-child(n+2), .drates th:nth-child(n+2) { text-align: right; width: 90px; } .drname { display: inline-flex; align-items: center; gap: 8px; }
+.dgrid { display: flex; flex-wrap: wrap; gap: 6px; }
+.dcell { width: 54px; text-align: center; }
+.dcell .drate { font-size: 11px; color: var(--muted); margin-top: 2px; white-space: nowrap; }
 
 /* the gold chart beside the drops, one height (2026-12-02) */
 .duo { display: flex; flex-wrap: wrap; gap: 16px; align-items: stretch; }

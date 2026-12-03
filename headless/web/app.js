@@ -1085,13 +1085,15 @@
   function dropRates(t) {
     var keys = Object.keys(t.counts).sort(function (a, b) { return t.counts[b] - t.counts[a] || itemName(a).localeCompare(itemName(b)); });
     var rate = function (k) { var r = t.items[k]; return r == null ? "–" : r >= 10 ? human(r) : r.toFixed(1); };
-    var icon = function (k) { return names.icons && names.icons.skins[k] ? sprite(names.icons.skins[k], 28) : ""; };
     var over = t.spanMs == null ? "" : t.spanMs >= 3600000 - 60000 ? "the last hour" : "the last " + Math.max(1, Math.round(t.spanMs / 60000)) + " min (since the " + (t.reset ? "reset" : "start") + ")";
     var note = t.spanMs != null && t.spanMs < DROP_MIN_MS ? " · per hour from 5 min on" : "";
+    // An icon grid like the bag (2026-12-03, player request: the table pushed the characters down): the copies in the icon's
+    // corner, the rate under it; a tap names the item.
     return "<section><h3>Drops per hour <span class='muted small'>" + esc(over + note) + "</span></h3><div class='card'>" + (keys.length
-      ? "<table class='srcs drates'><tr><th>item</th><th>copies</th><th>per hour</th></tr>" + keys.map(function (k) {
-          return "<tr><td><span class='drname'>" + icon(k) + esc(itemName(k)) + "</span></td><td>" + human(t.counts[k]) + "</td><td><b>" + rate(k) + "</b></td></tr>";
-        }).join("") + "</table>"
+      ? "<div class='dgrid'>" + keys.map(function (k) {
+          return "<div class='dcell' title='" + esc(itemName(k) + ": " + human(t.counts[k]) + " copies, " + rate(k) + " per hour") + "'>" +
+            cell({ name: k, q: t.counts[k] }) + "<div class='drate'>" + (t.items[k] == null ? "–" : rate(k) + "/h") + "</div></div>";
+        }).join("") + "</div>"
       : "<div class='muted small'>no drops yet</div>") + "</div></section>";
   }
   function overview(now) {
