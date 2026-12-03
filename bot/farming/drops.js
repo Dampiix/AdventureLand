@@ -15,6 +15,9 @@
 // =====================================================================
 
 // deps (module plan, stage 7a): { config, util, comms, bus, party, targeting } - targeting is created later (a getter).
+const MONSTERS = require("../monsters/monsters.js"); // isRareSpawn (v1.240.103)
+const createDropMath = require("./drop-math.js"); // the one drop arithmetic (v1.240.103)
+
 module.exports = function createDrops(deps) {
     const config = deps.config;
     const util = deps.util;
@@ -50,10 +53,8 @@ module.exports = function createDrops(deps) {
         return util.teamCycle(route, config.hunts && config.hunts.teamSpeedup);
     }
 
-    function isBoss(monster) {
-        const m = G.monsters[monster];
-        return !!m && ((((config.events || {}).search) || []).includes(monster) || m.respawn > 200 || !!m.cooperative);
-    }
+    // A boss or a rare spawn: no farm route to it (monsters/monsters.js isRareSpawn, v1.240.103).
+    function isBoss(monster) { return MONSTERS.isRareSpawn(monster, config); }
 
     // Base XP per second of a route (monster XP / kill cycle). The guide's own route "xp"
     // rated crabs at 5663 vs crocs at 620 on 2026-11-17 - in practice crabs give little.
@@ -163,69 +164,13 @@ module.exports = function createDrops(deps) {
         });
     }
 
-    // Chance that ONE unit of `from` ends up as `to` (v1.240.29, player decision 2026-11-28): exchange tables (an item
-    // with e: that many units per exchange) and "open" sub-tables, followed up to 3 steps, the shares multiplied - a Raw
-    // Emerald is an Armor Box at 19.2 %, an Armor Box a Rugged Helmet at 22.7 % (~23 emeralds per helmet) but a Star
-    // Killer's Pants at 0.005 % (~100,000). 1 for `to` itself, 0 without a way. Before, the leader took the guide's first
-    // step (farm Raw Emeralds) as if every emerald were the item, and the team farmed tortoises for Star Killer's Pants.
-    const shareMemo = {};
-    function tableShare(table, to, depth) {
-        if (!Array.isArray(table) || depth > 3) return 0;
-        const total = table.reduce(function (s, d) { return s + (d && d[0] > 0 ? d[0] : 0); }, 0);
-        if (!(total > 0)) return 0;
-        let p = 0;
-        table.forEach(function (d) {
-            if (!d || !(d[0] > 0)) return;
-            const w = d[0] / total;
-            if (d[1] === "open") p += w * tableShare(G.drops[d[2]], to, depth + 1);
-            else p += w * (typeof d[2] === "number" ? d[2] : 1) * chainShare(d[1], to, depth + 1);
-        });
-        return p;
-    }
-    function chainShare(from, to, depth) {
-        if (from === to) return 1;
-        depth = depth || 0;
-        if (depth > 3) return 0;
-        const k = from + ">" + to + ">" + depth;
-        if (k in shareMemo) return shareMemo[k];
-        const def = G.items[from];
-        const v = def && def.e && Array.isArray(G.drops && G.drops[from]) ? tableShare(G.drops[from], to, depth) / def.e : 0;
-        shareMemo[k] = v;
-        return v;
-    }
-    // One drop entry ([chance, item, quantity] or [chance, "open", table]) as copies of `name` per roll.
-    function entryShare(d, name) {
-        if (!Array.isArray(d) || !(d[0] > 0)) return 0;
-        return d[0] * (d[1] === "open" ? tableShare(G.drops[d[2]], name, 1) : (typeof d[2] === "number" ? d[2] : 1) * chainShare(d[1], name));
-    }
-
-    // Per-kill chance of `name` from every monster on a map (G.drops.maps: map-wide drops, directly or through tables
-    // and exchanges - Raw Emeralds on main). { map: rate }
-    function mapDropRates(name) {
-        const rates = {};
-        const maps = (G.drops && G.drops.maps) || {};
-        Object.keys(maps).forEach(function (map) {
-            (maps[map] || []).forEach(function (d) {
-                const r = entryShare(d, name);
-                if (r > 0) rates[map] = (rates[map] || 0) + r;
-            });
-        });
-        return rates;
-    }
-
-    // Per-kill chance of `name` from each monster: direct drops and exchange chains (chainShare: 40 Leather -> Cape,
-    // Raw Emerald -> Armor Box -> Rugged Helmet). { monster: rate }
-    function dropRates(name) {
-        const rates = {};
-        const monsters = (G.drops && G.drops.monsters) || {};
-        Object.keys(monsters).forEach(function (m) {
-            (monsters[m] || []).forEach(function (d) {
-                const r = entryShare(d, name);
-                if (r > 0) rates[m] = (rates[m] || 0) + r;
-            });
-        });
-        return rates;
-    }
+    // The drop arithmetic (chainShare, entryShare, dropRates, mapDropRates): farming/drop-math.js - one copy for the bot,
+    // its hunts and the web app (v1.240.103). Created on first use (G is there by then).
+    let dm = null;
+    function math() { return dm || (dm = createDropMath(G)); }
+    function chainShare(from, to) { return math().chainShare(from, to); }
+    function mapDropRates(name) { return math().mapDropRates(name); }
+    function dropRates(name) { return math().dropRates(name); }
 
     // Boss drops for the merchant's copy values (v1.240.20, player decision 2026-11-28). Bosses are no farm spot (isBoss),
     // but we kill the ones we fight (policy "always", doable) on the side: per boss 3600 / (respawn + kill time) kills an

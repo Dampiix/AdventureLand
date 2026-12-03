@@ -387,6 +387,17 @@ module.exports = function createParty(deps) {
     // not detached). In the bat cave there are bats everywhere - the warrior, back from a restart, streamed from clump
     // to clump ~1,000 px away from the priest and never came back (idleFollow only runs without a target). Monsters
     // already on us are fought wherever they are. true when the point is fine.
+    // The leash (party.leash px from the leader) for a member that follows it - one rule (v1.240.103, repo review: it was
+    // written five times in the warrior and the rage zones). True when p (a point or entity; default: we) stays within it;
+    // no leader info: true; the leader on another map: otherMapOk.
+    function onLeash(p, otherMapOk) {
+        if (!enabled || isLeader || detached()) return true;
+        const lead = leaderInfo();
+        if (!lead) return true;
+        if (lead.map !== character.map) return !!otherMapOk;
+        const q = util.xy(p || character);
+        return Math.hypot(lead.x - q.x, lead.y - q.y) <= (cfg.leash || 300);
+    }
     function nearLeader(p) {
         if (!enabled || isLeader || detached() || !p) return true;
         // Waiting at the team goal for the leader (v1.236.0): no free monster alone - ones attacking us are fought anyway.
@@ -450,6 +461,7 @@ module.exports = function createParty(deps) {
         keepUp: keepUp,
         idleFollow: idleFollow,
         nearLeader: nearLeader,
+        onLeash: onLeash,
         detached: detached,
         leaderTravels: leaderTravels,
         // Team goal (v1.236.0): the leader sets it (fighter.travel, hunts.visitDaisy), everyone reads it.

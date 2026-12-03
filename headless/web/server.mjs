@@ -171,13 +171,26 @@ export function gearView(dir) {
     const sets = "gearPlan.swapSets" in live ? live["gearPlan.swapSets"] : (gp.swapSets || []);
     const eff = { groups: gp.groups, ladders: { slots: slots }, swapSets: sets };
     const items = {};
-    const fit = ["weapon", "shield", "quiver", "source", "misc_offhand", "helmet", "chest", "pants", "gloves", "shoes", "cape", "orb", "ring", "earring", "amulet", "belt"];
-    if (G) Object.keys(G.items).forEach((k) => { const d = G.items[k]; if (d && fit.includes(d.type) && !d.ignore) items[k] = [d.type, steer.lad.reachable(d)]; });
+    // Per item: its type, highest level and the ladder slots it fits - by the bot's own rule (gear/ladders.js fitsSlot,
+    // v1.240.103: the page and this file had copies of it).
+    if (G) Object.keys(G.items).forEach((k) => {
+        const d = G.items[k];
+        if (!d || d.ignore) return;
+        const fits = steer.lad.SLOTS.filter((s) => steer.lad.fitsSlot(d, s));
+        if (fits.length) items[k] = [d.type, steer.lad.reachable(d), fits];
+    });
+    // Which "for" names each class and character matches (classes, groups, its name) - the bot's gear/ladders.js matches,
+    // so the page picks the same entries as the bot (v1.240.103: it had its own copy of the group rule).
+    const plan = { groups: gp.groups || {} };
+    const tokens = (ctype, name) => [ctype, name].filter(Boolean).concat(Object.keys(plan.groups).filter((g) => steer.lad.matches(plan, g, ctype, name)));
+    const match = { classes: {}, chars: {} };
+    if (G) Object.keys(G.classes || {}).forEach((c) => { match.classes[c] = tokens(c, null); });
+    Object.keys(ctx.chars || {}).forEach((n) => { match.chars[n] = tokens(ctx.chars[n], n); });
     const now = Date.now(), removed = {};
-    Object.keys(ls.removed || {}).forEach((n) => { if (now - ls.removed[n] < 24 * 3600 * 1000) removed[n] = ls.removed[n]; });
+    Object.keys(ls.removed || {}).forEach((n) => { if (steer.liveSettings.recentlyRemoved(ls, n, now)) removed[n] = ls.removed[n]; });
     return {
         config: { slots: (gp.ladders && gp.ladders.slots) || {}, swapSets: gp.swapSets || [] },
-        live: live, slots: slots, swapSets: sets, groups: gp.groups || {}, order: steer.lad.SLOTS,
+        live: live, slots: slots, swapSets: sets, groups: gp.groups || {}, order: steer.lad.SLOTS, match: match, removedMs: steer.liveSettings.REMOVED_MS,
         weaponsOn: ("gearPlan.ladders.weapons" in (ls.values || {})) ? ls.values["gearPlan.ladders.weapons"] !== false : !(gp.ladders && gp.ladders.weapons === false),
         rules: steer.swapSets.RULES, hints: steer.swapSets.hints(eff, ctx.chars),
         problems: G ? steer.lad.checkLadders(eff, G, null, { chars: ctx.chars }).concat(steer.swapSets.checkSwapSets(eff, G, null, { chars: ctx.chars })) : ["no game data"],

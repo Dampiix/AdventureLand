@@ -28,16 +28,12 @@ const createTeamView = require("../../team/team-view.js");
 module.exports = function createMage(ctx) {
     const util = ctx.util;
     const c = ctx.config.classes.mage;
-    const policy = function () { return (ctx.config.events && ctx.config.events.policy) || {}; };
 
     // Shared deps.
     const members = function () { return ctx.party.memberNames(); };
     const manual = function () { return !!(ctx.cave && ctx.cave.active()); };
-    // A boss: cooperative or one of our events.policy names (against bosses always staff + book).
-    const isBoss = function (m) {
-        const def = (m && game.data().monsters[m.mtype]) || {};
-        return !!(m && (def.cooperative || policy()[m.mtype] !== undefined));
-    };
+    // A boss (monsters/monsters.js isBoss, v1.240.103): against bosses always staff + book.
+    const isBoss = function (m) { return !!m && util.isBossKind(ctx.config, m.mtype); };
 
     const energize = createEnergize({ game: game, members: members, log: util.log, errReason: util.errReason }, {
         enabled: c.energize !== false, energizeBelow: c.energizeBelow, energizeAbove: c.energizeAbove, burstLeadMs: c.burstLeadMs,

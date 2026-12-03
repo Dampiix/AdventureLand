@@ -37,7 +37,7 @@ module.exports = function createPriest(ctx) {
     const absorb = createAbsorb({
         game: game, members: members, partyEnabled: partyEnabled, distanceTo: util.distanceTo, noArea: noArea,
         tankClasses: tankClasses, log: util.log,
-    }, Object.assign({ enabled: false }, c.absorb || {}));
+    }, c.absorb || {});
     const luckCatch = createLuckCatch({
         game: game, members: members, partyEnabled: partyEnabled, distanceTo: util.distanceTo,
         attackersOnMe: util.attackersOnMe, damageTypeOf: util.damageTypeOf, courageOf: util.courageOf, noArea: noArea,
@@ -45,7 +45,7 @@ module.exports = function createPriest(ctx) {
         diesSoon: function (m, hits) { return ctx.targeting.diesSoon(m, hits); },
         luckOn: function (ids) { if (ctx.gear && ctx.gear.luckOn) ctx.gear.luckOn(null, ids); },
         log: util.log,
-    }, Object.assign({ enabled: false }, c.luckCatch || {}));
+    }, c.luckCatch || {});
     const revive = createRevive({
         game: game, members: members, countItem: util.countItem, xy: util.xy, moveToEntity: util.moveToEntity,
         rageBoxes: function (map) { return ctx.targeting && ctx.targeting.rageBoxes ? ctx.targeting.rageBoxes(map) : []; },
@@ -54,7 +54,7 @@ module.exports = function createPriest(ctx) {
     }, { enabled: !!c.useRevive });
     const curse = createCurse({ game: game }, { enabled: !!c.useCurse, mpReserveRatio: c.mpReserveRatio });
     const darkBlessing = createDarkBlessing({ game: game, log: util.log },
-        Object.assign({ enabled: false }, c.darkBlessing || {}, { mpReserveRatio: c.mpReserveRatio }));
+        Object.assign({}, c.darkBlessing || {}, { mpReserveRatio: c.mpReserveRatio }));
 
     // Who gets a heal (v1.240.97, player decision 2026-12-03): below healBelow as before, or in reach and missing at least a
     // full heal - the warrior (12.5k HP, heal 2.1k) at 83 % instead of 75 %: five scorpions took him from there to 62 % in

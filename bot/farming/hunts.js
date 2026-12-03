@@ -29,6 +29,9 @@
 // after this module, so they are read when used (getters).
 // =====================================================================
 
+const createDropMath = require("./drop-math.js"); // the one drop arithmetic (v1.240.103)
+let dropMath = null;
+
 module.exports = function createHunts(deps) {
     const config = deps.config;
     const util = deps.util;
@@ -172,28 +175,20 @@ module.exports = function createHunts(deps) {
     function dropWorth(monster) {
         if (cfg.dropHunts === false || !deps.drops || !deps.drops.needs) return null;
         const needs = deps.drops.needs();
-        const hits = [];
-        function add(item, chance, where) {
-            const n = needs.find(function (x) { return x.name === item; });
-            if (n && !hits.some(function (h) { return h.name === n.name; })) hits.push({ name: n.name, copies: n.copies, chance: chance, where: where });
-        }
-        function scan(table, where) {
-            (table || []).forEach(function (d) {
-                if (!d || d[1] === "cxjar") return;
-                if (d[1] === "open") {
-                    const sub = (G.drops && G.drops[d[2]]) || [];
-                    const total = sub.reduce(function (s, x) { return s + (x[0] || 0); }, 0) || 1;
-                    sub.forEach(function (x) { if (x && x[1] !== "open" && x[1] !== "cxjar") add(x[1], d[0] * (x[0] || 0) / total, where); });
-                    return;
-                }
-                add(d[1], d[0], where);
-            });
-        }
-        scan(G.drops && G.drops.monsters && G.drops.monsters[monster], null);
-        Object.keys(G.maps).forEach(function (map) {
+        // The one drop arithmetic (farming/drop-math.js, v1.240.103 - this was its own scan, without exchange chains): its own
+        // table first, else the best map it spawns on.
+        if (!dropMath) dropMath = createDropMath(G);
+        const maps = Object.keys(G.maps).filter(function (map) {
             const def = G.maps[map];
-            if (!def || def.ignore || def.instance || !(def.monsters || []).some(function (p) { return p.type === monster; })) return;
-            scan(G.drops && G.drops.maps && G.drops.maps[map], map);
+            return def && !def.ignore && !def.instance && (def.monsters || []).some(function (p) { return p.type === monster; });
+        });
+        const hits = [];
+        needs.forEach(function (n) {
+            const own = dropMath.dropRates(n.name)[monster] || 0;
+            if (own > 0) { hits.push({ name: n.name, copies: n.copies, chance: own, where: null }); return; }
+            const rates = dropMath.mapDropRates(n.name);
+            const best = maps.filter(function (m) { return rates[m] > 0; }).sort(function (a, b) { return rates[b] - rates[a]; })[0];
+            if (best) hits.push({ name: n.name, copies: n.copies, chance: rates[best], where: best });
         });
         return hits.length ? hits : null;
     }

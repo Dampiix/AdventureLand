@@ -33,9 +33,7 @@ module.exports = function install(w, deps) {
         const t = c.taunt || {};
         if (p.hp / p.max_hp < (t.allyHpBelow || 0.8) || (m.attack || 0) >= p.max_hp * (t.hitRatio || 0.05)) return true;
         const def = game.data().monsters[m.mtype] || {};
-        const ev = deps.config.events || {};
-        const bosses = (ev.search || []).concat(ev.engage || []);
-        if (t.bosses !== false && (def.cooperative || bosses.includes(m.mtype) || (m.max_hp || def.hp || 0) >= (t.bossHp || 20000))) return true;
+        if (t.bosses !== false && (util.isBossKind(deps.config, m.mtype) || (m.max_hp || def.hp || 0) >= (t.bossHp || 20000))) return true;
         return t.offHealer !== false && util.isHealer(p);
     }
 

@@ -9,6 +9,7 @@
 //   options: see DEFAULTS
 // =====================================================================
 
+const hitsToKill = require("../../lib/combat-math.js").hitsToKill; // one "hits until it dies" rule (v1.240.103)
 const DEFAULTS = {
     sturdyHits: 3,          // only on targets needing this many hits or more
     mpReserveRatio: 0.3,    // MP share kept after each skill
@@ -20,7 +21,7 @@ module.exports = function createSturdyShots(deps, options) {
     const o = Object.assign({}, DEFAULTS, options || {});
 
     function sturdy(target) {
-        return target.hp > game.me().attack * o.sturdyHits;
+        return hitsToKill(target, game.me()) > o.sturdyHits;
     }
     function fight(target) {
         const reserve = game.me().max_mp * o.mpReserveRatio;

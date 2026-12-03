@@ -88,7 +88,7 @@ module.exports = function install(tgt, deps) {
         const lead = party.enabled && party.isMember && !party.detached() ? party.leaderInfo() : null;
         // Or the leader stands at this zone (2026-11-22): the ranger coming back to the accepted 4-booboo zone was more
         // than 300 px from the leader in its middle, judged it alone ("I survive 2.4 hits") and stepped out again.
-        const leaderNear = !!lead && lead.map === character.map && (Math.hypot(lead.x - character.x, lead.y - character.y) <= ((config.party && config.party.leash) || 300) ||
+        const leaderNear = !!lead && lead.map === character.map && (party.onLeash(character) ||
             boxDist({ x: lead.x, y: lead.y }, z.b) <= 150);
         let v = tgt.teamModelOn() || leaderNear ? tgt.teamVerdict(z.type, strongest, { pull: n }) : tgt.packVerdict(strongest, n);
         if (!v.ok && /waiting for the team/.test(v.why || "")) v = { ok: false, why: "team stats not in yet" };

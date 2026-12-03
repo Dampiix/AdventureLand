@@ -9,6 +9,7 @@
 //   options: see DEFAULTS
 // =====================================================================
 
+const hitsToKill = require("../../lib/combat-math.js").hitsToKill; // one "hits until it dies" rule (v1.240.103)
 const DEFAULTS = {
     mentalBurst: true,
     poisonCoat: { enabled: true, minHits: 40 },
@@ -29,7 +30,7 @@ module.exports = function createStrikes(deps, options) {
             game.useSkill("mentalburst", target).catch(function () {});
         }
         const p = c.poisonCoat || {};
-        if (p.enabled && target.hp > (me.attack || 1) * (p.minHits || 40) && deps.countItem("poison") > 0 &&
+        if (p.enabled && hitsToKill(target, me) > (p.minHits || 40) && deps.countItem("poison") > 0 &&
             game.canCast("pcoat") && game.mpLeftAfter("pcoat") >= res && !(me.s && me.s.poisonous)) {
             game.useSkill("pcoat").catch(function () {});
         }

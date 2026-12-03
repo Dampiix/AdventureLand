@@ -570,19 +570,19 @@
   var SLOT_NAME = { helmet: "Helmet", chest: "Armor", pants: "Pants", gloves: "Gloves", shoes: "Shoes", cape: "Cape", mainhand: "Main hand",
     offhand: "Offhand", orb: "Orb", ring: "Rings", earring: "Earrings", amulet: "Amulet", belt: "Belt" };
   var clone = function (x) { return JSON.parse(JSON.stringify(x)); };
-  function gMembers(f) { var g = (gear && gear.groups) || {}; return (Array.isArray(f) ? f : [f]).reduce(function (o, x) { return o.concat(g[x] || [x]); }, []); }
-  function gMatches(f, ctype, name) { if (f == null) return true; var m = gMembers(f); return (!!ctype && m.indexOf(ctype) >= 0) || (!!name && m.indexOf(name) >= 0); }
+  // Does a "for" match this class / character? The server sends what each one matches, by the bot's rule (v1.240.103).
+  function gMatches(f, ctype, name) {
+    if (f == null) return true;
+    var m = (gear && gear.match) || { classes: {}, chars: {} };
+    var t = (name && m.chars[name]) || m.classes[ctype] || [ctype, name];
+    return (Array.isArray(f) ? f : [f]).some(function (x) { return t.indexOf(x) >= 0; });
+  }
   function forText(f) {
     if (f == null) return "everyone";
     return (Array.isArray(f) ? f : [f]).map(function (x) { return gear.groups[x] ? x + " (" + gear.groups[x].join(", ") + ")" : x; }).join(", ");
   }
   function resolveItem(n, ctype) { return String(n).replace("{stat}", (gear.mainStats || {})[ctype] || ""); }
-  function fitsSlot(key, slot) {
-    var it = gear.items[key]; if (!it) return false;
-    if (slot === "mainhand") return it[0] === "weapon";
-    if (slot === "offhand") return ["weapon", "quiver", "source", "misc_offhand", "shield"].indexOf(it[0]) >= 0;
-    return it[0] === slot;
-  }
+  function fitsSlot(key, slot) { var it = gear.items[key]; return !!it && (it[2] || []).indexOf(slot) >= 0; } // the bot's rule, from the server (v1.240.103)
   function maxLevel(key) { var it = gear.items[key]; return it ? Math.max(0, it[1]) : 0; }
   function gearChar(name) {
     var cs = (gear && gear.characters) || [];
@@ -630,7 +630,7 @@
       (canEdit() && !(gearEdit && gearEdit.kind === "set") ? "<button data-gact='addset'>+ Add swap set</button>" : "") +
       ("gearPlan.swapSets" in (gear.live || {}) && canEdit() ? " <button data-gclear='gearPlan.swapSets'>Swap sets back to config.js</button>" : "") + "</section>";
     var rm = Object.keys(gear.removed || {});
-    var prot = rm.length ? "<p class='small muted'>Dropped off the plan, not sold until " + rm.map(function (n) { return esc(itemName(n)) + " (" + hhmm(gear.removed[n] + 24 * 3600 * 1000) + ")"; }).join(", ") + ".</p>" : "";
+    var prot = rm.length ? "<p class='small muted'>Dropped off the plan, not sold until " + rm.map(function (n) { return esc(itemName(n)) + " (" + hhmm(gear.removed[n] + (gear.removedMs || 24 * 3600 * 1000)) + ")"; }).join(", ") + ".</p>" : "";
     return head + tabs + probs + login + "<div class='muted small'>" + esc(c.name) + " · " + esc(c.ctype) + " · level " + c.level + "</div>" + ladders + swaps + prot +
       "<div id='picked' class='picked muted small'>Tap an item for its name.</div>";
   }

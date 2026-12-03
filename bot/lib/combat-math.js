@@ -244,7 +244,36 @@ function incomingDamage(onlyType) {
     }, 0);
 }
 
+// How many of our hits until the target dies (v1.240.103, repo review 2026-12-03: seven copies, only the sword swap counted
+// its armor / resistance). target: an entity (its hp now, or max_hp with full) and its game data entry for the defense;
+// attacker: our stats (attack, damage_type, apiercing / rpiercing). Pure damage counts no defense.
+function hitsToKill(target, attacker, opts) {
+    const me = attacker || {};
+    const def = (typeof G !== "undefined" && target && G.monsters && G.monsters[target.mtype]) || target || {};
+    const type = me.damage_type || ((typeof G !== "undefined" && G.classes && G.classes[me.ctype]) || {}).damage_type || "physical";
+    const hp = opts && opts.full ? (target.max_hp || target.hp || 1) : (target.hp || target.max_hp || 1);
+    return hp / Math.max(1, (me.attack || 1) * hitMultiplier(def, type, me));
+}
+
+// The team's kills per hour on a monster (v1.240.103, repo review: the web app's model and the spot-sharing check had
+// their own copies): team attack x attack speed over the HP plus KILL_EXTRA_S per kill (walking to / taking the next
+// one), never more than the spawns give (count x 3600 / respawn s; count 0: no cap). dps: the team's summed attack x
+// frequency. 0 without damage or HP.
+const KILL_EXTRA_S = 1.5;
+function teamDpsOf(team) {
+    return (team || []).reduce(function (s, f) { return s + ((f && f.attack) || 0) * ((f && f.frequency) || 1); }, 0);
+}
+function killsPerHour(dps, def, spawnCount) {
+    if (!(dps > 0) || !def || !def.hp) return 0;
+    const byDamage = 3600 / (def.hp / dps + KILL_EXTRA_S);
+    return def.respawn > 0 && spawnCount > 0 ? Math.min(byDamage, spawnCount * 3600 / def.respawn) : byDamage;
+}
+
 module.exports = {
+    KILL_EXTRA_S: KILL_EXTRA_S,
+    teamDpsOf: teamDpsOf,
+    killsPerHour: killsPerHour,
+    hitsToKill: hitsToKill,
     damageMultiplier: damageMultiplier,
     hitCfg: hitCfg,
     defenseVs: defenseVs,

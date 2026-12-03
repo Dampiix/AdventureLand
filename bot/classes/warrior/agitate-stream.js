@@ -40,14 +40,12 @@ module.exports = function install(w, deps) {
         const free = Object.values(game.entities()).filter(function (e) {
             return e && e.type === "monster" && !e.dead && !e.target;
         }).map(util.xy);
-        const lead = deps.party.enabled && deps.party.isMember && !deps.party.detached() ? deps.party.leaderInfo() : null;
-        const leash = (deps.config.party && deps.config.party.leash) || 300;
         for (const g of gaps) {
             const x = me.x + Math.cos(g.mid) * step, y = me.y + Math.sin(g.mid) * step;
             if (!game.canMoveTo(x, y)) continue;
             if (free.some(function (q) { return Math.hypot(q.x - x, q.y - y) < 80; })) continue; // would pull a free one
             if (deps.targeting.failingZoneAt && deps.targeting.failingZoneAt({ x: x, y: y })) continue;
-            if (lead && lead.map === game.me().map && Math.hypot(lead.x - x, lead.y - y) > leash) continue;
+            if (!deps.party.onLeash({ x: x, y: y }, true)) continue; // team/party.js onLeash (v1.240.103)
             lastGap = now;
             gapSteps++;
             quiet(game.walkStraight(x, y));
@@ -239,10 +237,8 @@ module.exports = function install(w, deps) {
             const free = Object.values(game.entities()).filter(function (e) {
                 return e && e.type === "monster" && !e.dead && !e.target && Math.hypot(util.xy(e).x - p.x, util.xy(e).y - p.y) <= game.data().skills.agitate.range;
             }).length;
-            const lead = deps.party.leaderInfo();
-            const leash = (deps.config.party && deps.config.party.leash) || 300;
             if (cap === null || free + w.onMe().length > cap) return false;
-            if (lead && (lead.map !== game.me().map || Math.hypot(lead.x - p.x, lead.y - p.y) > leash)) return false;
+            if (!deps.party.onLeash(p)) return false; // team/party.js onLeash (v1.240.103)
         }
         if (!game.isMoving(game.me()) || !streamWalkTo || Math.hypot(streamWalkTo.x - p.x, streamWalkTo.y - p.y) > 25) {
             streamWalkTo = p;

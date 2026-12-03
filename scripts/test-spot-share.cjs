@@ -39,6 +39,8 @@ const ours = { VizPri: {}, VizWar: {}, VizMage: {} };
 function setup() {
     const tgt = { occupiedUntil: {}, strongSpotUntil: {}, crowdedUntil: {}, strongSpots: {}, crowdHistory: {}, emptySince: {}, strangerSince: {},
         sharedLogged: "", busyLog: [], cavPlan: null, noneSeen: {} };
+    // the spawn spots (safety/spots.js, v1.240.103)
+    tgt.spots = fresh("safety/spots.js")({ game: { data: () => G, me: () => character }, util, config: { targeting: cfg } });
     // the team: 3 x 1000 dps -> a bat (9600 HP) in 3.2 s + 1.5 s = 766/h, below the 8-bat respawn cap (2400/h)
     fresh("farming/spots-taken.js")(tgt, { config: { targeting: cfg, cavalry: {}, characters: ours }, util,
         teamStats: { teamStats: () => [{ attack: 1000, frequency: 1 }, { attack: 1000, frequency: 1 }, { attack: 1000, frequency: 1 }] } });

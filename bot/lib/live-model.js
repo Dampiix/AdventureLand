@@ -13,7 +13,7 @@
 // =====================================================================
 
 const MODEL_MS = 60000;
-const KILL_EXTRA_S = 1.5; // walking to / taking the next target (lib/basics.js teamCycle uses the same)
+const combatMath = require("./combat-math.js"); // the one kills-per-hour formula (v1.240.103)
 
 module.exports = function createLiveModel(config, util, opts) {
     opts = opts || {};
@@ -23,7 +23,7 @@ module.exports = function createLiveModel(config, util, opts) {
         let team = [];
         try { team = opts.teamStats && opts.teamStats() ? opts.teamStats().teamStats() : []; } catch (e) { team = []; }
         if (!team || !team.length) team = [util.combatStats ? util.combatStats() : { attack: character.attack, frequency: character.frequency }];
-        return team.reduce(function (s, f) { return s + (f.attack || 0) * (f.frequency || 1); }, 0);
+        return combatMath.teamDpsOf(team);
     }
     function reachableMaps(m) {
         const out = [];
@@ -55,11 +55,10 @@ module.exports = function createLiveModel(config, util, opts) {
             const base = golds[map] || null;
             // never more kills than the map's spawns give (v1.240.81, player report 2026-12-02: 2 Squigtoads with a 120 s
             // respawn showed 1,189 kills/h - at most 60): count x 3600 / respawn over the map's spawn boxes
-            const spawnCap = (def.respawn > 0) ? ((G.maps[map] && G.maps[map].monsters) || []).reduce(function (s, p) {
-                return p && p.type === m ? s + (p.count || 1) * 3600 / def.respawn : s;
-            }, 0) : 0;
-            const byDamage = dps > 0 && def.hp ? 3600 / (def.hp / dps + KILL_EXTRA_S) : null;
-            const kills = byDamage && spawnCap > 0 ? Math.min(byDamage, spawnCap) : byDamage;
+            const spawns = ((G.maps[map] && G.maps[map].monsters) || []).reduce(function (s, p) { return p && p.type === m ? s + (p.count || 1) : s; }, 0);
+            const byDamage = combatMath.killsPerHour(dps, def, 0) || null; // uncapped
+            const spawnCap = def.respawn > 0 ? spawns * 3600 / def.respawn : 0;
+            const kills = combatMath.killsPerHour(dps, def, spawns) || null;
             const gpk = goldPerKill(base);
             let verdict = null, objection = null;
             try { verdict = t && t.teamVerdict ? t.teamVerdict(m) : null; } catch (e) { verdict = { ok: false, why: "check failed: " + util.errReason(e) }; }
@@ -71,7 +70,7 @@ module.exports = function createLiveModel(config, util, opts) {
                 map: map, baseGold: base,
                 killsPerHour: kills ? Math.round(kills) : null,
                 // a kill faster than the walk to the next target: walking and respawns decide, the numbers are an upper bound
-                walkLimited: !!(dps > 0 && def.hp && def.hp / dps < KILL_EXTRA_S),
+                walkLimited: !!(dps > 0 && def.hp && def.hp / dps < combatMath.KILL_EXTRA_S),
                 respawnLimited: !!(byDamage && spawnCap > 0 && spawnCap < byDamage),
                 xpPerHour: kills && def.xp > 0 ? Math.round(kills * def.xp) : null,
                 goldPerKill: gpk ? Math.round(gpk) : null,

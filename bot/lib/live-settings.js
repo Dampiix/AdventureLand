@@ -27,7 +27,7 @@ const SELL_WAIT_MS = 10 * 60 * 1000;    // a changed sell entry counts after thi
 const lad = require("../gear/ladders.js");
 const swapSets = require("../gear/swap-sets.js");
 const bool = function (v) { return v === true || v === false; };
-const monster = function (v) { return typeof v === "string" && !!(typeof G !== "undefined" && G.monsters && G.monsters[v]); };
+const monster = function (v) { const g = gameData(); return typeof v === "string" && !!(g && g.monsters && g.monsters[v]); };
 
 // The characters a gear `for` may name: the account's (their classes are unknown here - every character checks the same).
 function charNames(config) {
@@ -35,7 +35,10 @@ function charNames(config) {
     (acc.characters || []).concat(acc.merchant ? [acc.merchant] : [], Object.keys(config.characters || {})).forEach(function (n) { out[n] = null; });
     return out;
 }
-function gameData() { return typeof G !== "undefined" ? G : null; }
+// The game data: G in a bot; the web server, which checks the same whitelist (v1.240.103), hands its copy in (useGameData).
+let injectedG = null;
+function gameData() { return injectedG || (typeof G !== "undefined" ? G : null); }
+function useGameData(g) { injectedG = g || null; }
 // A ladder slot's entries: the same check as checkLadders (no shadow check: that needs the characters' classes - the
 // web server does it).
 function ladderOk(v, config, key) {
@@ -252,6 +255,7 @@ function createLiveSettings(config, util, hooks) {
 module.exports = createLiveSettings;
 module.exports.STORE_KEY = STORE_KEY;
 module.exports.rule = rule;
+module.exports.useGameData = useGameData;
 module.exports.REMOVED_MS = REMOVED_MS;
 module.exports.SELL_WAIT_MS = SELL_WAIT_MS;
 module.exports.listKey = listKey;

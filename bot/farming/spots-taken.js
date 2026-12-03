@@ -5,6 +5,8 @@
 // dependencies come in deps (game, util, config, comms, party, events, hunts, drops, cave, teamStats).
 // =====================================================================
 
+const combatMath = require("../lib/combat-math.js"); // the one kills-per-hour formula (v1.240.103)
+
 module.exports = function install(tgt, deps) {
     const config = deps.config;
     const util = deps.util;
@@ -197,21 +199,7 @@ module.exports = function install(tgt, deps) {
     // A spot whose whole spawn (rage zone) the team can't take counts as taken like a too-strong one (v1.238.1): the
     // 9 mummies in Spooky Town were "free" while level3 / level4 were too strong, so the mummies stayed a choice and the
     // team walked to the rage box and stuck there.
-    function allSpots(type) {
-        const out = [];
-        Object.keys(G.maps).forEach(function (m) {
-            const map = G.maps[m];
-            if (map.ignore || map.instance) return;
-            (map.monsters || []).forEach(function (pack) {
-                if (pack.type !== type) return;
-                const boxes = pack.boundaries ? pack.boundaries : pack.boundary ? [[m].concat(pack.boundary)] : [];
-                boxes.forEach(function (b) {
-                    out.push({ map: b[0], x: Math.round((b[1] + b[3]) / 2), y: Math.round((b[2] + b[4]) / 2), count: pack.count || 1 });
-                });
-            });
-        });
-        return out;
-    }
+    function allSpots(type) { return tgt.spots.spawnSpots(type); } // safety/spots.js (v1.240.103)
     // Spots of a monster that are not taken, not too strong and whose spawn does not fail (ignoreStrong: other players only).
     function freeSpots(type, ignoreStrong) {
         const now = Date.now();
@@ -238,9 +226,8 @@ module.exports = function install(tgt, deps) {
         let team = [];
         try { team = deps.teamStats && deps.teamStats.teamStats ? deps.teamStats.teamStats() || [] : []; } catch (e) { team = []; }
         if (!team.length) team = [{ attack: character.attack, frequency: character.frequency }];
-        const dps = team.reduce(function (sum, f) { return sum + (f.attack || 0) * (f.frequency || 1); }, 0);
-        let expected = dps > 0 && def.hp ? 3600 / (def.hp / dps + 1.5) : 0;
-        if (def.respawn > 0 && s.count) expected = Math.min(expected, s.count * 3600 / def.respawn);
+        // The one kills-per-hour formula (lib/combat-math.js, v1.240.103), capped by this spot's spawns.
+        const expected = combatMath.killsPerHour(combatMath.teamDpsOf(team), def, s.count || 0);
         return { kills: kills, ms: ms, perHour: Math.round(kills * 3600000 / ms), expected: Math.round(expected) };
     }
     // Where to walk for a farm target: the spawn pack on its map (guide routes name one),
@@ -255,14 +242,7 @@ module.exports = function install(tgt, deps) {
         }
         let best = null, bestSafe = null, bestFree = null;
         const now = Date.now();
-        Object.keys(G.maps).forEach(function (m) {
-            const map = G.maps[m];
-            if (map.ignore || map.instance) return;
-            (map.monsters || []).forEach(function (pack) {
-                if (pack.type !== type) return;
-                const boxes = pack.boundaries ? pack.boundaries : pack.boundary ? [[m].concat(pack.boundary)] : [];
-                boxes.forEach(function (b) {
-                    const spot = { map: b[0], x: Math.round((b[1] + b[3]) / 2), y: Math.round((b[2] + b[4]) / 2), count: pack.count || 1 };
+        tgt.spots.spawnSpots(type).forEach(function (spot) {
                     const score = (mapName && spot.map === mapName ? 1000 : 0) + spot.count;
                     spot.score = score;
                     if (!best || score > best.score) best = spot;
@@ -272,8 +252,6 @@ module.exports = function install(tgt, deps) {
                     // instead of the 9 in Spooky Town's rage box.
                     if (!takenNear(spot) && !(tgt.strongSpotUntil[spotKey(spot)] > now) &&
                         !failing && (!bestFree || score > bestFree.score)) bestFree = spot;
-                });
-            });
         });
         // Every spot taken: the best one whose whole spawn does not fail (its edge check holds us outside), else the best
         // one anyway - only a forced target (config, event) gets that far (v1.238.1: the test with the mummies as the

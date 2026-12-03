@@ -124,8 +124,7 @@ module.exports = function install(w, deps) {
     const rejectCache = {};
     function rejectedAlone(m) {
         // Bosses are fought on purpose (the boss checks decide there): never "rejected" here.
-        const ev = deps.config.events || {};
-        if ((game.data().monsters[m.mtype] || {}).cooperative || (ev.search || []).concat(ev.engage || []).includes(m.mtype)) return null;
+        if (util.isBossKind(deps.config, m.mtype)) return null; // monsters/monsters.js isBoss (v1.240.103)
         const c = rejectCache[m.id];
         if (c && Date.now() - c.at < 10 * 1000) return c.why;
         let v = null;

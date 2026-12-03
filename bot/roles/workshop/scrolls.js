@@ -5,6 +5,8 @@
 // outside dependencies come in deps (config, util, comms).
 // =====================================================================
 
+const sellToRules = require("../sell-to-rules.js"); // one lookup (v1.240.103)
+
 module.exports = function install(wks, deps) {
     const config = deps.config;
     const util = deps.util;
@@ -63,7 +65,7 @@ module.exports = function install(wks, deps) {
     // Ways back: an NPC shop (0 h), farming it, crafting it (ingredients the same way), workshop.replaceHours (drops
     // the guide has no route for, e.g. timer bosses).
     function sellToRule(name, level) {
-        return ((((config.market || {}).sellTo || {}).items) || []).find(function (r) { return r.item === name && (r.level || 0) === level; });
+        return sellToRules.ruleFor(config, name, level) || undefined;
     }
     // The team's gold per hour on its normal spot (the leader's drop cost basis), else the fighters' handovers per hour.
     function teamGoldPerHour() {

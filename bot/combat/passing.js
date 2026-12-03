@@ -34,11 +34,7 @@ module.exports = function install(ftr, deps) {
         if (now - ftr.leaveLogged > 60 * 1000) { ftr.leaveLogged = now; util.log("combat", "still fighting " + target.mtype + " after " + Math.round((now - ftr.offSince) / 1000) + " s - leaving for " + farm.monster, "yellow"); }
         return true;
     }
-    function isBossType(mtype) {
-        const ev = config.events || {};
-        const def = G.monsters[mtype] || {};
-        return (ev.search || []).concat(ev.engage || []).includes(mtype) || !!def.cooperative;
-    }
+    function isBossType(mtype) { return util.isBossKind(config, mtype); } // monsters/monsters.js isBoss (v1.240.103)
     function leaderGone() {
         const lead = party.leaderInfo ? party.leaderInfo() : null;
         if (!lead) return false;

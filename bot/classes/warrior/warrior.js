@@ -99,7 +99,7 @@ module.exports = function createWarrior(ctx) {
 
         fight: function (target) {
             const me = game.me(), G = game.data();
-            const sturdy = target.hp > me.attack * (c.sturdyHits || 4);
+            const sturdy = util.hitsToKill(target, me) > (c.sturdyHits || 4); // lib/combat-math.js (v1.240.103)
             if (sturdy && util.canCast("warcry") && util.mpLeftAfter("warcry") >= w.reserve() && ctx.party.enabled) {
                 game.useSkill("warcry").catch(function () {});
             }

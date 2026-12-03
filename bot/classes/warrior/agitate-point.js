@@ -153,8 +153,6 @@ module.exports = function install(w, deps) {
         });
         const mustP = must.map(util.xy), freeP = free.map(util.xy);
         const mustNow = mustP.filter(function (q) { return Math.hypot(q.x - me.x, q.y - me.y) <= reach; }).length;
-        const lead = deps.party.enabled && deps.party.isMember && !deps.party.detached() ? deps.party.leaderInfo() : null;
-        const leash = (deps.config.party && deps.config.party.leash) || 300;
         const perPx = ag.homePxPerMonster || 40;
         let best = null;
         for (let gx = -search; gx <= search; gx += grid) {
@@ -171,7 +169,7 @@ module.exports = function install(w, deps) {
                 if (best && score <= best.score) continue;
                 if (foreignInReach({ x: x, y: y }, foreign, strict).length) continue;
                 if (deps.targeting.failingZoneAt && deps.targeting.failingZoneAt({ x: x, y: y })) continue;
-                if (lead && lead.map === game.me().map && Math.hypot(lead.x - x, lead.y - y) > leash) continue;
+                if (!deps.party.onLeash({ x: x, y: y }, true)) continue; // team/party.js onLeash (v1.240.103)
                 if (!game.canMoveTo(x, y)) continue; // checked last: the costly one
                 best = { x: x, y: y, d: d, dMid: dMid, must: nMust, free: nFree, of: must.length, score: score };
             }

@@ -30,9 +30,8 @@ module.exports = function install(tgt, deps) {
         // armadillo with 27 attack): no further check.
         const team = deps.teamStats ? deps.teamStats.teamStats() : [];
         const fighters = team.length ? team : [util.combatStats()];
-        const harmlessNow = !(def.abilities && Object.keys(def.abilities).length) && fighters.every(function (f) {
-            return f.max_hp >= 20 * (e.attack || def.attack || 0) * 1.1 * util.hitMultiplier(f, def.damage_type, def) * util.hitFactor(e.mtype);
-        });
+        // The one "harmless" rule (team-safety.js harmless, v1.240.103): one of them at its real attack.
+        const harmlessNow = fighters.length > 0 && tgt.harmless(e.mtype, e.attack || def.attack || 0, 1);
         if (harmlessNow) {
             tgt.liveChecked[e.id] = { level: e.level, ok: true, at: now };
             return true;
@@ -56,31 +55,15 @@ module.exports = function install(tgt, deps) {
         // cooldown, a priest's own heals, lifesteal), for as long as it takes us to kill it.
         // A level-12 CGoo (800 attack, 1.6 hits/s) killed the solo warrior though he
         // survives 12 of its single hits (2026-11-16).
+        // The fight itself: the one solo fight calculation (team-safety.js packVerdict, v1.240.103 - this was a copy that had
+        // drifted), with the dense pack an aggressive one brings.
         const soloCheck = function () {
             const first = ownCheck();
             if (!first.ok) return first;
-            const me = util.combatStats();
-            const d = util.defenseVs(me, def.damage_type, def);
             const pull = (def.aggro || 0) >= 1 ? Math.max(1, tgt.densePack(e.mtype)) : 1;
-            // The MP potions share the cooldown (2026-11-22 review: packVerdict had this fix, soloCheck not).
-            let sustain = tgt.potionHps() * tgt.hpPotionShare(0, me);
-            if (me.ctype === "priest") sustain += (me.heal || me.attack || 0) * (me.frequency || 1) * 0.5; // half its actions heal
-            const myDef = util.defenseVs(def, me.damage_type, me);
-            const over = Math.max(0, pull - util.courageOf(def.damage_type || "physical")); // fear (see packVerdict)
-            const fearMult = util.fearMult(over);
-            const myDps = Math.max(1, (me.attack || 0) * fearMult * (me.frequency || 1) * util.damageMultiplier(myDef));
-            sustain += myDps * ((character.lifesteal || 0) / 100);
-            const killSec = (e.hp || e.max_hp || def.hp) * pull / myDps;
-            // A dense aggressive pack of more than 3 mobs us (2026-11-22): its average multiplier over the fight.
-            const freq = e.frequency || def.frequency || 1;
-            const mob = util.mobbing(e.attack || def.attack || 0, pull, pull * freq, killSec);
-            const incoming = (e.attack || def.attack || 0) * 1.1 * util.damageMultiplier(d) * util.hitFactor(e.mtype) * freq * pull * kite * mob.avg;
-            const lost = Math.max(0, incoming - sustain) * killSec;
-            const budget = me.max_hp * (lcfg.soloHpUse || 0.5);
-            tgt.soloCostById[e.id] = lost;
-            return lost <= budget ? { ok: true }
-                : { ok: false, why: Math.round(incoming) + " dmg/s vs " + Math.round(sustain) + " healed/s for ~" + Math.round(killSec) +
-                    " s: I'd lose " + Math.round(lost) + " HP (max " + Math.round(budget) + ")" };
+            const v = tgt.packVerdict(e, pull);
+            tgt.soloCostById[e.id] = v.lost || 0;
+            return v.ok ? { ok: true } : { ok: false, why: v.why };
         };
         let v = tgt.teamModelOn() ? tgt.teamVerdict(e.mtype, e) : (party.enabled ? ownCheck() : soloCheck());
         // Team stats not in yet (right after a restart, or a member was away): the level-1

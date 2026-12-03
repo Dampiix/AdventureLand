@@ -5,10 +5,10 @@
 
 // A boss kind (v1.235.8): cooperative, or named in events.policy - the travel magiport and "going ahead to the spot"
 // leave those to the boss logic (a split Phoenix search had the mage pull the team to its own empty search area).
+// The one rule lives in monsters/monsters.js isBoss (v1.240.103).
+const MONSTERS = require("../monsters/monsters.js");
 function isBossKind(config, name) {
-    const def = name && G.monsters[name];
-    if (!def) return false;
-    return !!def.cooperative || Object.prototype.hasOwnProperty.call(((config.events || {}).policy) || {}, name);
+    return MONSTERS.isBoss(name, config);
 }
 
 // Monsters that return melee damage (porcupines: dreturn 4800 = 48x the damage back) kill

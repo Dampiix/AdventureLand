@@ -10,6 +10,8 @@
 // The client hooks are installed when the module is created (game.hook: once per page, never wrapped twice).
 // =====================================================================
 
+const boxDist = require("../safety/spots.js").boxDist; // one box distance (v1.240.103)
+
 module.exports = function createRageWalls(deps) {
     const game = deps.game, util = deps.util, config = deps.config;
     function walk() { return game.path(); }                       // the running path walk (smart)
@@ -186,7 +188,7 @@ module.exports = function createRageWalls(deps) {
             for (let i = 0; i < 16; i++) {
                 const a = i * Math.PI / 8, q = { x: me.x + Math.cos(a) * 140, y: me.y + Math.sin(a) * 140 };
                 if (!game.canMoveTo(q.x, q.y)) continue;
-                const g = Math.hypot(Math.max(b[0] - q.x, 0, q.x - b[2]), Math.max(b[1] - q.y, 0, q.y - b[3]));
+                const g = boxDist(q, b);
                 if (g > bestGap) { bestGap = g; best = q; }
             }
             if (!best || bestGap <= z.gap) return false;
@@ -203,9 +205,7 @@ module.exports = function createRageWalls(deps) {
 
     // The hold ring around an aggressive boss's spawn (targeting.bossHoldRing): wait outside it until the team is here.
     let lastRing = null; // { map, type, ring, at }
-    function boxGap(p, b) {
-        return Math.hypot(Math.max(b[0] - p.x, 0, p.x - b[2]), Math.max(b[1] - p.y, 0, p.y - b[3]));
-    }
+    const boxGap = boxDist;
     function holdRingStep(boss, type) {
         const targeting = deps.targeting, character = game.me();
         if (!targeting.bossHoldRing || !targeting.holdingBoss) return false;

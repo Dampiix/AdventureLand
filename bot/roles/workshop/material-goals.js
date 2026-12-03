@@ -6,6 +6,8 @@
 // outside dependencies come in deps (config, util, comms).
 // =====================================================================
 
+const sellToRules = require("../sell-to-rules.js"); // one lookup (v1.240.103)
+
 module.exports = function install(wks, deps) {
     const config = deps.config;
     const util = deps.util;
@@ -405,8 +407,7 @@ module.exports = function install(wks, deps) {
     //     as seen): holdMax copies (all without holdMax).
     // Everything above is compounded on - also past the highest level we sell (before: nothing went past it).
     function heldForBuyers(name, level) {
-        const rules = ((((config.market || {}).sellTo || {}).items) || []).filter(function (r) { return r.item === name; });
-        const rule = rules.find(function (r) { return (r.level || 0) === level; });
+        const rule = sellToRules.ruleFor(config, name, level);
         if (!rule) return 0;
         let held = rule.keep || 0;
         if (rule.demandHours) {

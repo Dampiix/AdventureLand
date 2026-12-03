@@ -36,8 +36,7 @@ module.exports = function install(tgt, deps) {
         if (tgt.gate.state === "ok") return null;
         const box = spotBox(f.monster, spot);
         if (!box) { tgt.gate.state = "ok"; return null; }
-        const def = G.monsters[f.monster];
-        const margin = Math.max(gcfg.margin || 150, Math.min((def.range || 0) + 50, gcfg.maxMargin || 450));
+        const margin = tgt.spots.edgeMargin(f.monster); // safety/spots.js (v1.240.103)
         const me = util.xy(character);
         if (tgt.gate.state === "walk") {
             if (boxDist(me, box.b) > margin) return { walk: true };

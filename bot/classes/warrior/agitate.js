@@ -51,9 +51,7 @@ module.exports = function install(w, deps) {
         // (After the farm-target check: following the priest out of the bat cave the Lolipops
         // stayed on until their hold ran out, 2026-11-18.)
         if (deps.party.isMember && !deps.party.detached() && !w.onMe().length) {
-            const lead = deps.party.leaderInfo();
-            const leash = (deps.config.party && deps.config.party.leash) || 300;
-            if (lead && (lead.map !== game.me().map || Math.hypot(lead.x - game.me().x, lead.y - game.me().y) > leash)) return false;
+            if (!deps.party.onLeash(game.me())) return false; // team/party.js onLeash (v1.240.103)
         }
         if (w.effectiveMode() === "splashstream") {
             // Stream with the splash weapons on (player test 2026-11-18).

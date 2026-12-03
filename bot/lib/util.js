@@ -21,6 +21,9 @@ const liveSettings = require("./live-settings.js");
 const liveModel = require("./live-model.js");
 
 module.exports = {
+    hitsToKill: combatMath.hitsToKill, // v1.240.103
+    killsPerHour: combatMath.killsPerHour,
+    teamDpsOf: combatMath.teamDpsOf,
     courageOf: combatMath.courageOf,
     fearRoom: combatMath.fearRoom,
     wouldScare: combatMath.wouldScare,

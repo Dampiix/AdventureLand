@@ -61,7 +61,8 @@ function setup(scenario) {
     const ctx = {
         util: util, config: config,
         party: { enabled: true, isMember: true, detached: () => false, memberNames: () => Object.keys(sc.party || {}),
-            leaderInfo: () => ({ map: "desertland", x: 300, y: 320, farm: farm }), nearLeader: () => true },
+            leaderInfo: () => ({ map: "desertland", x: 300, y: 320, farm: farm }), nearLeader: () => true,
+            onLeash: (p, otherMapOk) => { const q = p || character; return Math.hypot(300 - (q.real_x !== undefined ? q.real_x : q.x), 320 - (q.real_y !== undefined ? q.real_y : q.y)) <= 300; } },
         targeting: {
             farmNow: () => ({ monster: farm }), currentFarm: () => ({ monster: farm }),
             packVerdict: () => ({ ok: true, lost: 0 }), teamVerdict: (t) => (sc.reject || []).includes(t) ? { ok: false, why: "too strong" } : { ok: true },

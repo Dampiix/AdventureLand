@@ -7,6 +7,7 @@
 //   options: see DEFAULTS
 // =====================================================================
 
+const hitsToKill = require("../../lib/combat-math.js").hitsToKill; // one "hits until it dies" rule (v1.240.103)
 const DEFAULTS = {
     enabled: true,
     sturdyHits: 10,        // targets with more than this many of our hits in HP
@@ -22,7 +23,7 @@ module.exports = function createDarkBlessing(deps, options) {
         const def = G.monsters[target.mtype] || {};
         if (db.enabled && game.canCast("darkblessing") &&
             me.mp - G.skills.darkblessing.mp >= me.max_mp * db.mpReserveRatio &&
-            (def.cooperative || target.hp > me.attack * (db.sturdyHits || 10)) &&
+            (def.cooperative || hitsToKill(target, me) > (db.sturdyHits || 10)) &&
             game.inRange(target)) {
             game.useSkill("darkblessing").catch(function () {});
             deps.log("priest", "Dark Blessing on " + target.mtype, "yellow");

@@ -27,7 +27,7 @@ function goldAmount(spec) {
 // respawns. null without a usable route.
 function teamCycle(route, speedup) {
     if (!route || !(route.cycle > 0)) return null;
-    const kill = (route.seconds > 0 ? route.seconds : route.cycle) + 1.5;
+    const kill = (route.seconds > 0 ? route.seconds : route.cycle) + 1.5; // = combat-math.js KILL_EXTRA_S
     const spawn = route.cycle > kill + 0.01 ? route.cycle : 0; // spot limited by respawns
     return Math.max(kill / (speedup || 1), spawn);
 }

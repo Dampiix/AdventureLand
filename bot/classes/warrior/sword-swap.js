@@ -28,11 +28,7 @@ module.exports = function install(w, deps) {
             return x.it && names.includes(x.it.name) && util.weaponPower(x.it.name, 0, game.me().ctype) > 0;
         }).sort(function (a, b) { return (b.it.level || 0) - (a.it.level || 0); });
     }
-    function hitsToKill(t) {
-        let mult = 1;
-        mult = util.hitMultiplier(game.data().monsters[t.mtype] || t, game.me().damage_type || ((game.data().classes[game.me().ctype] || {}).damage_type), game.me());
-        return (t.max_hp || t.hp || 1) / Math.max(1, (game.me().attack || 1) * mult);
-    }
+    function hitsToKill(t) { return util.hitsToKill(t, game.me(), { full: true }); } // lib/combat-math.js (v1.240.103)
     async function putOn(list, why) {
         swordBusy = true;
         try {

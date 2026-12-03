@@ -41,9 +41,7 @@ module.exports = function install(ftr, deps) {
     // middle of its spawn area on our map - the ranger kited the Phoenix through the whole cave and
     // could have dragged it to another player (who joins in and cuts our share). Null for others.
     function bossAnchor(m) {
-        const ev = config.events || {};
-        const def = G.monsters[m.mtype] || {};
-        if (!(ev.search || []).concat(ev.engage || []).includes(m.mtype) && !def.cooperative) return null;
+        if (!util.isBossKind(config, m.mtype)) return null; // monsters/monsters.js isBoss (v1.240.103)
         const map = G.maps[character.map];
         let best = null, bestD = Infinity;
         ((map && map.monsters) || []).forEach(function (pack) {

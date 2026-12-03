@@ -350,11 +350,7 @@ module.exports = function install(wks, deps) {
         if (G.items[item.name].type === "weapon") return false;
         const ss = ladderSlotsOfItem(item.name);
         if (!ss.length) return false;
-        const onLadder = ss.some(function (s) { return ((config.team && config.team.fighters) || []).some(function (f) {
-            const l = laddersOf(f)[s];
-            return !!l && l.rungs.some(function (r) { return r.name === item.name; });
-        }); });
-        return onLadder && !isLadderStock(item);
+        return isLadderItem(item.name) && !isLadderStock(item); // one "on a team fighter's ladder" test (v1.240.103)
     }
 
     Object.assign(wks, {

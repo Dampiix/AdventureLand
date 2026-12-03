@@ -6,11 +6,20 @@
 //   inSpotArea(p, type)  p within the spot check's edge of a spawn of this type (on p's map)
 //   spotBox(type, spot)  the spawn box (with its rage box) whose middle is the spot, or null; .rage: the whole spawn
 //                        comes at once there (monsters/monsters.js wholeSpawn - "auto": the spawn has a rage box)
-//   boxDist(p, b)        distance of a point from a box (0 inside)
+//   boxDist(p, b)        distance of a point from a box (0 inside); also createSpots.boxDist (no deps)
+//   spawnSpots(type)     every spawn box of the kind on every normal map as a spot { map, x, y, count, rage } - the box
+//                        middle, rounded (the marks in strongSpotUntil / occupiedUntil match only with the same rounding)
+//   edgeMargin(type)     the spot check's edge: spotCheck.margin .. maxMargin, the monster's range + 50 px
+// (v1.240.103, repo review 2026-12-03: the spots were listed three times, the margin and the box distance twice.)
 // deps: { game, util, config } - config.targeting.isolation and .spotCheck are read when used.
 // =====================================================================
 
 const MONSTERS = require("../monsters/monsters.js");
+
+function boxDist(p, b) {
+    const dx = Math.max(b[0] - p.x, 0, p.x - b[2]), dy = Math.max(b[1] - p.y, 0, p.y - b[3]);
+    return Math.hypot(dx, dy);
+}
 
 module.exports = function createSpots(deps) {
     const game = deps.game, util = deps.util;
@@ -60,17 +69,32 @@ module.exports = function createSpots(deps) {
         });
         return box;
     }
-    function boxDist(p, b) {
-        const dx = Math.max(b[0] - p.x, 0, p.x - b[2]), dy = Math.max(b[1] - p.y, 0, p.y - b[3]);
-        return Math.hypot(dx, dy);
+    function spawnSpots(type) {
+        const G = game.data(), out = [];
+        Object.keys(G.maps).forEach(function (m) {
+            const map = G.maps[m];
+            if (map.ignore || map.instance) return;
+            (map.monsters || []).forEach(function (pack) {
+                if (pack.type !== type) return;
+                const boxes = pack.boundaries ? pack.boundaries : pack.boundary ? [[m].concat(pack.boundary)] : [];
+                boxes.forEach(function (b) {
+                    out.push({ map: b[0], x: Math.round((b[1] + b[3]) / 2), y: Math.round((b[2] + b[4]) / 2), count: pack.count || 1, rage: !!pack.rage });
+                });
+            });
+        });
+        return out;
+    }
+    function edgeMargin(type) {
+        const gcfg = cfg().spotCheck || {};
+        const def = game.data().monsters[type] || {};
+        return Math.max(gcfg.margin || 150, Math.min((def.range || 0) + 50, gcfg.maxMargin || 450));
     }
     // Is p (on our map, or p.map) within the spot check's edge of a spawn of this type? (party.travelDest, atGoal)
     function inSpotArea(p, type) {
         const G = game.data();
-        const gcfg = cfg().spotCheck || {};
         const def = G.monsters[type];
         if (!def || !p) return false;
-        const margin = Math.max(gcfg.margin || 150, Math.min((def.range || 0) + 50, gcfg.maxMargin || 450));
+        const margin = edgeMargin(type);
         const mapName = p.map || game.me().map;
         return ((G.maps[mapName] || {}).monsters || []).some(function (pk) {
             if (pk.type !== type) return false;
@@ -80,5 +104,6 @@ module.exports = function createSpots(deps) {
         });
     }
 
-    return { watchPoint: watchPoint, inSpotArea: inSpotArea, spotBox: spotBox, boxDist: boxDist };
+    return { watchPoint: watchPoint, inSpotArea: inSpotArea, spotBox: spotBox, boxDist: boxDist, spawnSpots: spawnSpots, edgeMargin: edgeMargin };
 };
+module.exports.boxDist = boxDist;

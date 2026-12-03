@@ -46,8 +46,12 @@ export function repoConfig() {
     return cfgCache;
 }
 
-// The live settings the web app may change - the same list as bot/lib/live-settings.js.
-export const LIVE_KEYS = ["targeting.farm", "events.enabled", "hunts.enabled", "merchantRole.pontyRound.enabled", "gearPlan.ladders.weapons"];
+// The live settings the web app may change: the bot's own whitelist (bot/lib/live-settings.js rule, v1.240.103 - this
+// file kept a second list by hand). gear.G is handed to it for the item and monster checks.
+function liveRule(key, cfg, gear) {
+    if (gear && gear.G) liveSettings.useGameData(gear.G);
+    return liveSettings.rule(String(key || ""), cfg);
+}
 // Gear plan keys (v1.240.75, the Gear page): one ladder slot config.js has, or the whole swap set list.
 export function gearKey(key, cfg) {
     if (key === "gearPlan.swapSets") return true;
@@ -72,6 +76,9 @@ export function checkGear(key, value, cfg, gear) {
     return problems.length ? problems.slice(0, 5).join("; ") : null;
 }
 export function checkSetting(key, value, cfg, monsters, gear) {
+    const r = liveRule(key, cfg, gear);
+    if (!r) return "not a live setting";
+    // The gear plan: the bot's checks with the characters' classes (shadowed rungs) and every problem named.
     if (gearKey(key, cfg)) return checkGear(key, value, cfg, gear);
     const list = liveSettings.listKey(key); // the Lists page: one item's sell entry or its hold switch
     if (list) {
@@ -81,27 +88,13 @@ export function checkSetting(key, value, cfg, monsters, gear) {
         if (!liveSettings.listValueOk(list.kind, value)) return list.kind === "hold" ? "hold or not only" : "{ keep, maxLevel } as whole numbers, false or \"off\"";
         return null;
     }
-    if (key === "targeting.farm") {
-        const one = (v) => typeof v === "string" && !!monsters[v];
-        if (value === null || one(value)) return null;
-        if (Array.isArray(value) && value.length >= 1 && value.length <= 10 && value.every(one) && new Set(value).size === value.length) return null;
-        return "a monster, a list of 1-10 different monsters, or null";
-    }
-    if (key === "events.enabled" || key === "hunts.enabled" || key === "merchantRole.pontyRound.enabled" || key === "gearPlan.ladders.weapons") return value === true || value === false ? null : "on or off only";
-    const m = /^events\.policy\.([a-z0-9_]+)$/.exec(key);
-    if (m) {
-        if (!cfg.events || !cfg.events.policy || !Object.prototype.hasOwnProperty.call(cfg.events.policy, m[1])) return "not a boss of config.events.policy";
-        return value === "always" || value === "never" ? null : "always or never only";
-    }
-    return "not a live setting";
+    if (r.check(value, cfg, key)) return null;
+    if (key === "targeting.farm") return "a monster, a list of 1-10 different monsters, or null";
+    if (/^events\.policy\./.test(key)) return "always or never only";
+    return "on or off only";
 }
 
-export function isLiveKey(key, cfg) {
-    if (LIVE_KEYS.includes(key)) return true;
-    if (gearKey(key, cfg) || liveSettings.listKey(key)) return true;
-    const m = /^events\.policy\.([a-z0-9_]+)$/.exec(String(key));
-    return !!(m && cfg.events && cfg.events.policy && Object.prototype.hasOwnProperty.call(cfg.events.policy, m[1]));
-}
+export function isLiveKey(key, cfg, gear) { return !!liveRule(key, cfg, gear); }
 
 // What the Control page shows: config.js's values next to the live ones.
 export function settingsView(cfg, store, s, req) {
@@ -133,7 +126,7 @@ export function makeCommand(body, cfg, monsters, gear) {
         if (bad) return { error: "set " + body.key + ": " + bad };
         c = { to: "*", cmd: "set", args: [body.key, JSON.stringify(body.value)] };
     } else if (cmd === "clear") {
-        if (!isLiveKey(body.key, cfg)) return { error: "clear " + body.key + ": not a live setting" };
+        if (!isLiveKey(body.key, cfg, gear)) return { error: "clear " + body.key + ": not a live setting" };
         c = { to: "*", cmd: "clear", args: [body.key] };
     } else if (cmd === "manual") {
         if (body.on !== true && body.on !== false) return { error: "manual: on or off" };

@@ -182,25 +182,10 @@ module.exports = function install(tgt, deps) {
         const def = G.monsters[monster];
         let ok = false;
         if (def && !def.cooperative && !tgt.bossList().includes(monster) && !(def.abilities && Object.keys(def.abilities).length)) {
-            const lc = cfg.live || {};
-            const me = util.combatStats();
-            const kite = util.kiteRisk(def, null, { speed: character.speed, range: character.range });
-            const d = util.defenseVs(me, def.damage_type, def);
-            const hit = (def.attack || 0) * 1.1 * util.damageMultiplier(d) * util.hitFactor(monster) * kite;
-            if (me.max_hp / Math.max(1, hit) >= (lc.ownHits || 6)) {
-                const pull = (def.aggro || 0) >= 1 ? Math.max(1, densePack(monster)) : 1;
-                let sustain = potionHps() * hpPotionShare(0, me);
-                if (me.ctype === "priest") sustain += (me.heal || me.attack || 0) * (me.frequency || 1) * 0.5;
-                const myDef = util.defenseVs(def, me.damage_type, me);
-                const fearMult = util.fearMult(Math.max(0, pull - util.courageOf(def.damage_type || "physical")));
-                const myDps = Math.max(1, (me.attack || 0) * fearMult * (me.frequency || 1) * util.damageMultiplier(myDef));
-                sustain += myDps * ((character.lifesteal || 0) / 100);
-                const killSec = (def.hp || 1) * pull / myDps;
-                const freq = def.frequency || 1;
-                const mob = util.mobbing(def.attack || 0, pull, pull * freq, killSec);
-                const incoming = hit * freq * pull * mob.avg;
-                ok = Math.max(0, incoming - sustain) * killSec <= me.max_hp * (lc.soloHpUse || 0.5);
-            }
+            // The one solo fight calculation (packVerdict, v1.240.103 - this was its third copy): the level-1 monster, the
+            // dense pack an aggressive one brings.
+            const pull = (def.aggro || 0) >= 1 ? Math.max(1, densePack(monster)) : 1;
+            ok = !!packVerdict({ mtype: monster, attack: def.attack, frequency: def.frequency, hp: def.hp, max_hp: def.hp, level: 1 }, pull).ok;
         }
         tgt.soloSafeCache[monster] = { at: Date.now(), ok: ok };
         return ok;
@@ -242,6 +227,9 @@ module.exports = function install(tgt, deps) {
     // share the HP potions' cooldown, so that share of the cooldowns heals nothing. The bats
     // killed the warrior three times while the check counted every cooldown as an HP potion.
     // opts.splash: extra targets each hit also damages (kill time shrinks with the splash).
+    // The one solo fight calculation (v1.240.103, repo review: it was written three times and had drifted): n of e at once,
+    // alone - the burst (ownHits of their combined hits) and the whole fight's HP loss. Used by the solo route check
+    // (soloRouteSafe), the live solo check (live-safety.js), the Agitate decision and the Blaster.
     function packVerdict(e, n, opts) {
         opts = opts || {};
         const def = G.monsters[e.mtype] || {};

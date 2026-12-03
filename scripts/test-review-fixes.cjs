@@ -1,6 +1,6 @@
-// Tests for v1.240.102 (repo review 2026-12-03, step 1): events off ends a running event, the web app's item sources
-// never offer a boss, "/budget" from the chat splits its words. (The sell guard: test-sell-hold-lists.cjs; the caracAL
-// watchdog: test-caracal.cjs.)
+// Tests for the repo review 2026-12-03. Step 1 (v1.240.102): events off ends a running event, the web app's item sources
+// never offer a boss, "/budget" from the chat splits its words (the sell guard: test-sell-hold-lists.cjs; the caracAL
+// watchdog: test-caracal.cjs). Step 2 (v1.240.103): one rule each for bosses, hits to kill, kills per hour.
 // Run: node scripts/test-review-fixes.cjs
 const path = require("path");
 const fs = require("fs");
@@ -41,6 +41,20 @@ check(logs.length === 1, "said once");
     const main = fs.readFileSync(path.join(root, "bot", "main.js"), "utf8");
     check(/String\(args \|\| ""\)\.trim\(\)\.split\(\/\\s\+\/\)/.test(main) && !/split\(\/s\+\/\)/.test(main), "main.js /budget splits on whitespace");
 
+    // ---- step 2: one rule each ----
+    const M = require(path.join(root, "bot", "monsters", "monsters.js"));
+    const Gm = { monsters: { phoenix: { cooperative: true }, mvampire: { respawn: 1080 }, frog: { respawn: 960 }, goo: { respawn: 1 }, crabxx: { cooperative: true } } };
+    const ev = { events: { policy: { mvampire: "always" }, search: ["phoenix"], engage: [] } };
+    check(M.isBoss("phoenix", ev, Gm) && M.isBoss("mvampire", ev, Gm) && M.isBoss("crabxx", ev, Gm) && !M.isBoss("frog", ev, Gm) && !M.isBoss("goo", ev, Gm),
+        "a boss: cooperative or one of our events (not a frog with a long respawn)");
+    check(M.isRareSpawn("frog", ev, Gm) && M.isRareSpawn("phoenix", ev, Gm) && !M.isRareSpawn("goo", ev, Gm), "a rare spawn: a boss or back only after 200+ s");
+    const cm = require(path.join(root, "bot", "lib", "combat-math.js"));
+    g.G = { monsters: { scorp: { hp: 32000, armor: 300 }, goo: { hp: 100 } }, classes: { warrior: { damage_type: "physical" } } };
+    const me = { attack: 1000, ctype: "warrior" };
+    check(Math.abs(cm.hitsToKill({ mtype: "goo", hp: 100 }, me) - 0.1) < 1e-9 && cm.hitsToKill({ mtype: "scorp", hp: 32000 }, me) > 32,
+        "hits to kill count the armor (" + cm.hitsToKill({ mtype: "scorp", hp: 32000 }, me).toFixed(1) + " on 300 armor, 32 without)");
+    check(Math.round(cm.killsPerHour(1000, { hp: 1000, respawn: 12 }, 0)) === 1440 && Math.round(cm.killsPerHour(1000, { hp: 1000, respawn: 12 }, 2)) === 600,
+        "kills per hour: 3600 / (HP / dps + 1.5), capped by the spawns given");
     console.log(failed ? failed + " FAILED" : "all passed");
     process.exit(failed ? 1 : 0);
 })();

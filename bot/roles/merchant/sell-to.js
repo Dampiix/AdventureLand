@@ -5,6 +5,8 @@
 // outside dependencies come in deps (config, util, comms, workshop).
 // =====================================================================
 
+const sellToRules = require("../sell-to-rules.js"); // one lookup (v1.240.103)
+
 module.exports = function install(mer, deps) {
     const config = deps.config;
     const util = deps.util;
@@ -91,7 +93,7 @@ module.exports = function install(mer, deps) {
                 if (!it || !it.b) return;
                 const level = it.level || 0;
                 // A rule per item level (2026-11-20: Vitality earrings +0 and +2).
-                const rule = items.find(function (x) { return x.item === it.name && (x.level || 0) === level; });
+                const rule = sellToRules.ruleFor(config, it.name, level);
                 if (!rule || it.price < rule.minPrice) return;
                 if (mer.nameBlocked && mer.nameBlocked(it.name)) return; // never sell / gear edit (v1.240.102)
                 mer.demand[it.name + ":" + level] = Date.now(); // a buyer at our price exists (workshop: hold the copies)
@@ -169,7 +171,7 @@ module.exports = function install(mer, deps) {
                     }
                 }
                 if (workshop.refreshBank) workshop.refreshBank();
-                const rule = (stc.items || []).find(function (x) { return x.item === d.item && (x.level || 0) === lvl; }) || {};
+                const rule = sellToRules.ruleFor(config, d.item, lvl) || {};
                 d.q = Math.min(d.q, workshop.ownedCount(d.item, lvl) - (rule.keep || 0));
             } else d.q = 0; // no fresh count: not this time
             d.q = Math.min(d.q, countAt(d.item, lvl));
@@ -232,7 +234,7 @@ module.exports = function install(mer, deps) {
             }
             else {
                 const lvl = d.level || 0;
-                const rule = (stc.items || []).find(function (x) { return x.item === d.item && (x.level || 0) === lvl; }) || {};
+                const rule = sellToRules.ruleFor(config, d.item, lvl) || {};
                 const slot = Object.keys(buyer.slots || {}).find(function (s) {
                     const it = buyer.slots[s];
                     return it && it.b && it.name === d.item && (it.level || 0) === lvl && it.price >= (rule.minPrice || d.price);

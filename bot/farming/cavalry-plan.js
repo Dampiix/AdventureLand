@@ -32,23 +32,14 @@ module.exports = function install(tgt, deps) {
         if (!def) return null;
         const now = Date.now();
         let best = null;
-        Object.keys(G.maps).forEach(function (m) {
-            const map = G.maps[m];
-            if (map.ignore || map.instance) return;
-            (map.monsters || []).forEach(function (pk) {
-                if (pk.type !== type) return;
-                const boxes = pk.boundaries ? pk.boundaries : pk.boundary ? [[m].concat(pk.boundary)] : [];
-                boxes.forEach(function (b) {
-                    const spot = { map: b[0], x: Math.round((b[1] + b[3]) / 2), y: Math.round((b[2] + b[4]) / 2) };
+        tgt.spots.spawnSpots(type).forEach(function (spot) { // safety/spots.js (v1.240.103)
                     const k = tgt.spotKey(spot);
                     if (!(tgt.strongSpotUntil[k] > now) || tgt.takenNear(spot)) return;
-                    const n = tgt.joinsFights(def) || pk.rage ? (pk.count || 1) : 1;
+                    const n = tgt.joinsFights(def) || spot.rage ? spot.count : 1;
                     const fresh = { mtype: type, attack: def.attack, max_hp: def.hp, hp: def.hp, frequency: def.frequency, level: 1 };
                     const v = tgt.teamModelOn() ? tgt.teamVerdict(type, fresh, { pull: n }) : tgt.packVerdict(fresh, n);
                     if (!v.ok) return;
                     if (!best || n < best.n) best = { map: spot.map, x: spot.x, y: spot.y, n: n, why: n + " at level 1: " + v.why };
-                });
-            });
         });
         return best;
     }
