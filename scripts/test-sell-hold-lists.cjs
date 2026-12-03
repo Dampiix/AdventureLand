@@ -1,0 +1,115 @@
+// Tests for v1.240.90 (player request 2026-12-03): the merchant's sell list and the exchange hold list in the web app -
+// live entries per item over config.js, every item allowed, a changed sell entry waits 10 minutes, "never sell" stops
+// every sell rule; the green Lolipop Mace is off config.js's list.
+// Run: node scripts/test-sell-hold-lists.cjs
+const path = require("path");
+const root = path.resolve(__dirname, "..");
+let failed = 0;
+const check = (ok, what) => { console.log((ok ? "ok    " : "FAIL  ") + what); if (!ok) failed++; };
+
+let NOW = 1e12;
+Date.now = () => NOW;
+const MIN = 60 * 1000;
+const store = {};
+globalThis.get = (k) => (k in store ? JSON.parse(JSON.stringify(store[k])) : null);
+globalThis.set = (k, v) => { store[k] = JSON.parse(JSON.stringify(v)); };
+globalThis.parent = {};
+globalThis.character = { name: "VizMerch", esize: 30, items: [] };
+const items = {};
+["snowball", "ololipop", "glolipop", "cclaw", "angelwings", "armorpiece", "cave_reedscythe"].forEach((n) => { items[n] = { name: n, type: "x" }; });
+["gem0", "candycane", "armorbox", "witchparcel", "seashell"].forEach((n) => { items[n] = { name: n, type: "x", e: 1, s: 9999 }; });
+items.lostearring = { name: "lostearring", type: "x", e: 1 };
+globalThis.G = { items, monsters: {}, npcs: {}, drops: {} };
+const live = require(path.join(root, "bot", "lib", "live-settings.js"));
+const util = { log() {}, status() {}, errReason: String, findItemIndex: (fn) => character.items.findIndex((i) => i && fn(i)) };
+const fresh = () => JSON.parse(JSON.stringify(require(path.join(root, "bot", "config.js"))));
+
+const config = fresh(), other = fresh();
+const ls = live(config, util), lsOther = live(other, util); // the merchant, and the process that takes the command
+let owned = {}, ladderSpare = false;
+const workshop = { isReserved: () => false, isLadderStock: () => false, isLadderSpare: () => ladderSpare, fillsEmptySlot: () => false,
+    isSpareJoyRing: () => false, isGoalStock: () => false, isOutgrownGoalCopy: () => false, ownedCount: (n) => owned[n] || 0 };
+const mer = { npcSold: new Set(), stocked: new Map(), users: new Map(), startedAt: NOW };
+require(path.join(root, "bot", "roles", "merchant", "selling.js"))(mer, { config, util, comms: { on() {} }, workshop });
+const it = (name, level, extra) => Object.assign({ name, level: level || 0 }, extra || {});
+const S = "merchantRole.sellLive.", H = "workshop.exchange.holdLive.";
+
+check(!mer.isSellable(it("glolipop")) && !mer.isSellable(it("ololipop")) && mer.isSellable(it("cclaw")), "config.js: no Lolipop Mace is sold, the Crab Claw still is");
+
+// a new entry: any item, from 10 minutes after the change on
+owned = { ololipop: 5 };
+check(lsOther.set(S + "ololipop", { keep: 2, maxLevel: 1 }) === null, "any item can be entered, a Lolipop Mace too");
+ls.apply();
+check(!mer.isSellable(it("ololipop")), "just entered: not sold yet");
+NOW += 9 * MIN; ls.apply();
+check(!mer.isSellable(it("ololipop")), "after 9 minutes: still not");
+NOW += 2 * MIN; ls.apply();
+check(mer.isSellable(it("ololipop")) && mer.isSellable(it("ololipop", 1)) && !mer.isSellable(it("ololipop", 2)), "after 11 minutes: sold up to its level");
+owned = { ololipop: 2 };
+check(!mer.isSellable(it("ololipop")), "never below keep");
+owned = { ololipop: 5 };
+check(!mer.isSellable(it("ololipop", 0, { l: "l" })) && !mer.isSellable(it("ololipop", 0, { p: "shiny" })), "locked and shiny copies stay");
+check(lsOther.set(S + "ololipop", { keep: 2, maxLevel: 1 }) === null && (ls.apply(), mer.isSellable(it("ololipop"))), "the same entry saved again: no new wait");
+lsOther.set(S + "ololipop", { keep: 0, maxLevel: 1 }); ls.apply();
+check(!mer.isSellable(it("ololipop")), "a changed entry waits again");
+
+// a wait that only exists in the store (the merchant restarted) counts as well
+const c2 = fresh(), mer2 = Object.assign({}, mer);
+live(c2, util).apply();
+require(path.join(root, "bot", "roles", "merchant", "selling.js"))(mer2, { config: c2, util, comms: { on() {} }, workshop });
+check(!mer2.isSellable(it("ololipop")), "a restart keeps the wait");
+lsOther.clear(S + "ololipop"); NOW += 11 * MIN; ls.apply();
+check(!mer.isSellable(it("ololipop")), "removed: not sold any more");
+
+// never sell: at once, over config.js's entry and the other rules; back to config.js waits too
+owned = { snowball: 9 };
+check(mer.isSellable(it("snowball")), "config.js sells the Snowball");
+lsOther.set(S + "snowball", false); ls.apply();
+check(!mer.isSellable(it("snowball")), "never sell: stops at once");
+NOW += 11 * MIN; ls.apply();
+check(!mer.isSellable(it("snowball")), "and stays");
+lsOther.clear(S + "snowball"); ls.apply();
+check(!mer.isSellable(it("snowball")), "back to config.js: waits 10 minutes too");
+NOW += 11 * MIN; ls.apply();
+check(mer.isSellable(it("snowball")), "then config.js's entry counts again");
+ladderSpare = true;
+check(mer.isSellable(it("armorpiece")), "spare ladder armor is sold without an entry");
+lsOther.set(S + "armorpiece", false); ls.apply();
+check(!mer.isSellable(it("armorpiece")), "never sell stops that rule too");
+ladderSpare = false;
+lsOther.set(S + "cave_reedscythe", { keep: 1, maxLevel: 0 }); NOW += 11 * MIN; ls.apply(); owned = { cave_reedscythe: 3 };
+check(mer.isSellable(it("cave_reedscythe", 0, { p: "cavefound" })), "a live entry keeps the titles of config.js's entry");
+
+// refused
+check(/not a live setting/.test(ls.set(S + "nosuchitem", false)) && /not a live setting/.test(ls.set(S + "constructor", false)) && /not a live setting/.test(ls.set("merchantRole.sellLive", {})),
+    "an unknown item, a prototype name, the whole object: refused");
+check([true, null, {}, { keep: -1, maxLevel: 0 }, { keep: 0.5, maxLevel: 0 }, { keep: 0, maxLevel: 99 }, { keep: 0, maxLevel: 0, x: 1 }, "0"].every((v) => /not allowed/.test(ls.set(S + "snowball", v))), "bad sell values: refused");
+check(/not allowed/.test(ls.set(H + "gem0", "yes")), "a hold switch takes true / false only");
+
+// hold
+const ex = config.workshop.exchange;
+check(live.isHeld(ex, "gem0") && !live.isHeld(ex, "candycane"), "config.js: gems held, Candy Canes exchanged");
+lsOther.set(H + "gem0", false); lsOther.set(H + "candycane", true); lsOther.set(H + "armorbox", false); lsOther.set(H + "witchparcel", false); lsOther.set(H + "lostearring", false);
+ls.apply();
+check(!live.isHeld(ex, "gem0") && live.isHeld(ex, "candycane"), "the web app's switches count");
+const names = live.exchangeNames(ex, G);
+check(names.includes("witchparcel") && !names.includes("armorbox") && !names.includes("lostearring"), "an item outside config.js's list is exchanged when switched on; an on-demand box stays on demand, unstackable ones are left alone");
+lsOther.clear(H + "gem0"); lsOther.clear(H + "witchparcel"); ls.apply();
+check(live.isHeld(ex, "gem0") && !live.exchangeNames(ex, G).includes("witchparcel"), "cleared: config.js again");
+
+// the workshop itself
+(async () => {
+    const exchanged = [];
+    globalThis.exchange = async (i) => { exchanged.push(character.items[i].name); character.items[i].q--; if (!character.items[i].q) character.items[i] = null; return { reward: "x" }; };
+    const wks = { blockedUntil: {}, goTo: async () => {}, boost: async () => {}, ownedCount: () => 0, classes: {}, npcPos: () => true, bankSnapshot: { free: 20, items: [] } };
+    const cfgW = fresh();
+    Object.assign(cfgW.workshop.exchange, { enabled: true, batch: 2, keepFree: 8 });
+    const lsW = live(cfgW, util); lsW.apply();
+    require(path.join(root, "bot", "roles", "workshop", "exchange.js"))(wks, { config: cfgW, util, comms: { on() {}, send() {} } });
+    character.items = [{ name: "candycane", q: 3 }, { name: "gem0", q: 3 }];
+    check(await wks.autoExchange() === false && !exchanged.length, "both held (Candy Cane in the web app, gem in config.js): nothing is exchanged");
+    lsOther.clear(H + "candycane"); lsW.apply();
+    check(await wks.autoExchange() === true && exchanged.join() === "candycane,candycane", "back to config.js: the Candy Canes go, the gems stay (" + exchanged.join() + ")");
+    console.log(failed ? failed + " FAILED" : "all passed");
+    process.exit(failed ? 1 : 0);
+})();

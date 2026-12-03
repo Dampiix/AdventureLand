@@ -37,6 +37,7 @@ export function logoutCookie() { return COOKIE + "=; HttpOnly; SameSite=Strict; 
 const botRequire = createRequire(path.join(REPO, "bot", "gear", "ladders.js"));
 export const lad = botRequire(path.join(REPO, "bot", "gear", "ladders.js"));
 export const swapSets = botRequire(path.join(REPO, "bot", "gear", "swap-sets.js"));
+export const liveSettings = botRequire(path.join(REPO, "bot", "lib", "live-settings.js")); // the sell / hold list helpers (v1.240.90)
 
 // config.js as the repo has it (what a cleared live setting goes back to); read once.
 let cfgCache = null;
@@ -72,6 +73,14 @@ export function checkGear(key, value, cfg, gear) {
 }
 export function checkSetting(key, value, cfg, monsters, gear) {
     if (gearKey(key, cfg)) return checkGear(key, value, cfg, gear);
+    const list = liveSettings.listKey(key); // the Lists page: one item's sell entry or its hold switch
+    if (list) {
+        const items = gear && gear.G && gear.G.items;
+        if (!items) return "no game data on the server";
+        if (!Object.prototype.hasOwnProperty.call(items, list.item)) return "no such item";
+        if (!liveSettings.listValueOk(list.kind, value)) return list.kind === "hold" ? "hold or not only" : "{ keep, maxLevel } as whole numbers, or false";
+        return null;
+    }
     if (key === "targeting.farm") {
         const one = (v) => typeof v === "string" && !!monsters[v];
         if (value === null || one(value)) return null;
@@ -89,7 +98,7 @@ export function checkSetting(key, value, cfg, monsters, gear) {
 
 export function isLiveKey(key, cfg) {
     if (LIVE_KEYS.includes(key)) return true;
-    if (gearKey(key, cfg)) return true;
+    if (gearKey(key, cfg) || liveSettings.listKey(key)) return true;
     const m = /^events\.policy\.([a-z0-9_]+)$/.exec(String(key));
     return !!(m && cfg.events && cfg.events.policy && Object.prototype.hasOwnProperty.call(cfg.events.policy, m[1]));
 }

@@ -11,10 +11,17 @@
 // fighters' equip pass, the merchant's ladder round, the luck swap, the Blaster and the warrior's splash read
 // config.gearPlan on every step). Pieces a gear change drops off the plan are listed in bot_live_settings.removed
 // { item: time } - the merchant sells none of them for 24 h (roles/merchant/selling.js), so a wrong edit can be undone.
+// v1.240.90 (player request 2026-12-03): the merchant's sell list and the exchange hold list, one key per item, so only
+// the differences to config.js are stored:
+//   merchantRole.sellLive.<item>       { keep, maxLevel } = sold, false = never sold by the merchant
+//   workshop.exchange.holdLive.<item>  true = held, false = exchanged (an on-demand box: opened for wishes)
+// A changed or cleared sell entry starts to count after SELL_WAIT_MS (bot_live_settings.sellWait { item: until }): until
+// then the merchant sells no copy of that item at all.
 // =====================================================================
 
 const STORE_KEY = "bot_live_settings";
 const REMOVED_MS = 24 * 60 * 60 * 1000; // sell protection after a gear change
+const SELL_WAIT_MS = 10 * 60 * 1000;    // a changed sell entry counts after this
 const lad = require("../gear/ladders.js");
 const swapSets = require("../gear/swap-sets.js");
 const bool = function (v) { return v === true || v === false; };
@@ -54,6 +61,56 @@ function gearItems(key, v) {
     });
     return Object.keys(out);
 }
+// ---- the sell and the hold list (v1.240.90) - pure helpers, also used by the web server ----
+const own = function (o, k) { return !!o && Object.prototype.hasOwnProperty.call(o, k); };
+function listKey(key) {
+    const m = /^(merchantRole\.sellLive|workshop\.exchange\.holdLive)\.(\w+)$/.exec(String(key));
+    return m ? { kind: m[1] === "merchantRole.sellLive" ? "sell" : "hold", item: m[2] } : null;
+}
+const whole = function (n, max) { return typeof n === "number" && Math.floor(n) === n && n >= 0 && n <= max; };
+function listValueOk(kind, v) {
+    if (kind === "hold") return v === true || v === false;
+    if (v === false) return true;
+    return !!v && typeof v === "object" && !Array.isArray(v) && Object.keys(v).sort().join() === "keep,maxLevel" && whole(v.keep, 99999) && whole(v.maxLevel, 15);
+}
+// The sell rule of an item: config.js's entry ("name" or { name, maxLevel, keep, titles }) with the live one over it.
+function sellRuleOf(m, name) {
+    let rule = null;
+    (m.sellList || []).some(function (e) {
+        if (e === name) rule = { maxLevel: 0, keep: 0, titles: [] };
+        else if (e && e.name === name) rule = { maxLevel: e.maxLevel || 0, keep: e.keep || 0, titles: e.titles || [] };
+        return !!rule;
+    });
+    const live = own(m.sellLive, name) ? m.sellLive[name] : undefined;
+    if (live === false) return null;
+    if (live) return { maxLevel: live.maxLevel, keep: live.keep, titles: rule ? rule.titles : [] };
+    return rule;
+}
+// Not sold by any rule: set to "never" in the web app, or its entry changed less than SELL_WAIT_MS ago.
+function sellBlocked(m, name, now) {
+    if (own(m.sellLive, name) && m.sellLive[name] === false) return true;
+    return own(m.sellWait, name) && m.sellWait[name] > (now || Date.now());
+}
+function isHeld(ex, name) {
+    const live = own(ex.holdLive, name) ? ex.holdLive[name] : undefined;
+    return typeof live === "boolean" ? live : (ex.hold || []).includes(name);
+}
+// What the workshop exchanges by itself: config.js's list, then the stackable ones switched on in the web app (an
+// on-demand box stays on demand).
+function exchangeNames(ex, g) {
+    const list = (ex.items || []).slice();
+    Object.keys(ex.holdLive || {}).forEach(function (n) {
+        if (ex.holdLive[n] !== false || list.includes(n) || (ex.onDemand || []).includes(n)) return;
+        if (own(g.items, n) && g.items[n].e && g.items[n].s) list.push(n);
+    });
+    return list;
+}
+function listRuleExists(m, config) {
+    const g = gameData(), k = listKey(m[0]);
+    const parent = k.kind === "sell" ? config.merchantRole && config.merchantRole.sellLive : config.workshop && config.workshop.exchange && config.workshop.exchange.holdLive;
+    return !!parent && !!g && own(g.items, k.item);
+}
+
 function isGearKey(key) { return /^gearPlan\.(ladders\.slots\.|swapSets$)/.test(String(key)); }
 
 // key (or pattern) -> check(value, config, key) and what to do after a change
@@ -72,6 +129,9 @@ const WHITELIST = [
     { pattern: /^gearPlan\.ladders\.slots\.([a-z]+)$/, check: ladderOk,
         exists: function (m, config) { const l = config.gearPlan && config.gearPlan.ladders; return !!(l && l.slots && Object.prototype.hasOwnProperty.call(l.slots, m[1])); } },
     { key: "gearPlan.swapSets", check: swapSetsOk },
+    // The merchant's sell list and the exchange hold list, per item (v1.240.90).
+    { pattern: /^merchantRole\.sellLive\.(\w+)$/, check: function (v) { return listValueOk("sell", v); }, exists: listRuleExists },
+    { pattern: /^workshop\.exchange\.holdLive\.(\w+)$/, check: function (v) { return listValueOk("hold", v); }, exists: listRuleExists },
 ];
 
 function rule(key, config) {
@@ -115,6 +175,7 @@ function createLiveSettings(config, util, hooks) {
         if (bad) return bad;
         const s = read();
         if (isGearKey(key)) noteRemoved(s, key, getPath(config, key), value);
+        if (JSON.stringify(s.values[key]) !== JSON.stringify(value)) noteSellWait(s, key);
         s.values[key] = value;
         s.at = Date.now(); s.by = by || character.name;
         store(s);
@@ -125,11 +186,21 @@ function createLiveSettings(config, util, hooks) {
         const s = read();
         if (!(key in s.values)) return "not set: " + key;
         if (isGearKey(key)) noteRemoved(s, key, getPath(config, key), key in original ? original[key] : getPath(config, key));
+        noteSellWait(s, key);
         delete s.values[key];
         s.at = Date.now(); s.by = by || character.name;
         store(s);
         apply();
         return null;
+    }
+    // A changed sell entry: nothing of that item is sold for SELL_WAIT_MS.
+    function noteSellWait(s, key) {
+        const k = listKey(key);
+        if (!k || k.kind !== "sell") return;
+        const now = Date.now(), wait = {};
+        Object.keys(s.sellWait || {}).forEach(function (n) { if (s.sellWait[n] > now) wait[n] = s.sellWait[n]; });
+        wait[k.item] = now + SELL_WAIT_MS;
+        s.sellWait = wait;
     }
     // Pieces the change drops off the plan: not sold for 24 h (s.removed: { item: time }; older ones are dropped).
     function noteRemoved(s, key, before, after) {
@@ -144,6 +215,7 @@ function createLiveSettings(config, util, hooks) {
     // Lay the stored values over the config; give config.js's value back for a cleared key.
     function apply() {
         const s = read();
+        if (config.merchantRole) config.merchantRole.sellWait = s.sellWait || {}; // before the values: a new sell entry never counts without its wait
         const json = JSON.stringify(s.values);
         if (json === lastJson) return [];
         lastJson = json;
@@ -179,6 +251,13 @@ module.exports = createLiveSettings;
 module.exports.STORE_KEY = STORE_KEY;
 module.exports.rule = rule;
 module.exports.REMOVED_MS = REMOVED_MS;
+module.exports.SELL_WAIT_MS = SELL_WAIT_MS;
+module.exports.listKey = listKey;
+module.exports.listValueOk = listValueOk;
+module.exports.sellRuleOf = sellRuleOf;
+module.exports.sellBlocked = sellBlocked;
+module.exports.isHeld = isHeld;
+module.exports.exchangeNames = exchangeNames;
 // Is this item protected from selling (dropped off the gear plan by a web app edit within 24 h)? store: bot_live_settings.
 module.exports.recentlyRemoved = function (store, name, now) {
     const t = store && store.removed && store.removed[name];

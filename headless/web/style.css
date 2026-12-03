@@ -117,6 +117,7 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .safe.ok { background: rgba(60, 207, 124, .18); color: #3ccf7c; }
 .safe.bad { background: rgba(255, 107, 107, .16); color: #ff8a8a; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mabil { color: #f0a83a; }
+.filters label.check input.lnum { width: 90px; min-width: 0; flex: 0 0 auto; }
 .igrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 6px; }
 .icell { background: #000; border-radius: 4px; padding: 4px; text-align: center; cursor: pointer; border: 2px solid transparent; }
 .icell.sel { border-color: var(--accent); }

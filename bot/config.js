@@ -22,7 +22,7 @@ function setSlots(name, level) {
 const swapSets = require("./gear/swap-sets.js");
 
 const config = {
-    version: "1.240.89-pilot",
+    version: "1.240.90-pilot",
 
     // One account per player (2026-11-25, docs/architecture/team-config.md). A new character goes into
     // account.characters; who plays together is leader + team. How a character was started decides its mode: the leader
@@ -760,7 +760,8 @@ const config = {
             craftWhenComplete: ["xbox"],
             // Opened only when a wished item comes out of them.
             onDemand: ["armorbox"],
-            // Hoarded, not exchanged or opened (empty the list for a big batch).
+            // Hoarded, not exchanged or opened (empty the list for a big batch). holdLive: the web app's changes (lib/live-settings.js).
+            holdLive: {},
             hold: ["gem0", "gem1", "marketparcel", "armorbox", "xbox"], // + Merrit's parcels; xbox: crafted, opened by hand for now (v1.240.49, player 2026-11-29); the Holiday exchangeables (candycane, mistletoe, ornament) were collected first (v1.240.58) and are exchanged since v1.240.88 (player 2026-12-02)
         },
     },
@@ -783,6 +784,7 @@ const config = {
         goldReserve: { ratio: 0.2, min: 0, max: 1000000 }, // never spend below 20% of our gold (max 1M)
         // A plain name sells +0 copies, { name, maxLevel } up to that level. Never listed: Phoenix/event weapons, craft or
         // Witch's Cipher ingredients, Short Swords, Rugged/Heavy armor, accessories and books other than HP/VIT ones.
+        sellLive: {}, // the web app's changes to the list below (lib/live-settings.js, v1.240.90)
         sellList: [
             "slimestaff", "mushroomstaff",
             { name: "stinger", maxLevel: 2 }, // +3 and up are rogue daggers
@@ -820,10 +822,9 @@ const config = {
             { name: "quiver", maxLevel: 2 },
             // Materials without a plan.
             "rattail", "smush",
-            // Full bank (player decision 2026-11-25): Crab Claw weapons +0 (the Reed Scythe: see the cave weapons above); the
-            // green Lolipop Maces +0 only while no fighter wishes them (the warrior holds the orange ones, which stand above
-            // the green - isReserved).
-            "cclaw", "glolipop",
+            // Full bank (player decision 2026-11-25): Crab Claw weapons +0 (the Reed Scythe: see the cave weapons above). The
+            // green Lolipop Mace is off the list since v1.240.90: the player keeps every Lolipop.
+            "cclaw",
             "dawnwardaegis", // Skeletor drop, paladin-only shield
             "vitscroll", "lspores", // VIT stat scrolls (we use STR/INT/DEX; the shop sells them), Large Spores
         ],

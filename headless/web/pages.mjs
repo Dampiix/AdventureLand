@@ -83,6 +83,37 @@ export function merchantView(dir, cfg) {
     };
 }
 
+// The Lists page (2026-12-03, player request): the merchant's sell list and what is exchanged or held - config.js with the
+// web app's entries over it, by the bot's own helpers (lib/live-settings.js) - and the stock (bank as last seen + bag).
+export function listsView(dir, cfg, G, live, characters) {
+    const st = readStore(dir) || {};
+    const ls = st.bot_live_settings || {}, values = ls.values || {};
+    const merch = (cfg.account && cfg.account.merchant) || "VizMerch";
+    const m = { sellList: (cfg.merchantRole || {}).sellList || [], sellLive: {}, sellWait: ls.sellWait || {} };
+    const cx = (cfg.workshop || {}).exchange || {};
+    const ex = { items: cx.items || [], onDemand: cx.onDemand || [], hold: cx.hold || [], holdLive: {} };
+    Object.keys(values).forEach((k) => { const l = live.listKey(k); if (l) (l.kind === "sell" ? m.sellLive : ex.holdLive)[l.item] = values[k]; });
+    const stock = {}; // name -> [level, count, title, locked]
+    const bank = st["workshop_bank:" + merch] || {};
+    const bag = ((characters || []).find((c) => c.name === merch) || {}).items || [];
+    (bank.items || []).concat(bag).forEach((i) => { if (i && i.name) (stock[i.name] = stock[i.name] || []).push([i.level || 0, i.q || 1, i.p || null, i.l ? 1 : 0]); });
+    const price = {};
+    Object.keys(G.items).forEach((k) => { price[k] = Math.floor((G.items[k].g || 0) * ((G.multipliers || {}).buy_to_sell || 0.6)); });
+    const now = Date.now();
+    const inConfig = m.sellList.map((e) => (typeof e === "string" ? e : e.name));
+    const sellNames = [...new Set(inConfig.concat(Object.keys(m.sellLive), Object.keys(m.sellWait).filter((n) => m.sellWait[n] > now)))].filter((n) => G.items[n]);
+    const sell = sellNames.map((n) => ({ name: n, rule: live.sellRuleOf(m, n), live: n in m.sellLive, inConfig: inConfig.includes(n), never: m.sellLive[n] === false, waitUntil: m.sellWait[n] > now ? m.sellWait[n] : null }));
+    const auto = live.exchangeNames(ex, G);
+    const source = (((cfg.elixirs || {}).exchange) || {}).source || null;
+    const exNames = [...new Set(ex.items.concat(ex.onDemand, ex.hold, Object.keys(ex.holdLive), Object.keys(stock)))].filter((n) => G.items[n] && G.items[n].e && G.items[n].s);
+    const exchange = exNames.map((n) => ({
+        name: n, need: G.items[n].e, q: (stock[n] || []).reduce((s, x) => s + x[1], 0), live: n in ex.holdLive,
+        onDemand: ex.onDemand.includes(n), elixirs: n === source,
+        state: live.isHeld(ex, n) ? "hold" : ex.onDemand.includes(n) ? "onDemand" : auto.includes(n) ? "exchange" : "off",
+    }));
+    return { now, bankAt: bank.at || null, waitMs: live.SELL_WAIT_MS, sell, exchange, stock, price };
+}
+
 export function marketView(dir) {
     const st = readStore(dir);
     const rounds = (st.bot_ponty_round_log || []).slice(-12).reverse().map((r) => ({

@@ -269,7 +269,7 @@
     return (Array.isArray(v) ? v : [v]).map(function (k, i) { return (Array.isArray(v) ? i + 1 + ". " : "") + monName(k) + " (" + k + ")"; }).join(", ");
   }
   function subnav(on) {
-    return "<div class='subnav'><a href='#/control'" + (on === "control" ? " class='on'" : "") + ">Switches</a><a href='#/control/monsters'" + (on === "monsters" ? " class='on'" : "") + ">Monsters</a><a href='#/control/items'" + (on === "items" ? " class='on'" : "") + ">Items</a></div>";
+    return "<div class='subnav'><a href='#/control'" + (on === "control" ? " class='on'" : "") + ">Switches</a><a href='#/control/monsters'" + (on === "monsters" ? " class='on'" : "") + ">Monsters</a><a href='#/control/items'" + (on === "items" ? " class='on'" : "") + ">Items</a><a href='#/control/lists'" + (on === "lists" ? " class='on'" : "") + ">Lists</a></div>";
   }
   function monPicture(m, box) {
     var s = m.sprite;
@@ -367,6 +367,93 @@
   function shortWhy(w) { w = String(w || "not safe"); return w.length > 38 ? w.slice(0, 36) + "…" : w; }
   function loadModel() {
     getJson("/api/model").then(function (m) { model = m; }).catch(function () { /* tiles without the model */ });
+  }
+
+  // ---- Lists (Control, 2026-12-03): what the merchant sells to the NPC, what is exchanged or held ----
+  var lists = null, listDraft = null, listText = "";
+  var SELL_KEY = "merchantRole.sellLive.", HOLD_KEY = "workshop.exchange.holdLive.";
+  function loadLists() { getJson("/api/lists").then(function (l) { lists = l; render(); }).catch(function (e) { steerMsg = "lists: " + e.message; render(); }); }
+  function ownedOf(name) { return (lists.stock[name] || []).reduce(function (s, x) { return s + x[1]; }, 0); }
+  // At most this many copies go: not locked, no title (but the entry's own), up to maxLevel, above keep. Copies a fighter
+  // wishes for or a ladder keeps stay on top of that - only the bot knows those.
+  function sellCount(name, keep, maxLevel, titles) {
+    var fit = (lists.stock[name] || []).reduce(function (s, x) { return s + (x[0] <= maxLevel && !x[3] && (!x[2] || (titles || []).indexOf(x[2]) >= 0) ? x[1] : 0); }, 0);
+    return Math.max(0, Math.min(fit, ownedOf(name) - keep));
+  }
+  function draftText() {
+    var n = sellCount(listDraft.name, listDraft.keep, listDraft.maxLevel, listDraft.titles);
+    return "We hold " + ownedOf(listDraft.name) + " - up to " + n + " would be sold" + (n ? ", about " + human(n * (lists.price[listDraft.name] || 0)) + " gold at +0 prices" : "") + ".";
+  }
+  function listsPage() {
+    if (!lists) return subnav("lists") + "<div class='card muted'>loading…</div>";
+    var can = steer && steer.canSteer && steer.loggedIn;
+    var head = (steerMsg ? "<div class='card small' style='margin-bottom:12px'>" + esc(steerMsg) + "</div>" : "") +
+      (can ? "" : "<div class='card small' style='margin-bottom:12px'><a href='#/control'>Log in on Switches</a> to change the lists.</div>");
+    var pill = function (live) { return live ? "<span class='pill live'>live</span>" : "<span class='pill'>config.js</span>"; };
+    var row = function (name, info, btns) {
+      return "<div class='ctl'><div class='itemhead'>" + cell({ name: name, level: 0, q: 1 }) + "<div><b>" + esc(itemName(name)) + "</b> <span class='mkey'>" + esc(name) + "</span> " + info + "</div></div>" + (can ? "<div class='btns'>" + btns + "</div>" : "") + "</div>";
+    };
+    var byItem = function (a, b) { return itemName(a.name).localeCompare(itemName(b.name)); };
+    var exBox = "<section><h3>Exchange or hold</h3><div class='card'>" + lists.exchange.slice().sort(byItem).map(function (x) {
+      var open = x.onDemand ? "onDemand" : "exchange";
+      var what = { hold: "held", onDemand: "opened when a wished item comes out of it", exchange: x.elixirs ? "exchanged while the team's elixirs are short" : "exchanged", off: "not exchanged" }[x.state];
+      return row(x.name, (x.state === "off" ? "" : pill(x.live)) + "<div class='muted small'>" + what + " · we hold " + human(x.q) + (x.need > 1 ? " (" + x.need + " per exchange)" : "") + "</div>",
+        "<button data-hold='false' data-name='" + esc(x.name) + "' class='" + (x.state === open ? "on" : "") + "'>" + (x.onDemand ? "on demand" : "exchange") + "</button>" +
+        "<button data-hold='true' data-name='" + esc(x.name) + "' class='" + (x.state === "hold" ? "on" : "") + "'>hold</button>" +
+        (x.live ? "<button data-lclear='" + HOLD_KEY + esc(x.name) + "' data-name='" + esc(x.name) + "'>config.js</button>" : ""));
+    }).join("") + "</div></section>";
+    var edit = !can ? "" : listDraft ? "<section><h3>Sell entry</h3><div class='card'><div class='itemhead'>" + cell({ name: listDraft.name, level: 0, q: 1 }) + "<div><b>" + esc(itemName(listDraft.name)) + "</b> <span class='mkey'>" + esc(listDraft.name) + "</span><div class='muted small' id='l-est'>" + esc(draftText()) + "</div></div></div>" +
+        "<div class='filters' style='margin-top:10px'><label class='check'>keep <input id='l-keep' class='lnum' type='number' min='0' max='99999' value='" + listDraft.keep + "'></label><label class='check'>sell up to + <input id='l-max' class='lnum' type='number' min='0' max='15' value='" + listDraft.maxLevel + "'></label><button id='l-save' class='on'>Save</button><button id='l-cancel'>Cancel</button></div>" +
+        "<div class='muted small'>Selling starts " + Math.round(lists.waitMs / 60000) + " minutes after saving; until then no copy is sold.</div></div></section>" : "";
+    var found = !can || !listText ? [] : Object.keys(names.items).filter(function (k) { return (names.items[k] + " " + k).toLowerCase().indexOf(listText.toLowerCase()) >= 0; })
+      .sort(function (a, b) { return names.items[a].localeCompare(names.items[b]) || a.localeCompare(b); });
+    var add = !can ? "" : "<div class='filters'><input id='l-text' placeholder='add an item: name or key' value='" + esc(listText) + "'></div>" +
+      (found.length ? "<div class='igrid' style='margin-bottom:10px'>" + found.slice(0, 40).map(function (k) { return "<div class='icell' data-ledit='" + esc(k) + "' title='" + esc(names.items[k] + " (" + k + ")") + "'>" + cell({ name: k, level: 0, q: 1 }) + "<div class='iname'>" + esc(names.items[k]) + "</div></div>"; }).join("") + "</div>" + (found.length > 40 ? "<p class='muted small'>" + found.length + " items - type more to narrow down.</p>" : "") : "");
+    var sellBox = "<section><h3>Sold to the NPC <span class='muted small'>bank seen " + (lists.bankAt ? hhmm(lists.bankAt) : "–") + "</span></h3>" + add + "<div class='card'>" + lists.sell.slice().sort(byItem).map(function (x) {
+      var r = x.rule, n = r ? sellCount(x.name, r.keep, r.maxLevel, r.titles) : 0;
+      var what = x.never ? "never sold" : !r ? "no entry any more" : "up to +" + r.maxLevel + (r.keep ? ", keeps " + r.keep : "") + (r.titles.length ? ", also titled " + r.titles.join(", ") : "");
+      return row(x.name, pill(x.live) + (x.waitUntil ? " <span class='warn small'>" + (r ? "selling starts " : "protected until ") + hhmm(x.waitUntil) + "</span>" : "") +
+        "<div class='muted small'>" + esc(what) + " · we hold " + human(ownedOf(x.name)) + (n ? ", up to " + human(n) + " to sell" : "") + "</div>",
+        "<button data-ledit='" + esc(x.name) + "'>Edit</button>" + (x.never ? "" : "<button data-lnever='" + esc(x.name) + "'>Never sell</button>") +
+        (x.live ? "<button data-lclear='" + SELL_KEY + esc(x.name) + "' data-name='" + esc(x.name) + "'>" + (x.inConfig ? "config.js" : "Remove") + "</button>" : ""));
+    }).join("") + "</div></section>";
+    var foot = "<p class='small muted'>Never sold, whatever the list says: locked and shiny copies, pieces a fighter wishes for, the ladders' stock. Without an entry the merchant also sells armor no ladder needs any more, spare Rings of Small Joys, outgrown shop gear and potions, and things a shop sells anyway; \"Never sell\" stops those too. The numbers are the most that can go.</p>";
+    return subnav("lists") + head + edit + sellBox + exBox + foot;
+  }
+  function wireLists() {
+    var redraw = function () { forceRender = true; render(); };
+    var send = function (body, label) {
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); // a focused field keeps the page from redrawing
+      sendCmd(body, label); setTimeout(loadLists, 3000);
+    };
+    var each = function (sel, fn) { document.querySelectorAll("#page " + sel).forEach(function (el) { el.onclick = function () { fn(el); }; }); };
+    var t = document.getElementById("l-text");
+    if (t) t.oninput = function () { listText = t.value; var pos = t.selectionStart; redraw(); var n = document.getElementById("l-text"); if (n) { n.focus(); n.setSelectionRange(pos, pos); } };
+    each("[data-ledit]", function (el) {
+      var name = el.getAttribute("data-ledit"), x = lists.sell.filter(function (s) { return s.name === name; })[0], r = (x && x.rule) || { keep: 0, maxLevel: 0, titles: [] };
+      listDraft = { name: name, keep: r.keep, maxLevel: r.maxLevel, titles: r.titles };
+      listText = ""; redraw(); window.scrollTo(0, 0);
+    });
+    [["l-keep", "keep", 99999], ["l-max", "maxLevel", 15]].forEach(function (f) {
+      var el = document.getElementById(f[0]);
+      if (el) el.oninput = function () { listDraft[f[1]] = el.value.trim() === "" ? NaN : Number(el.value); document.getElementById("l-est").textContent = draftOk() ? draftText() : "whole numbers only: keep 0-99999, level 0-15"; };
+    });
+    var draftOk = function () { var ok = function (n, max) { return Math.floor(n) === n && n >= 0 && n <= max; }; return ok(listDraft.keep, 99999) && ok(listDraft.maxLevel, 15); };
+    var save = document.getElementById("l-save"), cancel = document.getElementById("l-cancel");
+    if (cancel) cancel.onclick = function () { listDraft = null; redraw(); };
+    if (save) save.onclick = function () {
+      if (!draftOk()) return;
+      if (!confirm("Sell " + itemName(listDraft.name) + " (" + listDraft.name + ") up to +" + listDraft.maxLevel + ", keep " + listDraft.keep + "?\n" + draftText() + "\nStarts in " + Math.round(lists.waitMs / 60000) + " minutes. A sale can't be undone.")) return;
+      var d = listDraft; listDraft = null;
+      send({ cmd: "set", key: SELL_KEY + d.name, value: { keep: d.keep, maxLevel: d.maxLevel } }, "sell " + itemName(d.name));
+    };
+    each("[data-lnever]", function (el) { var n = el.getAttribute("data-lnever"); send({ cmd: "set", key: SELL_KEY + n, value: false }, "never sell " + itemName(n)); });
+    each("[data-lclear]", function (el) { send({ cmd: "clear", key: el.getAttribute("data-lclear") }, itemName(el.getAttribute("data-name")) + " back to config.js"); });
+    each("[data-hold]", function (el) {
+      var n = el.getAttribute("data-name"), hold = el.getAttribute("data-hold") === "true", x = lists.exchange.filter(function (e) { return e.name === n; })[0];
+      if (!hold && !confirm((x.onDemand ? "Open " : "Exchange ") + itemName(n) + (x.onDemand ? " on demand" : "") + "? We hold " + x.q + ". An exchange can't be undone.")) return;
+      send({ cmd: "set", key: HOLD_KEY + n, value: hold }, itemName(n) + (hold ? " held" : x.onDemand ? " on demand" : " exchanged"));
+    });
   }
 
   // ---- Items (Control): every item; tap one for where it drops; "Farm this item" sets its best sources as the farm list ----
@@ -1074,6 +1161,7 @@
     if (h === "control") return { page: "control" };
     if (h === "control/monsters") return { page: "monsters" };
     if (h === "control/items") return { page: "items" };
+    if (h === "control/lists") return { page: "lists" };
     if (h === "merchant") return { page: "merchant" };
     if (h === "market") return { page: "market" };
     if (h === "history") return { page: "history" };
@@ -1084,14 +1172,15 @@
   var forceRender = false;
   function render() {
     var r = route(), now = Date.now();
-    document.querySelectorAll("nav a").forEach(function (a) { a.className = a.getAttribute("data-page") === (r.page === "char" ? "overview" : (r.page === "monsters" || r.page === "items") ? "control" : r.page) ? "on" : ""; });
+    document.querySelectorAll("nav a").forEach(function (a) { a.className = a.getAttribute("data-page") === (r.page === "char" ? "overview" : (r.page === "monsters" || r.page === "items" || r.page === "lists") ? "control" : r.page) ? "on" : ""; });
     var el = document.getElementById("page");
     var focus = document.activeElement && document.activeElement.id === "f-text";
     // Control: no redraw while a choice or the password field has the focus (the 5 s refresh would drop it)
-    var busy = !forceRender && (r.page === "control" || r.page === "monsters" || r.page === "items" || r.page === "gear" || r.page === "merchant") && document.activeElement && el.contains(document.activeElement) && /^(SELECT|INPUT)$/.test(document.activeElement.tagName);
-    if (!busy) el.innerHTML = r.page === "char" ? characterPage(r.name, now) : r.page === "drops" ? dropsPage() : r.page === "run" ? runPage(now) : r.page === "control" ? controlPage() : r.page === "monsters" ? monstersPage() : r.page === "items" ? itemsPage() : r.page === "gear" ? gearPage() : r.page === "merchant" ? merchantPage() : r.page === "market" ? marketPage() : r.page === "history" ? historyPage() : overview(now);
+    var busy = !forceRender && (r.page === "control" || r.page === "monsters" || r.page === "items" || r.page === "lists" || r.page === "gear" || r.page === "merchant") && document.activeElement && el.contains(document.activeElement) && /^(SELECT|INPUT)$/.test(document.activeElement.tagName);
+    if (!busy) el.innerHTML = r.page === "char" ? characterPage(r.name, now) : r.page === "drops" ? dropsPage() : r.page === "run" ? runPage(now) : r.page === "control" ? controlPage() : r.page === "monsters" ? monstersPage() : r.page === "items" ? itemsPage() : r.page === "lists" ? listsPage() : r.page === "gear" ? gearPage() : r.page === "merchant" ? merchantPage() : r.page === "market" ? marketPage() : r.page === "history" ? historyPage() : overview(now);
     if ((r.page === "control" || r.page === "monsters" || r.page === "items") && !busy) wireControl();
     if (r.page === "items" && !busy) wireItems();
+    if (r.page === "lists" && !busy && lists) wireLists();
     if (r.page === "monsters" && !busy) wireMonsters();
     if (r.page === "gear" && !busy) wireGear();
     if (r.page === "merchant" && !busy) wireMerchant();
@@ -1114,6 +1203,7 @@
       live = res[0]; report = res[1]; lastOk = Date.now();
       if (/^(control|monsters|items)$/.test(route().page)) { loadSteer(); loadModel(); }
       if (route().page === "gear" && !gearEdit) { loadSteer(); loadGear(); }
+      if (route().page === "lists") { loadSteer(); loadLists(); }
       loadForPage(route().page);
       document.getElementById("error").style.display = "none";
       render();
@@ -1123,7 +1213,7 @@
       el.style.display = "block";
     });
   }
-  window.addEventListener("hashchange", function () { picked = ""; steerMsg = ""; gearEdit = null; gearSearch = ""; forceRender = true; render(); if (/^(control|monsters|items)$/.test(route().page)) { loadSteer(); loadMonsters(); loadModel(); } if (route().page === "gear") { loadSteer(); loadGear(); } loadForPage(route().page, true); });
+  window.addEventListener("hashchange", function () { picked = ""; steerMsg = ""; gearEdit = null; gearSearch = ""; listDraft = null; listText = ""; if (route().page === "lists") { loadSteer(); loadLists(); } forceRender = true; render(); if (/^(control|monsters|items)$/.test(route().page)) { loadSteer(); loadMonsters(); loadModel(); } if (route().page === "gear") { loadSteer(); loadGear(); } loadForPage(route().page, true); });
   // A tap on an item cell shows its name under the sheet (phones have no hover); kept across the 5 s refresh.
   var picked = "";
   document.getElementById("page").addEventListener("click", function (e) {
@@ -1142,6 +1232,7 @@
   getJson("/api/names").then(function (n) { names = n; render(); }).catch(function () { /* keys instead of names */ });
   if (/^(control|monsters|items)$/.test(route().page)) { loadSteer(); loadMonsters(); loadModel(); }
   if (route().page === "gear") { loadSteer(); loadGear(); }
+  if (route().page === "lists") { loadSteer(); loadLists(); }
   loadForPage(route().page, true);
   load();
   setInterval(load, 5000);

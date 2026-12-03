@@ -3,7 +3,7 @@
 One bot for a whole Adventure Land team: up to three fighters and one merchant, all running the same code.
 The fighters farm, hunt bosses and level up; the merchant supplies them, sells, banks, trades with other players and upgrades their gear.
 
-> **Version:** `1.240.89-pilot` (`bot/config.js` → `version`) · **Teams:** `Dmpx…` (main account) and `Viz…` (second account) · **Code:** `bot/` → in-game CODE slots 20–44
+> **Version:** `1.240.90-pilot` (`bot/config.js` → `version`) · **Teams:** `Dmpx…` (main account) and `Viz…` (second account) · **Code:** `bot/` → in-game CODE slots 20–44
 
 ## Repository
 
@@ -994,7 +994,7 @@ The merchant ticks every second.
   - outgrown gear-goal copies;
   - spare Rings of Small Joys;
   - finished Rugged copies nobody needs;
-  - `merchantRole.sellList` entries up to their `maxLevel`, never below their `keep` copies (bag + bank; v1.240.48). The Holiday weapons are on it (Candy Cane Sword, Merry Mace, Bow of the Merry Ranger, Snowflakes; player decision 2026-11-29: weaker than what we wear), and the Ornament Staff with `keep: 1` - one stays as a Holiday set piece for the priest's luck swap. Since v1.240.50 also Ice Skates and Grinch's Capes with `keep: 1` (the bank was full after the first Grinch kill). Since v1.240.89 Angel Wings with `keep: 1` (player decision 2026-12-02: +3 stat and no armor, worse than the Horse Leather Cape; from the Holiday exchange). Since v1.240.54 an entry may list `titles`: a copy with that title is sold too (shiny and other titles never) - the cave weapons Reed Scythe and Locktooth with the "cavefound" title (player decision 2026-11-30). Since v1.240.66 the Holiday exchange rewards (player decision 2026-11-30; the exchange itself stays on `hold`): Warm Scarf and the Xmas Hat, Shoes, Sweater and Pants are sold, Rudolph's Red Nose and Santa's Belt keep 1, Mittens only beyond the gloves ladders' stock; Hot Chocolate and Eggnog are never sold (they stack: keeping all costs one slot each). A stack under a `keep` rule is sold only down to the kept count (it went whole before). Test: `node scripts/test-sell-holiday.cjs`;
+  - `merchantRole.sellList` entries up to their `maxLevel`, never below their `keep` copies (bag + bank; v1.240.48). The web app's Control → Lists page changes the list per item (v1.240.90, `merchantRole.sellLive`, [WEBAPP.md](docs/headless/WEBAPP.md)): any item, "never sell" stops every sell rule for it, and a changed entry sells nothing of that item for 10 minutes. Green Lolipop Maces are off the list since then. Test: `node scripts/test-sell-hold-lists.cjs`. The Holiday weapons are on it (Candy Cane Sword, Merry Mace, Bow of the Merry Ranger, Snowflakes; player decision 2026-11-29: weaker than what we wear), and the Ornament Staff with `keep: 1` - one stays as a Holiday set piece for the priest's luck swap. Since v1.240.50 also Ice Skates and Grinch's Capes with `keep: 1` (the bank was full after the first Grinch kill). Since v1.240.89 Angel Wings with `keep: 1` (player decision 2026-12-02: +3 stat and no armor, worse than the Horse Leather Cape; from the Holiday exchange). Since v1.240.54 an entry may list `titles`: a copy with that title is sold too (shiny and other titles never) - the cave weapons Reed Scythe and Locktooth with the "cavefound" title (player decision 2026-11-30). Since v1.240.66 the Holiday exchange rewards (player decision 2026-11-30; the exchange itself stays on `hold`): Warm Scarf and the Xmas Hat, Shoes, Sweater and Pants are sold, Rudolph's Red Nose and Santa's Belt keep 1, Mittens only beyond the gloves ladders' stock; Hot Chocolate and Eggnog are never sold (they stack: keeping all costs one slot each). A stack under a `keep` rule is sold only down to the kept count (it went whole before). Test: `node scripts/test-sell-holiday.cjs`;
   - outgrown potion sizes;
   - with `sellBuyable`, anything an NPC sells, at +0 (except consumables and scrolls).
 - **Wanderer's pieces** are sold once the priest's Wanderer goals are done (v1.224.0: only the priest runs the set).
@@ -1158,7 +1158,7 @@ A delivered wish is not fulfilled again for 6 h (rings and earrings excepted).
   - Vitality Earrings: at most 6 held at +0 while buyers pay 500k+ (`holdMax`, v1.238.17 - 24 had piled up), 3 kept at +2 (the Clover Studs, and still one compound of three); everything above goes on towards +5.
 - **Exchanges** (`workshop.exchange`):
   - Leather is exchanged, 10 at a time, while 8+ bag slots are free. Seashells (off in v1.227.4, back in v1.229.0) only while a stat elixir of the team is short - see Elixirs in §21; 40 always stay for Loaded Dice.
-  - Gems, Market Parcels and (since v1.224.5) Armor Boxes are held (`hold`): stockpiled for Band of Fury and Heavy armor later.
+  - Gems, Market Parcels and (since v1.224.5) Armor Boxes are held (`hold`; changed live on the web app's Lists page, `holdLive`, v1.240.90): stockpiled for Band of Fury and Heavy armor later.
   - Without the hold, Armor Boxes open only when a wished Rugged piece can come out (3 at a time, bank with 10+ free slots).
 - **Armor spares** (gear plan v3, replaces `boxArmor`, the orphan-stat and outgrown-goal rules): armor on a team fighter's ladder is kept as a base (one per fighter slot that needs it + 1); a copy no ladder needs any more is sold (`isLadderSpare`).
 - **Dismantling** (`dismantle`):

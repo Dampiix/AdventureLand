@@ -5,6 +5,8 @@
 // outside dependencies come in deps (config, util, comms).
 // =====================================================================
 
+const liveSettings = require("../../lib/live-settings.js"); // the web app's hold list (v1.240.90)
+
 module.exports = function install(wks, deps) {
     const config = deps.config;
     const util = deps.util;
@@ -47,7 +49,7 @@ module.exports = function install(wks, deps) {
             return Array.isArray(t) && t.some(function (d) { return d && d[1] === name; }) && G.items[src];
         });
         if (!sources.length) return false;
-        if ((ex.hold || []).includes(sources[0])) return false; // hoarded for a later batch
+        if (liveSettings.isHeld(ex, sources[0])) return false; // hoarded for a later batch
         if (wks.bankSnapshot && wks.bankSnapshot.free < (ex.onDemandBankFree || 10)) {
             util.log("workshop", "would open " + sources[0] + " for " + name + " but the bank is nearly full", "orange");
             return false;
@@ -137,10 +139,10 @@ module.exports = function install(wks, deps) {
             return false;
         }
         const now = Date.now();
-        for (const name of ex.items) {
+        for (const name of liveSettings.exchangeNames(ex, G)) {
             const def = G.items[name];
             if (!def || wks.blockedUntil["exchange:" + name] > now) continue;
-            if ((ex.hold || []).includes(name)) continue; // hoarded for a later batch
+            if (liveSettings.isHeld(ex, name)) continue; // hoarded for a later batch
             const need = def.e || 1;
             if (character.esize < ex.keepFree) return false;
             // The elixir source (Seashells, v1.229.0): only while a stat elixir of the team is short, and never below

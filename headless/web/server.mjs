@@ -26,7 +26,7 @@ import crypto from "node:crypto";
 import { collect, readStore } from "../../scripts/caracal-report.mjs";
 import * as steer from "./steer.mjs";
 import { itemSources } from "./drops.mjs";
-import { merchantView, marketView, readHistory, startHistory, goldView } from "./pages.mjs";
+import { merchantView, listsView, marketView, readHistory, startHistory, goldView } from "./pages.mjs";
 import { DIR, settings, isPrivate } from "../run.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -257,6 +257,11 @@ export function createServer(dir) {
             if (url.pathname === "/api/settings") return send(200, "application/json; charset=utf-8", JSON.stringify(steer.settingsView(steer.repoConfig(), readStore(dir), settings(dir), req)));
             if (url.pathname === "/api/gear") return send(200, "application/json; charset=utf-8", JSON.stringify(gearView(dir)));
             if (url.pathname === "/api/merchant") return send(200, "application/json; charset=utf-8", JSON.stringify(merchantView(dir, steer.repoConfig())));
+            if (url.pathname === "/api/lists") {
+                const G = gearCtx(dir).G;
+                if (!G) return send(503, "application/json; charset=utf-8", JSON.stringify({ error: "no game data" }));
+                return send(200, "application/json; charset=utf-8", JSON.stringify(listsView(dir, steer.repoConfig(), G, steer.liveSettings, readLive(dir))));
+            }
             if (url.pathname === "/api/market") return send(200, "application/json; charset=utf-8", JSON.stringify(marketView(dir)));
             if (url.pathname === "/api/history") return send(200, "application/json; charset=utf-8", JSON.stringify({ now: Date.now(), samples: readHistory(dir, Math.min(168, Math.max(1, Number(url.searchParams.get("h")) || 24))) }));
             if (url.pathname === "/api/gold") return send(200, "application/json; charset=utf-8", JSON.stringify(goldView(dir, steer.repoConfig(), Math.min(168, Math.max(1, Number(url.searchParams.get("h")) || 24)))));

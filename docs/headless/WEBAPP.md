@@ -228,4 +228,12 @@ scroll). Tests: the three endpoints in `scripts/test-headless-run.mjs`.
 
 **Farm reason, 2026-12-02 (player request, v1.240.86):** the Overview banner shows under the farm target why the team farms it - the leader's live `farm.source` and `farm.why` (a drop: the item and its value against the XP spot; the guide: its XP/s; a config list: what it skipped and why), monster keys turned into names.
 
+**Lists, 2026-12-03 (player request, v1.240.90):** Control -> Lists edits what the merchant sells to the NPC and what is
+exchanged or held. One live key per item (`merchantRole.sellLive.<item>` = `{ keep, maxLevel }` or `false` = never sold;
+`workshop.exchange.holdLive.<item>` = true / false), so only the differences to config.js are stored and later changes
+there still arrive. Any item can be entered. A changed, removed or cleared sell entry waits 10 minutes
+(`bot_live_settings.sellWait`): until then no copy of that item is sold. The page shows how many copies can go at most
+(`/api/lists`: bank as last seen + the merchant's bag); locked, shiny, wished and ladder copies stay. Like every live
+setting it counts under caracAL only - a merchant run from Steam follows config.js.
+
 **Exchanges, 2026-12-02 (player request):** the Merchant page shows what the exchanges brought in the last 24 h - per source the exchanges and rounds, every reward counted with its picture (most first), the rare Holiday rewards (Super Mittens, Angel Wings, Shield M, The North Star, Mistletoe Earring, Orb of Temporal Forces) marked in gold. caracAL's log only covers its current run, so the web server keeps the merchant's `exchanged Nx <item>: ...` lines in `<caracAL>/web-exchanges.jsonl` (7 days; recorded on every 5-min history sample and whenever /api/merchant is read). A reward the game's answer did not name counts as "?" and is only shown as a number.

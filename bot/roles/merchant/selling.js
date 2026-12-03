@@ -14,14 +14,9 @@ module.exports = function install(mer, deps) {
     const workshop = deps.workshop;
 
     // sellList entries: "name" (only +0) or { name, maxLevel, keep } - keep: this many copies (bag + bank) are never
-    // sold (v1.240.48: one Ornament Staff stays for the priest's Holiday set).
-    function sellRule(name) {
-        for (const entry of m.sellList) {
-            if (entry === name) return { maxLevel: 0, keep: 0, titles: [] };
-            if (entry && entry.name === name) return { maxLevel: entry.maxLevel || 0, keep: entry.keep || 0, titles: entry.titles || [] };
-        }
-        return null;
-    }
+    // sold (v1.240.48: one Ornament Staff stays for the priest's Holiday set). The web app's entries (sellLive, v1.240.90)
+    // lie over it.
+    function sellRule(name) { return liveSettings.sellRuleOf(m, name); }
     function aboveKeep(name, keep) {
         if (!keep) return true;
         const owned = workshop.ownedCount ? workshop.ownedCount(name) : Infinity;
@@ -50,6 +45,7 @@ module.exports = function install(mer, deps) {
 
     function isSellable(item) {
         if (item.l) return false;                      // locked never
+        if (liveSettings.sellBlocked(m, item.name)) return false; // "never sell" in the web app, or its entry changed within 10 min
         if (gearEditProtected(item.name)) return false; // just dropped off the gear plan in the web app (24 h)
         // Shiny / titled never - unless its sell entry lists that title (v1.240.54: "cavefound" Reed Scythes, Locktooth).
         if (item.p) { const r = sellRule(item.name); if (!r || !r.titles.includes(item.p)) return false; }

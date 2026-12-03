@@ -80,7 +80,7 @@ check(noNames.version === null && Object.keys(noNames.items).length === 0, "GET 
 mkdirSync(path.join(dir, "game_files", "18300"), { recursive: true });
 mkdirSync(path.join(dir, "game_files", "18327"), { recursive: true });
 writeFileSync(path.join(dir, "game_files", "18300", "data.js"), "var G = { items: { gem0: { name: 'Old Name' } }, monsters: {}, maps: {} };");
-writeFileSync(path.join(dir, "game_files", "18327", "data.js"), "var G = { items: { gem0: { name: 'Raw Emerald' }, x: {}, fireblade: { name: 'Fiery Blade', type: 'weapon', upgrade: {} }, emberseal: { name: 'Ember Seal', skin: 'emberseal', type: 'ring', compound: {} }, helmet: { name: 'Helmet', type: 'helmet', upgrade: {} } }, " +
+writeFileSync(path.join(dir, "game_files", "18327", "data.js"), "var G = { items: { gem0: { name: 'Raw Emerald', e: 1, s: 9999 }, candycane: { name: 'Candy Cane', e: 1, s: 9999 }, snowball: {}, santasbelt: {}, glolipop: {}, ololipop: {}, x: {}, fireblade: { name: 'Fiery Blade', type: 'weapon', upgrade: {} }, emberseal: { name: 'Ember Seal', skin: 'emberseal', type: 'ring', compound: {} }, helmet: { name: 'Helmet', type: 'helmet', upgrade: {} } }, " +
     "classes: { warrior: { main_stat: 'str' }, merchant: { main_stat: 'dex' } }, " +
     "monsters: { arcticbee: { name: 'Arctic Bee', hp: 1000, xp: 500 }, gscorpion: { name: 'Scorpion', hp: 2000, skin: 'gscorpion' }, xscorpion: { name: 'Scorpion' }, cave_darkmage: { name: 'Dark Mage' }, crypt_bat: { name: 'Bat' } }, " +
     "maps: { winterland: { name: 'Winterland', monsters: [{ type: 'arcticbee' }] }, desertland: { name: 'Desertland', monsters: [{ type: 'gscorpion' }] }, crypt: { name: 'Crypt', instance: true, monsters: [{ type: 'crypt_bat' }] }, old_main: { name: 'Old Town', ignore: true, monsters: [{ type: 'xscorpion' }] } }, " +
@@ -172,6 +172,19 @@ const { sampleNow } = await import("../headless/web/pages.mjs");
 const smp = sampleNow(dir, () => [{ name: "VizPri", at: Date.now(), level: 70, xp: 5, max_xp: 10, gold: 9, xpPerHour: 100, chests: { count: 3, gold: 30, spanMs: 3600000 } }]);
 const hv = JSON.parse((await get("/api/history?h=6")).text);
 check(smp && hv.samples.length >= 1 && hv.samples[hv.samples.length - 1].chars.VizPri.xph === 100, "GET /api/history: the 5-min samples (one written here)");
+// v1.240.90: the Lists page - sell entries and hold switches per item
+const lv = JSON.parse((await get("/api/lists")).text);
+const lrow = (n) => lv.sell.find((x) => x.name === n), erow = (n) => lv.exchange.find((x) => x.name === n);
+check(lrow("snowball") && lrow("santasbelt").rule.keep === 1 && !lrow("glolipop") && erow("gem0").state === "hold" && erow("candycane").state === "exchange" && lv.waitMs === 600000,
+    "GET /api/lists: the sell list with keep, held gems, exchanged Candy Canes; no Lolipop Mace on the sell list");
+const sellKey = "merchantRole.sellLive.ololipop";
+check((await postJ("/api/command", { cmd: "set", key: sellKey, value: { keep: 1, maxLevel: 0 } }, C)).status === 200 && (await postJ("/api/command", { cmd: "set", key: sellKey, value: false }, C)).status === 200 &&
+    (await postJ("/api/command", { cmd: "clear", key: sellKey }, C)).status === 200, "a sell entry for any item, never sell, cleared: sent");
+check((await postJ("/api/command", { cmd: "set", key: sellKey, value: { keep: -1, maxLevel: 0 } }, C)).status === 400 && (await postJ("/api/command", { cmd: "set", key: "merchantRole.sellLive.nosuchitem", value: false }, C)).status === 400,
+    "a bad value or an unknown item: refused");
+check((await postJ("/api/command", { cmd: "set", key: "workshop.exchange.holdLive.gem0", value: false }, C)).status === 200 && (await postJ("/api/command", { cmd: "set", key: "workshop.exchange.holdLive.gem0", value: 1 }, C)).status === 400,
+    "a hold switch: true / false only");
+check((await postJ("/api/command", { cmd: "set", key: sellKey, value: false }, V)).status === 401, "a sell entry without the login: refused");
 // v1.240.75: the Gear page - ladder slots and swap sets as live settings, checked like the bot does
 const gv = JSON.parse((await get("/api/gear")).text);
 check(gv.slots.helmet && gv.items.helmet && gv.items.helmet[1] === 12 && gv.items.emberseal[0] === "ring" && Array.isArray(gv.swapSets) && gv.rules.luck && gv.rules.aoe,
