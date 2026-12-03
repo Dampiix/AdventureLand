@@ -147,7 +147,7 @@ module.exports = function install(mer, deps) {
         // Sell orders: everything above "keep", from the bag (bank items come on the next
         // bank trip). One listing per item at a time; a stack goes in with its surplus.
         (market.sell || []).forEach(function (o) {
-            if (!G.items[o.item]) return;
+            if (!G.items[o.item] || (mer.nameBlocked && mer.nameBlocked(o.item))) return; // never sell / gear edit (v1.240.102)
             const level = o.level || 0;
             const listed = slots.some(function (s) {
                 const it = character.slots[s];
@@ -157,7 +157,7 @@ module.exports = function install(mer, deps) {
             const surplus = workshop.ownedCount(o.item) - (o.keep || 0);
             if (surplus <= 0) return;
             const idx = util.findItemIndex(function (i) {
-                return i.name === o.item && (i.level || 0) === level && !i.l && !i.p && !workshop.isReserved(i);
+                return i.name === o.item && (i.level || 0) === level && (mer.mayLeave ? mer.mayLeave(i) : !i.l && !i.p && !workshop.isReserved(i));
             });
             if (idx === -1) return;
             const free = slots.find(function (s) { return !character.slots[s]; });

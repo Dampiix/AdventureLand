@@ -603,7 +603,7 @@ function handle_command(command, args) {
     }
     // "/budget gear|ladder <gold|reset>": the merchant's pots (the web app's + / - / Reset, player request 2026-12-03).
     if (command === "budget") {
-        const a = Array.isArray(args) ? args : String(args || "").split(/s+/);
+        const a = Array.isArray(args) ? args : String(args || "").trim().split(/\s+/);
         if (typeof BOT_POT_ADJUST !== "function") { game_log("no pots here - the merchant has them", "orange"); return true; }
         const r = BOT_POT_ADJUST(a[0], a[1]);
         if (r.error) game_log("budget: " + r.error, "orange");

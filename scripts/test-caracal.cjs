@@ -90,6 +90,14 @@ delete globalThis.parent; delete globalThis.get; delete globalThis.set;
     deploys.length = 0;
     const r2 = pri.watchCheck(later + 60000);
     check(r2.includes("VizMerch") && deploys.includes("VizMerch@SR_EUIV") && store["bot_ponty_round:VizMerch"] === null, "watchdog: the merchant silent 6 min on a Ponty round is brought home, the round cleared (" + deploys.join() + ")");
+    // v1.240.102: a long sell trip on the home server is no away trip (as main.js's hop watcher)
+    store["bot_caracal_restart:VizMerch"] = null;
+    store["bot_beat:VizPri"] = Object.assign({}, store["bot_beat:VizPri"] || {}, { server: "EU IV" });
+    store["bot_trade_trip:VizMerch"] = { phase: "sell", beat: later - 7 * 60000, deal: { server: "EU IV" } };
+    deploys.length = 0;
+    check(!pri.watchCheck(later + 61000).includes("VizMerch") && store["bot_trade_trip:VizMerch"] !== null, "watchdog: a sell trip on the home server is left alone (" + deploys.join() + ")");
+    store["bot_trade_trip:VizMerch"] = { phase: "travel", beat: later - 7 * 60000, deal: { server: "US I" } };
+    check(pri.watchCheck(later + 62000).includes("VizMerch"), "watchdog: silent 6 min on a sell trip to another server: brought home");
 
     // commands
     const os = require("os");

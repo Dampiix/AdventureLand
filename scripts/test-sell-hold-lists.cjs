@@ -91,6 +91,24 @@ check(mer.isSellable(it("cclaw")), "restored: config.js's entry again");
 lsOther.set(S + "cave_reedscythe", { keep: 1, maxLevel: 0 }); NOW += 11 * MIN; ls.apply(); owned = { cave_reedscythe: 3 };
 check(mer.isSellable(it("cave_reedscythe", 0, { p: "cavefound" })), "a live entry keeps the titles of config.js's entry");
 
+// v1.240.102 (repo review): keep is a floor for every rule; the empty slot before the spare armor; one guard for all paths
+ladderSpare = true; owned = { armorpiece: 2 };
+lsOther.set(S + "armorpiece", { keep: 2, maxLevel: 0 }); NOW += 11 * MIN; ls.apply();
+check(!mer.isSellable(it("armorpiece")), "spare ladder armor at its keep: kept");
+owned = { armorpiece: 3 };
+check(mer.isSellable(it("armorpiece")), "above keep: sold");
+workshop.fillsEmptySlot = (i) => i.name === "armorpiece";
+check(!mer.isSellable(it("armorpiece")), "a fighter with that slot empty: kept, also as spare armor");
+workshop.fillsEmptySlot = () => false;
+ladderSpare = false; lsOther.clear(S + "armorpiece"); NOW += 11 * MIN; ls.apply();
+lsOther.set(S + "cclaw", false); ls.apply();
+check(!mer.mayLeave(it("cclaw")) && mer.nameBlocked("cclaw"), "never sell: no other path sells it either (stand, buy orders)");
+lsOther.clear(S + "cclaw"); NOW += 11 * MIN; ls.apply();
+check(mer.mayLeave(it("cclaw")) && !mer.mayLeave(it("cclaw", 0, { l: "l" })) && !mer.mayLeave(it("cclaw", 0, { p: "shiny" })), "otherwise it may leave - not locked or shiny ones");
+workshop.isReserved = (i) => i.name === "cclaw";
+check(!mer.mayLeave(it("cclaw")), "a wished copy stays on every path");
+workshop.isReserved = () => false;
+
 // refused
 check(/not a live setting/.test(ls.set(S + "nosuchitem", false)) && /not a live setting/.test(ls.set(S + "constructor", false)) && /not a live setting/.test(ls.set("merchantRole.sellLive", {})),
     "an unknown item, a prototype name, the whole object: refused");

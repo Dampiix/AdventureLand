@@ -129,7 +129,7 @@ export function itemInfo(dir, name) {
     const G = namesCache && namesCache.G;
     if (!G || !G.items || !G.items[name]) return null;
     const model = readModel(dir);
-    return { item: name, name: G.items[name].name || name, modelAt: model.at, sources: itemSources(G, name, namesCache.monsters, model) };
+    return { item: name, name: G.items[name].name || name, modelAt: model.at, sources: itemSources(G, name, namesCache.monsters, model, steer.repoConfig()) };
 }
 
 // A sprite sheet of the game (/img/<set>.png): fetched once from adventure.land into <caracAL>/web-cache, then served

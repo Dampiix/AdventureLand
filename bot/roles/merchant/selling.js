@@ -43,6 +43,18 @@ module.exports = function install(mer, deps) {
         return liveSettings.recentlyRemoved(liveStore, name);
     }
 
+    // May this copy leave us - to the NPC, through a stand sell order or into a player's buy order (v1.240.102, repo
+    // review 2026-12-03: "never sell", the 24 h gear edit protection, wishes, the ladders' and the gear goals' stock
+    // stopped only NPC sales). Not locked, not shiny/titled (an NPC sale may allow a listed title, isSellable).
+    function nameBlocked(name) {
+        return liveSettings.sellBlocked(m, name) || gearEditProtected(name);
+    }
+    function mayLeave(item) {
+        if (!item || item.l || item.p || nameBlocked(item.name)) return false;
+        if (workshop.isReserved(item)) return false;
+        if (workshop.isLadderStock && workshop.isLadderStock(item)) return false;
+        return !workshop.isGoalStock(item);
+    }
     function isSellable(item) {
         if (item.l) return false;                      // locked never
         if (liveSettings.sellBlocked(m, item.name)) return false; // "never sell" in the web app, or its entry changed within 10 min
@@ -51,8 +63,12 @@ module.exports = function install(mer, deps) {
         if (item.p) { const r = sellRule(item.name); if (!r || !r.titles.includes(item.p)) return false; }
         if (workshop.isReserved(item)) return false;    // a fighter wishes for it
         if (workshop.isLadderStock && workshop.isLadderStock(item)) return false; // a base for a later ladder step (gear plan v3)
+        if (workshop.fillsEmptySlot(item)) return false; // a team fighter has that slot empty (e.g. a new rogue) - before the spares (v1.240.102)
+        // A sell entry's keep is a floor for every rule below (v1.240.102: spare armor, joy rings, outgrown copies,
+        // potions and shop items went below it).
+        const kept = sellRule(item.name);
+        if (kept && kept.keep && !aboveKeep(item.name, kept.keep)) return false;
         if (workshop.isLadderSpare && workshop.isLadderSpare(item)) return true;  // armor on a ladder no fighter needs any more
-        if (workshop.fillsEmptySlot(item)) return false; // a team fighter has that slot empty (e.g. a new rogue)
         if (workshop.isSpareJoyRing(item)) return true;     // every fighter wears two rings at +2 or better
         if (workshop.isGoalStock(item)) return false;   // a gear-goal copy (worn piece, level 1+)
         if (workshop.isOutgrownGoalCopy(item)) return true; // shop gear below a finished gear goal
@@ -140,6 +156,8 @@ module.exports = function install(mer, deps) {
 
     Object.assign(mer, {
         sellRule: sellRule,
+        nameBlocked: nameBlocked,
+        mayLeave: mayLeave,
         isBuyableJunk: isBuyableJunk,
         isSellable: isSellable,
         sellQuantity: sellQuantity,

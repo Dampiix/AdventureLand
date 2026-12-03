@@ -93,6 +93,7 @@ module.exports = function install(mer, deps) {
                 // A rule per item level (2026-11-20: Vitality earrings +0 and +2).
                 const rule = items.find(function (x) { return x.item === it.name && (x.level || 0) === level; });
                 if (!rule || it.price < rule.minPrice) return;
+                if (mer.nameBlocked && mer.nameBlocked(it.name)) return; // never sell / gear edit (v1.240.102)
                 mer.demand[it.name + ":" + level] = Date.now(); // a buyer at our price exists (workshop: hold the copies)
                 if (Date.now() - (mer.failedOffers[offerKey(c.name, it.name + (level ? "+" + level : ""), "sell")] || 0) < 30 * 60 * 1000) return;
                 const surplus = workshop.ownedCount(it.name, level) - (rule.keep || 0);
@@ -116,8 +117,10 @@ module.exports = function install(mer, deps) {
         }, 0);
     }
     // Usable copies of name at exactly level in the bag (the server sells unlocked ones only).
+    // Copies in the bag that may leave (v1.240.102: wished, ladder and goal stock stay - selling.js mayLeave).
     function countAt(name, level) {
         return character.items.reduce(function (s, i) {
+            if (i && mer.mayLeave && !mer.mayLeave(i)) return s;
             return i && i.name === name && (i.level || 0) === level && !i.l ? s + (i.q || 1) : s;
         }, 0);
     }

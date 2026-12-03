@@ -61,7 +61,13 @@ export function createDropMath(G) {
 
 // The Items page's answer for one item: every source with its chance per kill, reachable or not, and - from the leader's
 // team model - kills per hour and the hours per copy; the best reachable sources first.
-export function itemSources(G, name, monsters, model) {
+// A boss (the bot's drops.js isBoss: events.search, respawn over 200 s, cooperative) is no farm source: the events fight it
+// (v1.240.102 - "Farm this item" could set one as the farm target).
+function isBoss(G, m, cfg) {
+    const d = G.monsters[m];
+    return !!d && ((((cfg || {}).events || {}).search || []).includes(m) || d.respawn > 200 || !!d.cooperative);
+}
+export function itemSources(G, name, monsters, model, cfg) {
     const raw = createDropMath(G).sources(name);
     const list = Object.keys(raw).map((m) => {
         const r = raw[m], mon = monsters[m] || {}, md = model && model.monsters ? model.monsters[m] : null;
@@ -69,7 +75,7 @@ export function itemSources(G, name, monsters, model) {
         const kills = md && md.killsPerHour ? md.killsPerHour : null;
         return {
             monster: m, name: mon.name || m, perKill: rate, own: r.own, mapWide: r.map, mapName: r.mapName,
-            reach: mon.reach || "unknown", safe: md ? md.ok : null, why: md ? md.why : null,
+            reach: isBoss(G, m, cfg) ? "a boss - the events fight it" : mon.reach || "unknown", safe: md ? md.ok : null, why: md ? md.why : null,
             killsPerHour: kills, hoursPerCopy: kills && rate > 0 ? 1 / (rate * kills) : null,
         };
     });

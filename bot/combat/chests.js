@@ -92,8 +92,8 @@ module.exports = function install(ftr, deps) {
         return Math.hypot((p.x || 0) - chest.x, (p.y || 0) - chest.y) > (co.awayRange || 400);
     }
     function lootChests() {
+        if (party.enabled) shareGold(); // before the chest rule (v1.240.102): the leader's drop estimate needs our luck
         if (!co.enabled || !party.enabled) { loot(); return; }
-        shareGold();
         const now = Date.now();
         if (now - ftr.lastLootAt < Math.min(300, (character.ping || 100) * 3)) return;
         const opener = chestOpener();

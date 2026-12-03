@@ -94,7 +94,10 @@ module.exports = function createCaracal(config, util, settings) { // settings: l
             const round = n === merch ? getS("bot_ponty_round:" + n) : null;
             const trip = n === merch ? getS("bot_trade_trip:" + n) : null;
             const home = storage.teamServer(config);
-            const awayBeat = round && round.phase !== "prep" && round.beat ? round.beat : trip && trip.phase !== "fetch" && trip.beat ? trip.beat : 0;
+            // A sell trip on the home server is no away trip (as main.js's hop watcher since 2026-11-20; v1.240.102: this copy
+            // still restarted the merchant on a long walk there and its trip state was lost).
+            const tripAway = trip && trip.phase !== "fetch" && trip.beat && !(trip.deal && trip.deal.server === home);
+            const awayBeat = round && round.phase !== "prep" && round.beat ? round.beat : tripAway ? trip.beat : 0;
             const tripSilent = awayBeat && now - awayBeat > 6 * 60 * 1000;
             if (!tripSilent && beat.at && now - beat.at < silentMs) return;
             const claim = getS("bot_caracal_restart:" + n) || {};

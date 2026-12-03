@@ -24,7 +24,8 @@ const all = {}; for (let i = 0; i < 9; i++) all["x" + i] = 1;
 (async () => {
     check(config.workshop.exchange.craftWhenComplete.includes("xbox") && config.workshop.exchange.items.includes("xbox"), "config: the Xmas Box is crafted when complete and listed for Xyn");
     check(config.workshop.exchange.hold.includes("xbox"), "v1.240.49: the Xmas Box is held (opened by hand for now)");
-    check(["candycane", "mistletoe", "ornament"].every(n => config.workshop.exchange.items.includes(n) && config.workshop.exchange.hold.includes(n)), "v1.240.58: Candy Canes, Mistletoe, Ornaments in the exchange, all held (collected first)");
+    // v1.240.58 collected them first (held); since then the player releases or holds them in the web app (holdLive).
+    check(["candycane", "mistletoe", "ornament"].every(n => config.workshop.exchange.items.includes(n) && !config.workshop.exchange.hold.includes(n)), "Candy Canes, Mistletoe, Ornaments in the exchange; held or not in the web app (holdLive), not in config.js");
     let s = setup({ x7: 1 }, { ok: true });
     check(await s.wks.collectCrafts() === false && !s.crafted.length, "one piece (x7): nothing crafted");
     const eight = Object.assign({}, all); delete eight.x3;

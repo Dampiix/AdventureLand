@@ -291,11 +291,12 @@ module.exports = function createEvents(ctx) {
             return name + " - searching now" + (evs.searching || evs.runnerJob ? " (after the search under way)" : "");
         },
         soloOk: evs.soloOk,         // targeting.holdBoss: too strong for me alone -> hold for the team
-        bossBusy: evs.bossBusy,     // fighter.busyStep: no Daisy trips during a boss fight
+        // Events off (v1.240.102): no boss fight holds Daisy trips, the holiday tree or the team wait.
+        bossBusy: function () { return cfg.enabled !== false && evs.bossBusy(); }, // fighter.busyStep: no Daisy trips during a boss fight
         // A roaming boss is in sight (ours or a member's): the leader goes to it, no team wait.
         // Checked live: the team wait runs before tick(), so `current` stays stale while waiting
         // (2026-11-20: the priest waited 45 s for the warrior with the Phoenix reported).
-        engaging: function () { return !!(evs.current && evs.current.sighted) || (leads && !!evs.visibleBoss()); },
+        engaging: function () { return cfg.enabled !== false && (!!(evs.current && evs.current.sighted) || (leads && !!evs.visibleBoss())); },
         publishScoutPlan: evs.publishScoutPlan, // fighter.busyStep: every tick, before the team wait and supply can take it
         cipherFarm: evs.cipherFarm,             // targeting.currentFarm: the Witch's Cipher ingredient spot list, or null
         cipherActive: evs.cipherActive,         // fighter.busyStep: no Daisy trips in the gathering window

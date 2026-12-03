@@ -334,6 +334,7 @@ module.exports = function createFighter(ctx, cls) {
         if (inCave && ctx.cave.paused()) { util.status("cave paused (vote)", "white"); return; }
         if (cls.always) cls.always(); // every tick, also while a trip keeps the loop busy
         if (!inCave) ftr.lootChests(); // the cave module opens cave chests itself
+        else if (party.enabled) ftr.shareGold(); // our luck and gold for the leader all the same (v1.240.102)
         party.manage();
         // Our combat stats to the other fighters (every 60 s): the team model, the warrior's Agitate and the boss check read
         // them. Here, not in the events tick (v1.240.101, player report 2026-12-03): with events off nobody sent them, the

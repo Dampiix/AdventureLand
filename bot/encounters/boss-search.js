@@ -272,6 +272,10 @@ module.exports = function install(evs, deps) {
         // (v1.239.7, player report 2026-11-27: the priest searched the Phoenix on at login after /manual) - not counted
         // as a search, after /manual off the next one may start at once.
         const aborted = function () {
+            if (cfg.enabled === false) { // events switched off (v1.240.102)
+                try { stop(); } catch (e) { /* not walking */ }
+                return true;
+            }
             if (manualOn()) {
                 util.log("event", "search for " + name + " stopped - manual mode", "yellow");
                 if (!evs.searchManualStop) { evs.searchManualStop = true; try { stop(); } catch (e) { /* not walking */ } }

@@ -512,6 +512,7 @@ module.exports = function createWorkshop(ctx) {
     const readySince = {}; // fighter -> since when something waits for it
     let lastGoalStep = 0;  // last gear-goal unit of work
     let lastCompoundTurn = 0; // last fixed auto-compound turn (compound.everyMs, v1.240.84)
+    let lastExchangeTurn = 0; // last exchange turn while wishes are open (v1.240.102)
     let lastBonusStep = 0; // last unit of work on a bonus wish (no measurable gain, e.g. Wanderer's set)
 
     // Rings of Small Joys up to +2 once every team fighter wears two rings that are at least
@@ -549,12 +550,14 @@ module.exports = function createWorkshop(ctx) {
         return blockSets > sets ? "blocked" : "idle";
     }
     async function workRound() {
-        if (!cfg.enabled) return;
-
-        // Ping fighters that have finished items waiting.
+        // The reports to the leader (drops it should farm, wish values, income) go out with the workshop off too
+        // (v1.240.102, repo review 2026-12-03: the switch stopped the drop routes and the by-value farm choice).
         wks.sampleIncome();
         wks.reportDrops();
         wks.valueReport();
+        if (!cfg.enabled) return;
+
+        // Ping fighters that have finished items waiting.
         // Earmark what is ready now (it stays reserved even if the wish changes).
         wks.fighters().forEach(function (fighter) {
             wks.wishList(fighter).forEach(function (w) {
@@ -660,8 +663,12 @@ module.exports = function createWorkshop(ctx) {
             if (await wks.autoCompound()) return;
             if (await wks.workOnBetterWeapons()) return;
             if (await wks.workOnGoals()) return;
-            // Exchanging used to wait for a moment without open wishes – with the Rugged
-            // wishes that never came, and 45 Tiny Rubies piled up (2026-11-17).
+        }
+        // Exchanging used to wait for a moment without open wishes – with the Rugged wishes that never came, and 45 Tiny
+        // Rubies piled up (2026-11-17). Its own turn (v1.240.102): it waited for the gear goals' turn, so gearGoals off
+        // stopped every exchange and the elixir refill.
+        if (Date.now() - lastExchangeTurn >= (cfg.gearGoals.everyMs || 5 * 60 * 1000)) {
+            lastExchangeTurn = Date.now();
             if (await wks.autoExchange()) return;
         }
 

@@ -117,9 +117,24 @@ module.exports = function install(evs, deps) {
         return null;
     }
 
+    // Events switched off (the web app) while one runs (v1.240.102, repo review 2026-12-03): the event, a join and our
+    // search job end at once - before, the stale event kept the team goal on the boss and blocked hunts and Cavalry.
+    // A search walk ends at its next check (boss-search.js aborted).
+    let offLogged = false;
+    function switchedOff() {
+        if (!evs.current && !evs.job && !evs.joining && !evs.heldFind) return;
+        if (!offLogged) { offLogged = true; util.log("event", "events switched off - " + (evs.current ? evs.current.name : "the search") + " left", "yellow"); }
+        evs.current = null;
+        evs.joined = null;
+        evs.joining = null;
+        evs.heldFind = null;
+        if (evs.job) { evs.job.stop = true; evs.job = null; try { stop(); } catch (e) { /* not walking */ } }
+    }
+
     // Called every fighter tick. Returns "busy" while travelling/joining/searching.
     function tick() {
-        if (!cfg.enabled) return "ok";
+        if (!cfg.enabled) { switchedOff(); return "ok"; }
+        offLogged = false;
         evs.watchBossDeaths();
         evs.reportSightings();
         // Every tick, also while we search or fight (v1.220.4: the plan went stale during the leader's own search,
