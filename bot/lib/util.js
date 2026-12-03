@@ -1,7 +1,10 @@
 // =====================================================================
 // bot_util - the shared helpers. Since the module plan's pilot (step 2) they live in their own lib files;
 // this facade re-exports exactly the old names, so every module keeps using util.xyz unchanged.
-//   geometry, names, storage, status, combat-math, items, game, walking, monster-rules, team, basics
+//   geometry, names, storage (heartbeats: beatOf), status, combat-math (hitsToKill, killsPerHour), items, game, walking,
+//   monster-rules (isBossKind -> monsters/monsters.js), team, basics; and, under caracAL, the bot's caracAL modules
+//   (caracal/: caracal.js, live.js, live-model.js, live-settings.js - moved out of lib/ in v1.240.105) and the merchant's
+//   away rule (roles/merchant/away.js). Page and shared state with one owner each: lib/combat-log.js, lib/cavalry-state.js.
 // =====================================================================
 
 const combatMath = require("./combat-math.js");
@@ -15,10 +18,10 @@ const items = require("./items.js");
 const game = require("./game.js");
 const geometry = require("./geometry.js");
 const status = require("./status.js");
-const caracal = require("./caracal.js");
-const live = require("./live.js");
-const liveSettings = require("./live-settings.js");
-const liveModel = require("./live-model.js");
+const caracal = require("../caracal/caracal.js");
+const live = require("../caracal/live.js");
+const liveSettings = require("../caracal/live-settings.js");
+const liveModel = require("../caracal/live-model.js");
 
 module.exports = {
     hitsToKill: combatMath.hitsToKill, // v1.240.103

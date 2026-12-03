@@ -20,7 +20,7 @@ const items = {};
 ["gem0", "candycane", "armorbox", "witchparcel", "seashell"].forEach((n) => { items[n] = { name: n, type: "x", e: 1, s: 9999 }; });
 items.lostearring = { name: "lostearring", type: "x", e: 1 };
 globalThis.G = { items, monsters: {}, npcs: {}, drops: {} };
-const live = require(path.join(root, "bot", "lib", "live-settings.js"));
+const live = require(path.join(root, "bot", "caracal", "live-settings.js"));
 const util = { log() {}, status() {}, errReason: String, findItemIndex: (fn) => character.items.findIndex((i) => i && fn(i)) };
 const fresh = () => JSON.parse(JSON.stringify(require(path.join(root, "bot", "config.js"))));
 

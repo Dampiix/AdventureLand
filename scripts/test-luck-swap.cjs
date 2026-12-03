@@ -46,7 +46,6 @@ function world(ctype, name, items, slots, tweak) {
     // the class defaults as the loader fills them in (config wins)
     const defs = require(path.join(root, "bot", "classes", ctype, "defaults.js")).classes[ctype];
     config.classes[ctype] = Object.assign({}, defs, config.classes[ctype], { luckSwap: Object.assign({}, defs.luckSwap, (config.classes[ctype] || {}).luckSwap) });
-    config.gearPlan.chainsFor = CONFIG.gearPlan.chainsFor; // functions do not survive the JSON copy
     if (tweak) tweak(config);
     config.leader = "VizPri"; config.merchant = "VizMerch";
     config.characters = { VizPri: { role: "fighter" }, VizWar: { role: "fighter" }, VizMage: { role: "fighter" }, VizMerch: { role: "merchant" } };

@@ -178,7 +178,8 @@ check(logs.some(t => /live from the team view/.test(t)), "the journal notes the 
         const mkChests = (me, isLeader) => {
             globalThis.character = Object.assign({ name: me }, games[me]);
             const ftr = { goldOf: {}, leaderOpener: null, lastGoldSend: 0, lastOpenerSend: 0, lastOpenerSent: "", chestSeen: {} };
-            require(path.join(root, "bot", "combat", "chests.js"))(ftr, { config: ccfg, util: cutil, comms: { send: () => {} },
+            // chests.js registers its messages and the members' luck itself since v1.240.105 (comms.on, bus.provide)
+            require(path.join(root, "bot", "combat", "chests.js"))(ftr, { config: ccfg, util: cutil, comms: { send: () => {}, on: () => {} }, bus: { provide: () => {} },
                 party: { isLeader: isLeader, enabled: true, memberNames: () => ["VizPri", "VizWar", "VizMage"] }, teamView: tv });
             return ftr;
         };

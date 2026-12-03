@@ -66,6 +66,9 @@ function world(sc, calls) {
     const util0 = require(path.join(root, "bot", "lib", "util.js"));
     const util = Object.assign({}, util0, { log: (tag, text) => calls.push(["log", tag, text]), status: (t) => calls.push(["status", t]) });
     const config = JSON.parse(JSON.stringify(CONFIG));
+    // No class chains in this comparison (as before v1.240.105, when the JSON copy dropped config.js's chainsFor function):
+    // the old gear.js predates the swap sets' later pieces; the chains have their own tests (test-luck-swap, test-gear-edit).
+    if (config.gearPlan) { config.gearPlan.swapSets = []; config.gearPlan.wishes = []; config.gearPlan.bonus = []; }
     config.leader = "VizPri"; config.merchant = "VizMerch";
     config.characters = { VizPri: { role: "fighter" }, VizWar: { role: "fighter" }, VizMage: { role: "fighter" }, VizMerch: { role: "merchant" } };
     const handlers = {};

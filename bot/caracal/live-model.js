@@ -1,5 +1,5 @@
 // =====================================================================
-// lib/live-model.js - the team's view of every monster for the web app (docs/headless/WEBAPP.md phase E, v1.240.71).
+// caracal/live-model.js (moved from lib/ in v1.240.105) - the team's view of every monster for the web app (docs/headless/WEBAPP.md phase E, v1.240.71).
 // Under caracAL, on the leader only (main.js): every 60 s <caracAL>/live/team-model.json with, per monster that spawns
 // on a reachable map:
 //   - the bot's own team check (targeting.teamVerdict: ok, or why not - abilities, too strong ...) and its objection
@@ -13,7 +13,7 @@
 // =====================================================================
 
 const MODEL_MS = 60000;
-const combatMath = require("./combat-math.js"); // the one kills-per-hour formula (v1.240.103)
+const combatMath = require("../lib/combat-math.js"); // the one kills-per-hour formula (v1.240.103)
 
 module.exports = function createLiveModel(config, util, opts) {
     opts = opts || {};

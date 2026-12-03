@@ -1,4 +1,4 @@
-// Tests for v1.240.67 (docs/headless/WEBAPP.md phase B): bot/lib/live.js - the state file for the web app under caracAL.
+// Tests for v1.240.67 (docs/headless/WEBAPP.md phase B): bot/caracal/live.js - the state file for the web app under caracAL.
 // XP per hour across a level-up, the time to the next level, drops with the monster they came from, chests per hour,
 // gear without the stand's trade slots, and the file written to <cwd>/live/<name>.json.
 // Run: node scripts/test-live.cjs
@@ -21,7 +21,7 @@ globalThis.character = {
 globalThis.parent = { server_region: "EU", server_identifier: "IV", entities: {}, __botLastTarget: {} };
 const logs = [];
 const util = { log: (t, m) => logs.push(m), errReason: (e) => String(e && e.message || e) };
-const createLive = require(path.join(root, "bot", "lib", "live.js"));
+const createLive = require(path.join(root, "bot", "caracal", "live.js"));
 const entry = { role: "member", bot: { status: () => "fighting gscorpion", farm: () => ({ monster: "gscorpion" }), goal: () => null, event: () => null, manual: () => false } };
 const live = createLive({ version: "1.240.67-pilot" }, util, { now: () => NOW, entry: () => entry });
 

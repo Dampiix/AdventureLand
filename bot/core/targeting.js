@@ -1,7 +1,10 @@
 // =====================================================================
 // bot_targeting – WHAT to farm and WHICH monster to hit next.
 //
-// Farm choice, in order:
+// Farm choice, in order (each farm target carries its kind - event, leader, hunt, drop, cavalry, config, guide ... -
+// the label in `source` is for people):
+//   0. the cave / manual rules (the player walks the leader); the Witch's Cipher gathering window; while the luck gear
+//      is on, the current target stays (lib/combat-log.js luckUntil)
 //   1. a live event / world boss (bot_events)
 //   2. members: the leader's farm target - "waiting for the leader" until
 //      it is known (no own choice right after a restart)

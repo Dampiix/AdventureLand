@@ -56,7 +56,6 @@ module.exports = function install(wks, deps) {
         return lad.slotsOfItem(def).filter(function (s) { return ladderOn(s); });
     }
     // The first of them (older callers).
-    function ladderSlotOfItem(name) { return ladderSlotsOfItem(name)[0] || null; }
     // A fighter's weapon ladder in this hand: its rungs, or null (none, weapons off, or the offhand holds no weapons -
     // the priest's books, the ranger's quivers). The old weapon planners leave such a hand alone.
     function weaponLadder(f, slot) {
@@ -79,12 +78,12 @@ module.exports = function install(wks, deps) {
         return out;
     }
 
-    // Carried items of the fighter (its swap sets, gearPlan.chainsFor): their wishes stay.
+    // Carried items of the fighter (its swap sets, gear/swap-sets.js chainsFor): their wishes stay.
     function carriedNames(f) {
         const c = wks.classes[f];
-        if (!c || !plan().chainsFor) return {};
+        if (!c || !plan()) return {};
         const out = {};
-        plan().chainsFor(c, mainStat(f), f).forEach(function (e) {
+        require("../../gear/swap-sets.js").chainsFor(plan(), c, mainStat(f), f).forEach(function (e) {
             if (e && e.carry) (e.steps || []).forEach(function (st) { out[st.name] = true; });
         });
         return out;
@@ -359,7 +358,6 @@ module.exports = function install(wks, deps) {
         laddersEnabled: laddersEnabled,
         ladderOn: ladderOn,
         ladderRuns: ladderRuns,
-        ladderSlotOfItem: ladderSlotOfItem,
         ladderSlotsOfItem: ladderSlotsOfItem,
         weaponLadder: weaponLadder,
         weaponsOn: weaponsOn,
@@ -371,7 +369,5 @@ module.exports = function install(wks, deps) {
         ladderBaseLimit: ladderBaseLimit,
         replacedByLadder: replacedByLadder,
         isLadderStock: isLadderStock,
-        ladderEvaluation: evaluation,
-        ladderProfile: profileOf,
     });
 };

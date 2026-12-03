@@ -73,8 +73,7 @@ check(mj && mj.name === "staff" && mj.level === 7, "mage with a Staff +6: Staff 
 function workshop(gpTweak, worn) {
     const g = globalThis;
     g.character = { items: [{ name: "blade", level: 5 }, { name: "blade", level: 4 }, { name: "fireblade", level: 5 }, null], name: "Merch" };
-    const gp = clone(Object.assign({}, config.gearPlan, { chainsFor: undefined }));
-    gp.chainsFor = config.gearPlan.chainsFor;
+    const gp = clone(config.gearPlan); // chainsFor lives in gear/swap-sets.js now - the plan is plain data (v1.240.105)
     if (gpTweak) gpTweak(gp);
     const conf = { gearPlan: gp, team: { fighters: ["War", "Mage"] }, workshop: config.workshop };
     const toWorn = (s) => { const o = {}; Object.keys(s).forEach((k) => { o[k] = { name: s[k].name, level: s[k].level, stat: s[k].stat_type || null }; }); return o; };

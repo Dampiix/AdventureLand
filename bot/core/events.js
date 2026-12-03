@@ -13,6 +13,9 @@
 //     while farming is engaged right away
 // Cooperative monsters reward every contributor, so they may be attacked
 // even while they fight other players.
+// Also here: the Witch's Cipher gathering window (events/witch-cipher.js), the magiport consent (team/team-port.js),
+// the merchant's boss scout plan (publishScoutPlan) and the boss-death / sighting messages. events.enabled off ends a
+// running event and search at once (v1.240.102).
 // =====================================================================
 
 const game = require("../lib/game.js");

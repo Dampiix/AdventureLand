@@ -14,7 +14,7 @@
 //            Rings and earrings are pairs: each piece twice; an item in both hands: twice. The same item twice in ONE
 //            slot is steps (v1.240.85, player 2026-12-02: Shield M +0 before Shield M +7): the first step not held is
 //            wished - the +0 is delivered at once, then the +7 is built and the +0 comes back.
-//   The merchant builds / keeps the pieces (chainEntries -> gearPlan.chainsFor: carried wishes, the luck sets as bonus).
+//   The merchant builds / keeps the pieces (chainEntries -> chainsFor: carried wishes, the luck sets as bonus).
 // Pure: plan in, lists out. checkSwapSets(plan, G, classes, opts) -> problems (like checkLadders); hints() -> notes.
 // =====================================================================
 
@@ -113,6 +113,39 @@ function entriesOf(set, mainStat) {
 function chainEntries(plan, ctype, mainStat, name) {
     return setsOf(plan, ctype, name).reduce(function (out, s) { return out.concat(entriesOf(s, mainStat)); }, []);
 }
+// Class wish chains for one character ({ name, level } or { steps: [...], replace, anytime, ... }): the plan's own wishes
+// and bonus for its class, then the carried pieces of its swap sets (chainEntries). Used by gear/wishes.js and the
+// workshop's ladders. (v1.240.105: moved here from config.js - the settings file held this logic.)
+function chainsFor(plan, ctype, mainStat, name) {
+    const groups = (plan && plan.groups) || {};
+    const inGroup = function (f) {
+        if (!f) return true;
+        return (Array.isArray(f) ? f : [f]).some(function (x) { return x === ctype || (groups[x] || []).includes(ctype); });
+    };
+    const res = function (n) { return n.replace("{stat}", mainStat || ""); };
+    const own = ((plan && plan.wishes) || []).concat((plan && plan.bonus) || []).filter(function (w) { return inGroup(w.for); });
+    return own.concat(chainEntries(plan, ctype, mainStat, name)).map(function (w) {
+        if (w.single) return { name: res(w.item), level: w.to };
+        let steps;
+        if (w.steps) steps = w.steps.map(function (st) { return { name: res(st[0]), level: st[1] }; });
+        else {
+            steps = [];
+            for (let l = (w.from != null ? w.from : w.to); l <= w.to; l++) steps.push({ name: res(w.item), level: l });
+        }
+        const e = { steps: steps };
+        if (w.replace) e.replace = true;
+        if (w.anytime) e.anytime = true;
+        const alts = (w.alts || []).filter(function (x) { return inGroup(x.for); }).map(function (x) { return x.item; });
+        if (alts.length) e.alts = alts;
+        if (w.carry) e.carry = true;
+        if (w.count) e.count = w.count;
+        if (w.insteadOf) e.insteadOf = w.insteadOf;
+        if (w.slots) e.slots = w.slots;
+        if (w.found) e.found = true;
+        if (w.rule) e.rule = w.rule;
+        return e;
+    });
+}
 // Every set's entries with the set's own `for` and "{stat}" unresolved (the gear plan PDF, scripts).
 function allEntries(plan) {
     return sets(plan).reduce(function (out, s) { return out.concat(entriesOf(s, null).map(function (e) { return e; })); }, []);
@@ -198,6 +231,7 @@ function itemNames(list) {
     return Object.keys(out);
 }
 
-module.exports = { RULES: RULES, setFor: setFor, setsOf: setsOf, rungsOf: rungsOf, names: names, luckNames: luckNames,
+module.exports = {
+    chainsFor: chainsFor, RULES: RULES, setFor: setFor, setsOf: setsOf, rungsOf: rungsOf, names: names, luckNames: luckNames,
     chainEntries: chainEntries, allEntries: allEntries, entriesOf: entriesOf, checkSwapSets: checkSwapSets, hints: hints,
     itemNames: itemNames };

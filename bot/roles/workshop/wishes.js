@@ -101,13 +101,6 @@ module.exports = function install(wks, deps) {
     }
 
     // Items reserved for a fighter must not be sold or banked.
-    // Every ingredient of a recipe in stock (bag + bank) - crafting from what we hold, never a
-    // reason to send the team farming (gearPlan.craftFromStock, player decision 2026-11-19).
-    function craftableFromStock(name) {
-        const r = G.craft[name];
-        if (!r || !((config.gearPlan || {}).craftFromStock || []).includes(name)) return false;
-        return r.items.every(function (it) { return wks.ingredientCount(it[1], 0) >= it[0]; });
-    }
     function isReserved(item) {
         if (activeEarmarks().some(function (e) { return e.name === item.name && (item.level || 0) >= e.level; })) return true;
         return wks.allFighters().some(function (f) {
@@ -241,7 +234,6 @@ module.exports = function install(wks, deps) {
         statReserved: statReserved,
         restatOk: restatOk,
         wishIndex: wishIndex,
-        craftableFromStock: craftableFromStock,
         isReserved: isReserved,
         copyAtLeast: copyAtLeast,
         readyFor: readyFor,

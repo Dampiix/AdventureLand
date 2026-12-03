@@ -5,7 +5,7 @@
 // outside dependencies come in deps (config, util, comms, workshop).
 // =====================================================================
 
-const liveSettings = require("../../lib/live-settings.js");
+const liveSettings = require("../../caracal/live-settings.js");
 
 module.exports = function install(mer, deps) {
     const config = deps.config;

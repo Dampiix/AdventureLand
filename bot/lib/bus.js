@@ -4,7 +4,6 @@
 //
 //   provide(name, fn) / get(name)  current state, read on demand: get calls the provider each time (null without one),
 //                                  so a reader sees exactly what a direct call would have returned at that moment.
-//   on(name, fn) / emit(name, data) messages, for later steps (boss found, goal reached, ...).
 //
 // State names in use (stage 4a):
 //   boss       events: the current boss event (events.current())        read by party (leader's team goal)
@@ -19,13 +18,8 @@
 
 module.exports = function createBus() {
     const providers = {};
-    const handlers = {};
     return {
         provide: function (name, fn) { providers[name] = fn; },
         get: function (name) { const fn = providers[name]; return fn ? fn() : null; },
-        on: function (name, fn) { (handlers[name] = handlers[name] || []).push(fn); },
-        emit: function (name, data) {
-            (handlers[name] || []).forEach(function (fn) { try { fn(data); } catch (e) { /* one listener never stops the others */ } });
-        },
     };
 };

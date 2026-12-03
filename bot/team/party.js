@@ -1,14 +1,14 @@
 // =====================================================================
-// bot_party – party membership and formation (active in phases that
-// list more than one party member, see config.phases[phase].party).
+// bot_party – party membership, the leader's broadcast and the team goal (active in phases that list more than one
+// party member, see config.phases[phase].party). Formation (spacing, waits) is team/formation.js.
 //
 // Leader:  invites missing members, broadcasts its position, farm target
 //          and current target to the others every few seconds.
 // Members: accept invites from the leader only, leave any other party,
 //          follow the leader to its map and route end (no distance leash
 //          any more, see keepUp) and assist instead of opening fights
-//          themselves. party.leash is still read by the warrior (Agitate
-//          stays near the leader) and by targeting's rage-zone verdict.
+//          themselves. The leash (party.leash) is onLeash(p): the warrior's Agitate and the rage-zone verdict ask it.
+// Team goal: the leader's one goal for the team (a farm spot, a boss, Daisy) - setGoal / dropGoal, teamGoal, atGoal.
 //
 // deps (module plan, stage 4a): { config, util, comms, bus } - the leader's goal reads the bus (boss, search, manual)
 // and the spot geometry (safety/spots.js) instead of events, cave and targeting: no dependency cycle.

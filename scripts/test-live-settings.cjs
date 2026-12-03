@@ -1,6 +1,6 @@
-// Tests for v1.240.69 (docs/headless/WEBAPP.md phase D): bot/lib/live-settings.js - settings from the web app laid over
+// Tests for v1.240.69 (docs/headless/WEBAPP.md phase D): bot/caracal/live-settings.js - settings from the web app laid over
 // the config without a restart, kept in the shared storage, given back to config.js when cleared; the whitelist; the
-// "set" / "clear" commands in lib/caracal.js.
+// "set" / "clear" commands in caracal/caracal.js.
 // Run: node scripts/test-live-settings.cjs
 const path = require("path");
 const root = path.resolve(__dirname, "..");
@@ -15,7 +15,7 @@ globalThis.G = { monsters: { gscorpion: {}, bee: {} } };
 globalThis.parent = { server_region: "EU", server_identifier: "IV", caracAL: { siblings: [] } };
 const logs = [];
 const util = { log: (t, m) => logs.push(m), errReason: (e) => String(e && e.message || e) };
-const createLiveSettings = require(path.join(root, "bot", "lib", "live-settings.js"));
+const createLiveSettings = require(path.join(root, "bot", "caracal", "live-settings.js"));
 
 function config() {
     return { leader: "VizPri", targeting: { farm: null }, events: { enabled: true, policy: { phoenix: "always", franky: "never" } }, hunts: { enabled: true },
@@ -54,8 +54,8 @@ createLiveSettings(cfgC, util, {}).apply();
 check(cfgC.events.policy.franky === "always" && cfgC.merchantRole.pontyRound.enabled === false && cfgC.events.enabled === true, "after a restart the stored settings are laid over config.js again");
 check(logs.some((l) => /live settings: .*targeting\.farm = "gscorpion"/.test(l)), "changes are logged");
 
-// the commands in lib/caracal.js
-const createCaracal = require(path.join(root, "bot", "lib", "caracal.js"));
+// the commands in caracal/caracal.js
+const createCaracal = require(path.join(root, "bot", "caracal", "caracal.js"));
 const car = createCaracal({ leader: "VizPri", merchant: "VizMerch", characters: {}, watchdog: {}, merchantRole: { pontyRound: {} } }, util, a);
 check(/live setting targeting\.farm = "bee"/.test(car.runCommand({ cmd: "set", args: ["targeting.farm", "\"bee\""] })) && cfgA.targeting.farm === "bee", "command: set <key> <json>");
 check(/refused: value not allowed/.test(car.runCommand({ cmd: "set", args: ["targeting.farm", "\"dragon\""] })), "command: a refused value says why");

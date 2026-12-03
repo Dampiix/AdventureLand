@@ -36,9 +36,9 @@ delete globalThis.parent.caracAL;
 check(storage.teamServer(cfg) === "EU I", "Steam with a leader beat: the leader's server (unchanged)");
 delete globalThis.parent; delete globalThis.get; delete globalThis.set;
 
-// 1c) lib/caracal.js (v1.240.62): realm keys, the merchant's own hops, the watchdog, commands; team members under caracAL
+// 1c) caracal/caracal.js (v1.240.62): realm keys, the merchant's own hops, the watchdog, commands; team members under caracAL
 {
-    const createCaracal = require(path.join(root, "bot", "lib", "caracal.js"));
+    const createCaracal = require(path.join(root, "bot", "caracal", "caracal.js"));
     check(createCaracal.realmKey("EU IV") === "SR_EUIV" && createCaracal.realmKey("ASIA I") === "SR_ASIAI" && createCaracal.realmKey("EUIV") === null, "realm keys: EU IV -> SR_EUIV, ASIA I -> SR_ASIAI, junk -> null");
     const store = {};
     globalThis.get = (k) => (k in store ? JSON.parse(JSON.stringify(store[k])) : null);

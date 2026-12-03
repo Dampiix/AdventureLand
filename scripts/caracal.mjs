@@ -34,7 +34,7 @@ if (cmd === "start" || cmd === "stop" || cmd === "status") {
     copyFileSync(path.join(root, "headless", "caracal", "bot.js"), path.join(to, "bot.js"));
     console.log("entry copied to " + path.join(to, "bot.js"));
 } else if (cmd === "cmd" || cmd === "release" || cmd === "take") {
-    // A command file for the bots (bot/lib/caracal.js reads <caracAL>/commands every 2 s): "cmd <name|*> <command> [args]"
+    // A command file for the bots (bot/caracal/caracal.js reads <caracAL>/commands every 2 s): "cmd <name|*> <command> [args]"
     // runs a chat command in that character (e.g. cmd VizPri ponty, cmd VizWar agitate splash); "release <name>" stops a
     // character in caracAL so the player can log it in through Steam; "take <name> [REGION ID]" starts it in caracAL again.
     const a = process.argv.slice(3);

@@ -1,5 +1,5 @@
 // =====================================================================
-// lib/live.js - the character's live state for the web app (docs/headless/WEBAPP.md phase B, v1.240.67).
+// caracal/live.js (moved from lib/ in v1.240.105) - the character's live state for the web app (docs/headless/WEBAPP.md phase B, v1.240.67).
 // Under caracAL only (main.js starts it there; the Steam client can't write files): every 5 s <caracAL>/live/<name>.json
 // with what the web app shows - level and XP with XP per hour and the time to the next level, gold, HP/MP, where, what the
 // bot does (status, farm target, team goal, event, manual mode), worn gear, the bag, the last drops we looted and the
@@ -9,7 +9,7 @@
 // Nothing here acts in the game; it only reads.
 // =====================================================================
 
-const game = require("./game.js");
+const game = require("../lib/game.js");
 
 const WRITE_MS = 5000;
 const XP_WINDOW_MS = 60 * 60 * 1000;   // XP per hour over the last hour
@@ -61,7 +61,7 @@ module.exports = function createLive(config, util, opts) {
     function onDeath(d) {
         if (!d || !d.id) return;
         const e = parent.entities ? parent.entities[d.id] : null;
-        const noted = require("./combat-log.js").lastTargets()[d.id] || null; // the page's combat log (v1.240.104)
+        const noted = require("../lib/combat-log.js").lastTargets()[d.id] || null; // the page's combat log (v1.240.104)
         const mtype = (e && e.type === "monster" && e.mtype) || (noted && noted.mtype) || null;
         if (!mtype) return;
         const death = { t: now(), mtype: mtype, x: e ? e.x : null, y: e ? e.y : null, map: character.map };

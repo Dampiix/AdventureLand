@@ -1,7 +1,7 @@
 // =====================================================================
-// lib/live-settings.js - settings changed from the web app without a restart (docs/headless/WEBAPP.md phase D, v1.240.69).
+// caracal/live-settings.js (moved from lib/ in v1.240.105) - settings changed from the web app without a restart (docs/headless/WEBAPP.md phase D, v1.240.69).
 // Under caracAL only (main.js starts it there). The web app sends "set <key> <json>" / "clear <key>" as command files
-// (lib/caracal.js); one character takes the file, checks the key against the whitelist and the value, and stores
+// (caracal/caracal.js); one character takes the file, checks the key against the whitelist and the value, and stores
 //   bot_live_settings = { values: { key: value }, at, by }
 // in the shared storage. Every character reads that key every 2 s and lays the values over its config (the same nested
 // objects the modules read, so they see the change on their next step); a cleared key gets config.js's value back.

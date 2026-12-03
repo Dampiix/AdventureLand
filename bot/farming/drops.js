@@ -12,9 +12,13 @@
 // XP + gear value per hour beats the XP spot, valuePick) instead of the
 // guide's XP spot. Events, hunts
 // and a configured farm target still come first.
+// Also here (they share its drop routes and costs): the leader's spot gold measurement ("spotgold" messages), the
+// buy-order cost basis and drop times for the merchant ("timesfor"), boss drop rates for copy values, and the party luck
+// model (drop chance x luck, from the kill and damage logs). The drop arithmetic itself: farming/drop-math.js.
 // =====================================================================
 
-// deps (module plan, stage 7a): { config, util, comms, bus, party, targeting } - targeting is created later (a getter).
+// deps (module plan, stage 7a): { config, util, comms, bus, party, targeting, events } - targeting and events are created
+// later (getters).
 const MONSTERS = require("../monsters/monsters.js"); // isRareSpawn (v1.240.103)
 const createDropMath = require("./drop-math.js"); // the one drop arithmetic (v1.240.103)
 const combatLog = require("../lib/combat-log.js"); // the page's combat logs, one owner (v1.240.104)

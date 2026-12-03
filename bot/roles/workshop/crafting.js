@@ -5,7 +5,7 @@
 // outside dependencies come in deps (config, util, comms).
 // =====================================================================
 
-const liveSettings = require("../../lib/live-settings.js"); // the web app's hold list (v1.240.94)
+const liveSettings = require("../../caracal/live-settings.js"); // the web app's hold list (v1.240.94)
 
 module.exports = function install(wks, deps) {
     const config = deps.config;

@@ -14,6 +14,45 @@ module.exports = function install(ftr, deps) {
     const party = deps.party;
     const co = (config.party && config.party.chestOpener) || {};
 
+    // ---- chest opener (player decision 2026-11-20) ---------------------------------
+    // A party chest's gold uses the OPENER's gold multiplier for everyone (game guide: opener
+    // within 400 px, within 8 min). So the fighter with the highest gold bonus opens them; the
+    // others leave a chest to it - unless it is dead, out of sight or farther than awayRange
+    // from the chest (its bonus would not count anyway), or the chest has waited fallbackMs.
+    // The game's own loot() opens every chest on the map, whoever is first.
+    ftr.goldOf = {}; // fighter -> { g, at } gold multipliers the others reported
+    ftr.lastGoldSend = 0, ftr.lastLootAt = 0, ftr.lastOpenerSend = 0, ftr.lastOpenerSent = "";
+    ftr.leaderOpener = null; // { name, at } - the leader's choice (members follow it)
+    ftr.openerSource = null; // "view" | "msg" | "own": where a member's opener choice came from last (step 5, journal)
+    ftr.lastStuckLog = 0;
+    ftr.chestSeen = {}; // chest id -> first time we saw it
+    // The members' luck multipliers ride along (v1.227.5): the leader's drop estimate weighs each member's own luck
+    // (drops.luckFactor - party drop rolls use the luck of the monster's target and of every contributor).
+    const luckOf = {}; // fighter -> { l, at }
+    // Live from the team view (step 5, 2026-11-25): a member in our client on our server counts with its luck now (the
+    // report is up to 30 s old - the priest's luck swap changes it at once); the others by their report.
+    deps.bus.provide("memberLuck", function () {
+        const out = Object.assign({}, luckOf);
+        ((config.team && config.team.fighters) || []).forEach(function (n) {
+            if (n === character.name) return;
+            const l = ftr.liveMult(n, "luckm");
+            if (l !== null) out[n] = { l: l, at: Date.now() };
+        });
+        return out;
+    }); // read by drops
+    deps.comms.on("goldm", function (data, from) {
+        if (!data || typeof data.g !== "number" || !((config.team && config.team.fighters) || []).includes(from)) return;
+        ftr.goldOf[from] = { g: data.g, at: Date.now() };
+        if (typeof data.l === "number") luckOf[from] = { l: data.l, at: Date.now() };
+    });
+    // One decision for the whole team (2026-11-20): every fighter choosing on its own from
+    // reports up to a minute old disagreed when a gold bonus changed - the priest saw another
+    // opener, the others saw the priest, and the bees' chests piled up until fallbackMs.
+    deps.comms.on("opener", function (data, from) {
+        if (from !== config.leader || !data || !data.name) return;
+        ftr.leaderOpener = { name: data.name, at: Date.now() };
+    });
+
     function shareGold() {
         const now = Date.now();
         const team = (config.team && config.team.fighters) || [];

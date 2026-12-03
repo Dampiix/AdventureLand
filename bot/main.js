@@ -15,41 +15,6 @@ const BOT_CONFIG = require_code("bot_config");
 const BOT_UTIL = require_code("bot_util");
 BOT_UTIL.deriveTeam(BOT_CONFIG);
 
-// v1.233.0 (player decision 2026-11-24): the bot's own names no longer carry the first account's prefix - page
-// variables "__bot...", storage keys "bot_...", message protocol "bot1". On the first start after the update the old
-// ones are taken over: socket listeners under the old names come off (else every hit/death counted twice until a
-// page reload), the cave_request wrapper is undone, page data and stored data (journal, trade logs, timers, ...)
-// move to the new names. OLD is built, so a search for the old prefix finds only this block.
-(function migrateFromOldPrefix() {
-    const OLD = "dm" + "px";
-    try {
-        const P = parent;
-        [["death", "DeathFn"], ["death", "BossDeathFn"], ["hit", "HitFn"], ["hit", "DpsFn"], ["hit", "UnstackFn"], ["action", "ActFn"], ["hit", "ActHitFn"]]
-            .forEach(function (x) {
-                const fn = P["__" + OLD + x[1]];
-                if (fn && P.socket) { try { P.socket.off(x[0], fn); } catch (e) { /* gone */ } }
-                delete P["__" + OLD + x[1]];
-            });
-        if (P["__" + OLD + "CaveReqOrig"]) P.cave_request = P["__" + OLD + "CaveReqOrig"];
-        ["CaveReqOrig", "CaveHook", "CaveDone", "ChatCmd"].forEach(function (k) { delete P["__" + OLD + k]; });
-        ["Deaths", "Kills", "Hits", "Dps", "LastTarget", "Inflight", "DoomedSkips"].forEach(function (k) {
-            if (P["__" + OLD + k] !== undefined && P["__bot" + k] === undefined) P["__bot" + k] = P["__" + OLD + k];
-            delete P["__" + OLD + k];
-        });
-        if (P[OLD + "LogFilter"]) P.botLogFilter = true; // the old log filter stays in front of add_log
-        if (P["__" + OLD + "SayOriginal"]) { P.say = P["__" + OLD + "SayOriginal"]; delete P["__" + OLD + "SayOriginal"]; }
-    } catch (e) { /* not in a browser client */ }
-    try {
-        const ls = window.localStorage, from = "cstore_" + OLD + "_", keys = [];
-        for (let i = 0; i < ls.length; i++) { const k = ls.key(i); if (k && k.indexOf(from) === 0) keys.push(k); }
-        keys.forEach(function (k) {
-            const nk = "cstore_bot_" + k.slice(from.length);
-            if (ls.getItem(nk) === null) ls.setItem(nk, ls.getItem(k));
-            ls.removeItem(k);
-        });
-        if (keys.length) BOT_UTIL.log("bot", "storage: " + keys.length + " keys moved to the bot_ prefix", "yellow");
-    } catch (e) { /* storage unavailable */ }
-})();
 const createBotComms = require_code("bot_comms");
 
 const BOT_CLASS_SLOTS = {
@@ -100,7 +65,7 @@ function moduleView(ctx, names) {
 function publishTeamEntry(ctx, me) {
     const opt = function (fn) { try { return fn(); } catch (e) { return null; } };
     const fighter = me.role !== "merchant";
-    ctx.teamEntry = { // kept for lib/live.js (the web app's state file under caracAL, v1.240.67)
+    ctx.teamEntry = { // kept for caracal/live.js (the web app's state file under caracAL, v1.240.67)
         name: character.name, ctype: character.ctype, version: BOT_CONFIG.version,
         role: !fighter ? "merchant" : !(ctx.party && ctx.party.enabled) ? "solo" : ctx.party.isLeader ? "leader" : "member",
         game: function () { return character; },
@@ -149,15 +114,8 @@ function teamReport(teamView) {
 //   /search <boss>               - the same for another watched boss (mvampire, jr, greenjr)
 // The game hands every command it doesn't know to handle_command(command, args) of the running
 // CODE ("Command not found. You can add a handle_command function..."); -1 = not ours.
-// 1.182.3-1.182.5 wrapped the game's say() instead - a wrapper from an earlier code load stopped
-// working after a reload, so that wrapper is taken out again here.
 // The others (handle_command below): /ponty, /manual, /team, /pickup, /agitate, /kills, /dps, /budget, /safety.
 function installChatCommands(ctx) {
-    try {
-        const page = parent;
-        if (page.__botSayOriginal) page.say = page.__botSayOriginal;
-        delete page.__botChatCmd;
-    } catch (e) { /* nothing to undo */ }
     // The commands themselves live in handle_command (below); it reads the bot's context from here.
     // 2026-11-21 (evening): this used to replace window.handle_command with a boss-only version, which
     // dropped /pickup, /agitate, /dps and /safety ("command not found").
@@ -329,7 +287,7 @@ function startBot() {
     // after a move to another server, it would have read the old server and hopped back.
     BOT_UTIL.heartbeat();
     // Under caracAL (headless, v1.240.60) caracAL starts every character from its own config and there are no bot windows:
-    // no start_character, and lib/caracal.js does the hops, the watchdog and the leader rescue through parent.caracAL,
+    // no start_character, and caracal/caracal.js does the hops, the watchdog and the leader rescue through parent.caracAL,
     // plus chat commands from files (v1.240.62). The Steam / browser client is unchanged.
     if (BOT_UTIL.underCaracal()) {
         BOT_UTIL.log("bot", "running under caracAL (headless): caracAL starts the team", "white");

@@ -258,10 +258,7 @@ module.exports = function createHunts(deps) {
         return now >= nextDaisyAt && missing && !target();
     }
 
-    function daisyPos() {
-        const npc = (G.maps.main.npcs || []).find(function (n) { return n.id === "monsterhunter"; });
-        return npc ? { x: npc.position[0], y: npc.position[1] } : null;
-    }
+    function daisyPos() { return util.daisyPos(); } // lib/walking.js (one copy, v1.240.105)
 
     // Leader at Daisy: members still waiting to turn in or to take a hunt (fresh reports).
     function membersPending() {

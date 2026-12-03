@@ -1,13 +1,13 @@
 // =====================================================================
-// bot_gear – fighter side of equipment progression.
+// bot_gear – fighter side of equipment progression. Parts: wishes.js, equip.js, luck-swap.js (and the ladders' equip).
 //
-// Wishes:  every few minutes the fighter asks its own progression guide
-//          which equipment it should get (rows with a `request`, e.g.
-//          "mace +4") and sends the top wishes to the merchant.
-// Equip:   whenever the bag changes, the guide's "equip" rows say which
-//          owned item is an upgrade and where it goes – we follow them.
-// Reserve: wished items and items the guide wants equipped are never
-//          handed back to the merchant.
+// Wishes:  what we wear goes to the merchant, whose ladder round (roles/workshop/ladders.js) decides the next rungs;
+//          our own wishes are the class chains (gear/swap-sets.js chainsFor: carried swap set pieces) and what the
+//          progression guide still asks for (rows with a `request`).
+// Equip:   the best piece of each slot's ladder we hold goes on (equip.js); the guide's "equip" rows where no ladder
+//          runs. Weapons can be held (holdWeapons: the warrior's splash, the mage's Blaster).
+// Luck:    the luck swap set goes on for a dying monster and comes off after it (luck-swap.js).
+// Reserve: wished, carried and equipped items are never handed back to the merchant.
 // The merchant pings us with "ready" when something waits for us; we then
 //          request a pickup right away.
 // Worn:    the wishes message also carries what we wear, so the merchant

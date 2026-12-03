@@ -35,7 +35,7 @@ p3.ladders.slots.helmet[0].ladder.push(["helmet", 8.5]);
 check(lad.checkLadders(p3, G, null, { chars: { VizWar: "warrior" } }).some((p) => /not \[item, level, stop\?\]/.test(p)), "checkLadders: a broken level");
 
 // ---- swap sets: the same carried wishes and luck lists as the old config (wishes, bonus, luckSwap.items) ----
-const wish = (cls) => plan.chainsFor(cls, G.classes[cls].main_stat, "X").map((e) => e.steps.map((s) => s.name + "+" + s.level).join(">") +
+const wish = (cls) => require(path.join(root, "bot", "gear", "swap-sets.js")).chainsFor(plan, cls, G.classes[cls].main_stat, "X").map((e) => e.steps.map((s) => s.name + "+" + s.level).join(">") +
     (e.count ? " x" + e.count : "") + (e.insteadOf ? " for " + e.insteadOf : "") + (e.found ? " found" : "")).join(", ");
 check(wish("warrior") === "vhammer+0 found, ololipop+7 x2, glolipop+7 x2 for ololipop", "warrior: Vampiric Hammer only if found, two orange Lolipops, green ones stand in (" + wish("warrior") + ")");
 check(wish("ranger") === "pouchbow+7, alloyquiver+0", "ranger: Poucher +7 and Alloy Quiver carried (" + wish("ranger") + ")");
@@ -105,7 +105,7 @@ check(found.some((p) => /nobody gets this set/.test(p)), "checkSwapSets: a secon
     globalThis.character = { name: "VizPri" };
     const util = { log() {}, errReason: (e) => String(e) };
     const cfg = require(path.join(root, "bot", "config.js"));
-    const live = require(path.join(root, "bot", "lib", "live-settings.js"));
+    const live = require(path.join(root, "bot", "caracal", "live-settings.js"));
     const ls = live(cfg, util, {});
     const helmetBefore = cfg.gearPlan.ladders.slots.helmet;
     const newHelmet = [{ for: "VizWar", ladder: [["helmet", 8]] }].concat(clone(helmetBefore)).map((e) => e.for === "warrior" ? { for: "warrior", ladder: [["helmet", 8], ["helmet1", 8]] } : e);

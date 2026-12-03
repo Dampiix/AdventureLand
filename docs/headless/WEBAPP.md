@@ -1,6 +1,7 @@
 # Headless package and web app – plan
 
-Status: **plan, 2026-11-30, agreed in outline with the player – nothing built yet.** It extends the caracAL path in
+Status: **built and running** (phases A-E done 2026-11-30, pages added since; the plan below is kept as written, the
+later sections record what was built). It extends the caracAL path in
 [PLAN.md](PLAN.md) (phases 4–5): the headless team runs, now it gets one portable package, autostart on the box and a web
 app to watch and steer it.
 
@@ -48,7 +49,7 @@ itself needs nothing: it still loads from the CODE slots (`deploy-bot.mjs` stays
 
 ## 3. Data from the bots to the web app
 
-Under caracAL only (the Steam client can't write files), a small module `lib/live.js` in each bot writes
+Under caracAL only (the Steam client can't write files), a small module `caracal/live.js` in each bot writes
 `live/<name>.json` every ~5 s (written to a temp file and renamed, so the server never reads half a file):
 
 | Field | Content |
@@ -71,7 +72,7 @@ Time to level-up = (max_xp − xp) / XP per hour, from the server's own XP sampl
 Today a farm target is `targeting.farm` in `config.js` – a change needs a deploy and a restart, and an in-game change of
 the running config was lost on the next restart. New: a **live settings layer**.
 
-- The web app sends a command (the existing `commands/` channel, `lib/caracal.js`): `set <key> <value>` or `clear <key>`.
+- The web app sends a command (the existing `commands/` channel, `caracal/caracal.js`): `set <key> <value>` or `clear <key>`.
 - Only keys on a **whitelist** are accepted (§4.1). The bot checks the value (e.g. the monster exists in `G.monsters`),
   applies it **at once** and stores it under `bot_live_settings` in the shared storage.
 - At every start, `config.js` lays the stored live settings over its own values (after its defaults) – so a change from
@@ -99,7 +100,8 @@ More keys are added one by one when we need them (each needs a check that the mo
 ## 5. The web app
 
 Plain HTML + JavaScript, no framework and no build step (like the rest of the project); the server uses only Node's own
-modules (`node:http`, server-sent events for live updates), so `pnpm install` in caracAL is the only install.
+modules (`node:http`; the page asks for fresh data every 5 s - server-sent events were planned, polling was built), so
+`pnpm install` in caracAL is the only install.
 
 | Page | Content |
 |---|---|
@@ -141,7 +143,7 @@ platform-independent.
 | Phase | Content | Done when |
 |---|---|---|
 | **A Package** ✅ 2026-11-30 | `headless/run.mjs` (start/stop/status/foreground, `headless.json`, process tree), `caracal.mjs` and the `.bat` files on top of it, plus a first web page (the report, live) so both start as one from the start; PowerShell only where Windows needs it (leftover clean-up, memory) | start/stop/status work on the PC; the same files run under Linux (tested on the box) |
-| **B Live data** ✅ 2026-11-30 | `lib/live.js` in the bots (under caracAL), drop log | `live/*.json` correct for all four |
+| **B Live data** ✅ 2026-11-30 | `caracal/live.js` in the bots (under caracAL), drop log | `live/*.json` correct for all four |
 | **C Web app: watching** ✅ 2026-11-30 | server + Overview, Character, Drops pages, report data | the player watches the team from the phone in the WLAN |
 | **D Live settings** ✅ 2026-11-30 | `bot_live_settings`, the overlay in `config.js`, `set`/`clear` commands, the whitelist; Control page | a farm target set in the web app applies at once and survives a restart |
 | **E Monsters and items** ✅ 2026-11-30 | the model values per monster, the Monsters and Items pages, `drops.wish` | farm target from the monster page; an item as farm goal |
@@ -164,7 +166,7 @@ start, page over localhost and the home network address, the player's phone in t
 again. Measured: 18 processes, ~1.7 GB private memory with supervisor and web server. Not tested yet: the Linux path
 (process groups, `ps`) - on the box. Tests: `node scripts/test-headless-run.mjs`.
 
-**Phase B, 2026-11-30 (v1.240.67):** `bot/lib/live.js` (started by main.js under caracAL only) writes `live/<name>.json`
+**Phase B, 2026-11-30 (v1.240.67):** `bot/caracal/live.js` (started by main.js under caracAL only) writes `live/<name>.json`
 every 5 s; the web server serves the files as `/api/live`. Drops get their monster from the fighter's target notes
 (`__botLastTarget`, the death event comes after the client removed the monster) and the chest that drops within 1.5 s.
 Tests: `node scripts/test-live.cjs`, `/api/live` in `scripts/test-headless-run.mjs`.
@@ -181,9 +183,9 @@ render order, empty-slot shades), the bag as its 7-column inventory, the game's 
 sheets fetched once from adventure.land into `<caracAL>/web-cache`), level / stack size in the corners, a tap shows the
 name. The supervisor's web restart was tested on the way (web server killed, back after 3 s).
 
-**Phase D, 2026-11-30 (v1.240.69):** `bot/lib/live-settings.js` (whitelist: `targeting.farm`, `events.enabled`,
+**Phase D, 2026-11-30 (v1.240.69):** `bot/caracal/live-settings.js` (whitelist: `targeting.farm`, `events.enabled`,
 `events.policy.<boss of config.js>`, `hunts.enabled`, `merchantRole.pontyRound.enabled` - each checked to be read live;
-the leader re-picks at once via `targeting.repick()`), `set` / `clear` in `lib/caracal.js`, the overlay applied by every
+the leader re-picks at once via `targeting.repick()`), `set` / `clear` in `caracal/caracal.js`, the overlay applied by every
 character every 2 s from `bot_live_settings` (no change in config.js needed: the storage survives restarts). Server:
 `headless/web/steer.mjs` (password from headless.json, HMAC cookie, `X-Viz` header, the same whitelist, command files);
 Control page. Tested live with a no-op setting (Franky "never"): taken by one bot, applied by all four within 3 s,
@@ -194,7 +196,7 @@ with name and key, HP / XP, spawn maps, reachable or why not (88 reachable: a sp
 nor `ignore`), and its picture cut like html.js (sheet from `G.sprites` as `/img/m_<sheet>.png`, frame from
 `G.images` sizes, crop by `G.dimensions`). The farm target may be an ordered list (1-10), bot and server check it.
 
-**Phase E, 2026-11-30 (v1.240.71):** `bot/lib/live-model.js` on the leader writes `live/team-model.json` every 60 s
+**Phase E, 2026-11-30 (v1.240.71):** `bot/caracal/live-model.js` on the leader writes `live/team-model.json` every 60 s
 (teamVerdict + whyUnsafe, abilities, kills/h from team damage per second over HP plus 1.5 s, XP/h, gold/h with the
 checked formula and the server's `G.base_gold`, farmed time, walking-limited flag); the Monsters tiles show it, sorted
 by gold/h or XP/h, filter safe only. `headless/web/drops.mjs` copies the drop module's arithmetic; the Items page lists

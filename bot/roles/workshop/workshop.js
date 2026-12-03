@@ -1,8 +1,8 @@
 // =====================================================================
 // bot_workshop – the merchant fulfils the fighters' equipment wishes.
 //
-// Fighters send wishes ({ name, level }) taken from their progression
-// guide. For each open wish, one at a time:
+// Fighters send wishes ({ name, level }: their class chains and swap set pieces, what the guide still asks for) and what
+// they wear; the ladders (ladders.js) add the next rung per fighter and slot. For each open wish, one at a time:
 //   1. bag:     a copy at the wished level or higher is already here
 //   2. bank:    a copy at that level or higher lies in the bank -> retrieve
 //   3. develop: take the best lower copy (bag/bank) or buy a +0 copy from

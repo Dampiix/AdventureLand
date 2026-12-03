@@ -9,6 +9,8 @@
 const combatLog = require("../lib/combat-log.js"); // the page's combat logs, one owner (v1.240.104)
 
 module.exports = function install(ftr, deps) {
+    // The priest is reviving us (classes/priest/revive.js): wait for it (moved here from combat/fighter.js, v1.240.105).
+    deps.comms.on("revive_wait", function () { ftr.reviveWaitUntil = Date.now() + 30 * 1000; });
     const config = deps.config;
     const util = deps.util;
     const targeting = deps.targeting;

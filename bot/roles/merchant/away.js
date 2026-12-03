@@ -1,6 +1,6 @@
 // =====================================================================
 // roles/merchant/away.js - is the merchant away from home on a Ponty round or a sell trip? One rule (v1.240.104, repo
-// review 2026-12-03: main.js's hop watcher, lib/caracal.js's watchdog and the boss search's scout check each read the
+// review 2026-12-03: main.js's hop watcher, caracal/caracal.js's watchdog and the boss search's scout check each read the
 // merchant's storage keys themselves, and the copies had drifted - the caracAL one restarted the merchant on a long sell
 // trip on the home server). Reads the shared storage; get/set are the game's (or caracAL's) storage functions, passed in.
 //   roundKey(name), tripKey(name)     the merchant's own keys (merchant.js writes them)

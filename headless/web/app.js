@@ -1,7 +1,7 @@
 // The web app's pages (docs/headless/WEBAPP.md phase C, 2026-11-30): Overview, a page per character, Drops, Run;
 // Control (phase D/E) and Gear (v1.240.75: ladders and swap sets); Merchant, Market, History (2026-12-02).
-// Reads /api/live (the bots' state files), /api/report (caracAL's log and storage) and /api/names (display names from the
-// game data) - it only watches. Every text from the game or the log is escaped before it is shown.
+// Reads the server's /api/* answers (headless/web/server.mjs lists them) and, logged in, steers through /api/command
+// (live settings, lists, pots, manual mode). Every text from the game or the log is escaped before it is shown.
 (function () {
   "use strict";
   var names = { items: {}, monsters: {}, maps: {} };
@@ -236,12 +236,6 @@
     }
     var out = document.getElementById("logout");
     if (out) out.onclick = function (e) { e.preventDefault(); post("/api/logout").then(function () { steerMsg = "logged out"; loadSteer(); }); };
-    var fs = document.getElementById("farmset");
-    if (fs) fs.onclick = function () {
-      var sel = document.getElementById("farmsel"), v = sel.value || null;
-      sel.blur(); // the page redraws only without a focused choice
-      sendCmd({ cmd: "set", key: "targeting.farm", value: v }, "farm target: " + (v ? monName(v) : "the bot decides"));
-    };
     document.querySelectorAll("#page [data-set]").forEach(function (b) {
       b.onclick = function () { var k = b.getAttribute("data-set"), v = JSON.parse(b.getAttribute("data-val")); sendCmd({ cmd: "set", key: k, value: v }, k + " = " + v); };
     });

@@ -17,6 +17,69 @@ module.exports = function install(ftr, deps) {
     const HIT_LOG_MS = 10 * 1000;
     const meterCfg = config.meter || {};
 
+    // The socket listeners that fill the logs (lib/combat-log.js) - started once by the fighter (moved here from
+    // combat/fighter.js in v1.240.105).
+    function startLogs() {
+        const game = deps.game;
+        // Death analysis (2026-11-18: three deaths at level-1 bats the pack check called harmless):
+        // the hits we took in the last 10 s (attacker, level, damage) and the potions drunk then go
+        // to the log when we die. One socket listener for the page (reloads would stack them).
+        // The listener lives on the game page and outlasts a bot reload: it holds the page window
+        // itself (the old CODE frame's "parent" is null after a reload - every hit threw and the
+        // log filled with "{}", 2026-11-18), and each load swaps the previous listener for its own.
+        try {
+            game.onSocket("hit", "Hit", function (d) {
+                try {
+                    if (!d || !d.damage || !PAGE.character || d.id !== PAGE.character.id) return;
+                    const a = PAGE.entities && PAGE.entities[d.hid];
+                    const hits = combatLog.hits();
+                    hits.push({ t: Date.now(), dmg: d.damage, who: a ? a.mtype + " L" + (a.level || 1) : String(d.hid || "?") });
+                    util.noteHitTaken(d, a); // learned hit factor for the safety checks (2026-11-22)
+                    while (hits.length && Date.now() - hits[0].t > HIT_LOG_MS) hits.shift();
+                } catch (e) { /* analysis only */ }
+            });
+        } catch (e) { /* no socket */ }
+        // Damage meter (player request 2026-11-19): real damage per second from the game's "hit"
+        // events - ours, and on the leader every party member's it sees. Logged every
+        // config.meter.everyMs, "/dps" prints it now. Listener swapped on each load like the one above.
+        try {
+            game.onSocket("hit", "Dps", function (d) {
+                try {
+                    if (!d || !d.damage || !PAGE.entities || !d.hid) return;
+                    const target = PAGE.entities[d.id];
+                    if (!target || target.type !== "monster") return; // damage on monsters only (no heals, no hits on us)
+                    const dps = combatLog.dps();
+                    dps.push({ t: Date.now(), who: String(d.hid), dmg: d.damage, kill: !!d.kill });
+                    const keep = (meterCfg.windowMs || 5 * 60 * 1000) + 5000;
+                    while (dps.length && Date.now() - dps[0].t > keep) dps.shift();
+                } catch (e) { /* meter only */ }
+            });
+        } catch (e) { /* no socket */ }
+        ftr.meterStart = Date.now();
+        ftr.lastMeterLog = Date.now();
+        BOT_DPS_REPORT = function () { ftr.meterReport(true); };
+        // Kills by target (2026-11-22, for the luck catch): drops roll with the luck of the character a monster targets
+        // when it dies. The game's "death" event carries that luck (luckm) but comes after the client removed the monster,
+        // so every tick notes each monster's target (noteTargets) and a death is counted under the last one seen - our
+        // members by name, "none" (no target), "others" (another player). Logged with twice the damage meter's
+        // interval, "/kills" prints it now.
+        combatLog.lastTargets();
+        try {
+            game.onSocket("death", "Death", function (d) {
+                try {
+                    const last = d && combatLog.lastTargets()[d.id];
+                    if (!last) return; // not a monster we saw
+                    const kills = combatLog.kills();
+                    kills.push({ t: Date.now(), target: last.target, mtype: last.mtype, luckm: d.luckm });
+                    const keep = Math.max((meterCfg.windowMs || 5 * 60 * 1000) * 2 + 5000, 60 * 60 * 1000); // an hour: spots-taken.js counts slow kills
+                    while (kills.length && Date.now() - kills[0].t > keep) kills.shift();
+                } catch (err) { /* statistics only */ }
+            });
+        } catch (e) { /* no socket */ }
+        ftr.lastKillLog = Date.now();
+        BOT_KILLS_REPORT = function () { ftr.killReport(true); };
+    }
+
     function meterReport(force) {
         const now = Date.now();
         if (!force && (!meterCfg.everyMs || now - ftr.lastMeterLog < meterCfg.everyMs)) return;
@@ -84,6 +147,7 @@ module.exports = function install(ftr, deps) {
     }
 
     Object.assign(ftr, {
+        startLogs: startLogs,
         meterReport: meterReport,
         noteTargets: noteTargets,
         killReport: killReport,

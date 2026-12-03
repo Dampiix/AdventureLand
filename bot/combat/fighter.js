@@ -29,7 +29,10 @@
 // optionally move(target) – called while walking (target null on a route);
 // true means it moved us itself this tick (e.g. Warrior Dash).
 // survive/support return true when they used the action for this tick;
-// fight returns true when the basic attack should be skipped.
+// fight returns true when the basic attack should be skipped. Optional too: always() (every tick, also while busy),
+// onDeath(killer), meetIncoming(), supportInPlace() (busy phases: heals in place).
+// Also every tick: the combat logs (meters.js startLogs), our stats to the team (team-stats.js shareStats), the leader's
+// broadcast, the Giga Crab flee (events/giga-crab.js) and the New Year Tree (events/holiday-tree.js).
 // =====================================================================
 
 const game = require("../lib/game.js");
@@ -51,8 +54,6 @@ const PARTS = [
     require("../team/formation.js"),
     require("../events/giga-crab.js"),
 ];
-
-const combatLog = require("../lib/combat-log.js"); // the page's combat logs, one owner (v1.240.104)
 
 module.exports = function createFighter(ctx, cls) {
     // Outside dependencies of the parts (module plan, stage 5): read when used, as the old code read ctx.
@@ -82,68 +83,10 @@ module.exports = function createFighter(ctx, cls) {
 
     // A priest with an Essence of Life is on its way: don't respawn in town meanwhile.
     ftr.reviveWaitUntil = 0;
-    ctx.comms.on("revive_wait", function () { ftr.reviveWaitUntil = Date.now() + 30 * 1000; });
 
-    // Death analysis (2026-11-18: three deaths at level-1 bats the pack check called harmless):
-    // the hits we took in the last 10 s (attacker, level, damage) and the potions drunk then go
-    // to the log when we die. One socket listener for the page (reloads would stack them).
-    const HIT_LOG_MS = 10 * 1000;
-    // The listener lives on the game page and outlasts a bot reload: it holds the page window
-    // itself (the old CODE frame's "parent" is null after a reload - every hit threw and the
-    // log filled with "{}", 2026-11-18), and each load swaps the previous listener for its own.
-    const PAGE = parent;
-    try {
-        game.onSocket("hit", "Hit", function (d) {
-            try {
-                if (!d || !d.damage || !PAGE.character || d.id !== PAGE.character.id) return;
-                const a = PAGE.entities && PAGE.entities[d.hid];
-                const hits = combatLog.hits();
-                hits.push({ t: Date.now(), dmg: d.damage, who: a ? a.mtype + " L" + (a.level || 1) : String(d.hid || "?") });
-                util.noteHitTaken(d, a); // learned hit factor for the safety checks (2026-11-22)
-                while (hits.length && Date.now() - hits[0].t > HIT_LOG_MS) hits.shift();
-            } catch (e) { /* analysis only */ }
-        });
-    } catch (e) { /* no socket */ }
-    // Damage meter (player request 2026-11-19): real damage per second from the game's "hit"
-    // events - ours, and on the leader every party member's it sees. Logged every
-    // config.meter.everyMs, "/dps" prints it now. Listener swapped on each load like the one above.
-    const meterCfg = config.meter || {};
-    try {
-        game.onSocket("hit", "Dps", function (d) {
-            try {
-                if (!d || !d.damage || !PAGE.entities || !d.hid) return;
-                const target = PAGE.entities[d.id];
-                if (!target || target.type !== "monster") return; // damage on monsters only (no heals, no hits on us)
-                const dps = combatLog.dps();
-                dps.push({ t: Date.now(), who: String(d.hid), dmg: d.damage, kill: !!d.kill });
-                const keep = (meterCfg.windowMs || 5 * 60 * 1000) + 5000;
-                while (dps.length && Date.now() - dps[0].t > keep) dps.shift();
-            } catch (e) { /* meter only */ }
-        });
-    } catch (e) { /* no socket */ }
-    ftr.meterStart = Date.now();
-    ftr.lastMeterLog = Date.now();
-    BOT_DPS_REPORT = function () { ftr.meterReport(true); };
-    // Kills by target (2026-11-22, for the luck catch): drops roll with the luck of the character a monster targets
-    // when it dies. The game's "death" event carries that luck (luckm) but comes after the client removed the monster,
-    // so every tick notes each monster's target (noteTargets) and a death is counted under the last one seen - our
-    // members by name, "none" (no target), "others" (another player). Logged with twice the damage meter's
-    // interval, "/kills" prints it now.
-    combatLog.lastTargets();
-    try {
-        game.onSocket("death", "Death", function (d) {
-            try {
-                const last = d && combatLog.lastTargets()[d.id];
-                if (!last) return; // not a monster we saw
-                const kills = combatLog.kills();
-                kills.push({ t: Date.now(), target: last.target, mtype: last.mtype, luckm: d.luckm });
-                const keep = Math.max((meterCfg.windowMs || 5 * 60 * 1000) * 2 + 5000, 60 * 60 * 1000); // an hour: spots-taken.js counts slow kills
-                while (kills.length && Date.now() - kills[0].t > keep) kills.shift();
-            } catch (err) { /* statistics only */ }
-        });
-    } catch (e) { /* no socket */ }
-    ftr.lastKillLog = Date.now();
-    BOT_KILLS_REPORT = function () { ftr.killReport(true); };
+    // The hit, damage and kill logs: their socket listeners and the /dps and /kills reports (combat/meters.js startLogs -
+    // moved there from here in v1.240.105, repo review: the fighter is the tick, the logs are the meters' part).
+    ftr.startLogs();
     ftr.potSamples = []; // { t, hp, mp } potion counts, one per second
 
     ftr.deathReported = false;
@@ -256,44 +199,7 @@ module.exports = function createFighter(ctx, cls) {
     };
     ctx.strike = ftr.strike;
 
-    // ---- chest opener (player decision 2026-11-20) ---------------------------------
-    // A party chest's gold uses the OPENER's gold multiplier for everyone (game guide: opener
-    // within 400 px, within 8 min). So the fighter with the highest gold bonus opens them; the
-    // others leave a chest to it - unless it is dead, out of sight or farther than awayRange
-    // from the chest (its bonus would not count anyway), or the chest has waited fallbackMs.
-    // The game's own loot() opens every chest on the map, whoever is first.
-    ftr.goldOf = {}; // fighter -> { g, at } gold multipliers the others reported
-    ftr.lastGoldSend = 0, ftr.lastLootAt = 0, ftr.lastOpenerSend = 0, ftr.lastOpenerSent = "";
-    ftr.leaderOpener = null; // { name, at } - the leader's choice (members follow it)
-    ftr.openerSource = null; // "view" | "msg" | "own": where a member's opener choice came from last (step 5, journal)
-    ftr.lastStuckLog = 0;
-    ftr.chestSeen = {}; // chest id -> first time we saw it
-    // The members' luck multipliers ride along (v1.227.5): the leader's drop estimate weighs each member's own luck
-    // (drops.luckFactor - party drop rolls use the luck of the monster's target and of every contributor).
-    const luckOf = {}; // fighter -> { l, at }
-    // Live from the team view (step 5, 2026-11-25): a member in our client on our server counts with its luck now (the
-    // report is up to 30 s old - the priest's luck swap changes it at once); the others by their report.
-    ctx.bus.provide("memberLuck", function () {
-        const out = Object.assign({}, luckOf);
-        ((config.team && config.team.fighters) || []).forEach(function (n) {
-            if (n === character.name) return;
-            const l = ftr.liveMult(n, "luckm");
-            if (l !== null) out[n] = { l: l, at: Date.now() };
-        });
-        return out;
-    }); // read by drops
-    ctx.comms.on("goldm", function (data, from) {
-        if (!data || typeof data.g !== "number" || !((config.team && config.team.fighters) || []).includes(from)) return;
-        ftr.goldOf[from] = { g: data.g, at: Date.now() };
-        if (typeof data.l === "number") luckOf[from] = { l: data.l, at: Date.now() };
-    });
-    // One decision for the whole team (2026-11-20): every fighter choosing on its own from
-    // reports up to a minute old disagreed when a gold bonus changed - the priest saw another
-    // opener, the others saw the priest, and the bees' chests piled up until fallbackMs.
-    ctx.comms.on("opener", function (data, from) {
-        if (from !== config.leader || !data || !data.name) return;
-        ftr.leaderOpener = { name: data.name, at: Date.now() };
-    });
+    // The chest opener's state and messages: combat/chests.js (moved there in v1.240.105).
 
     // Leader: wait for fighters far behind (player request 2026-11-18: the priest walked into the
     // farm spot while warrior and ranger were still on the way). Only while nothing attacks us;

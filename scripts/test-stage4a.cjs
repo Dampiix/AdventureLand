@@ -118,7 +118,18 @@ function runParty(isNew) {
     });
     return calls;
 }
-const o = runParty(false), n = runParty(true);
+// Fields added on purpose after the split this test guards (v1.240.86 why, v1.240.92 taken, v1.240.104 kind / cavMode):
+// left out of the comparison, the rest must still match the old code (repo review 2026-12-03 - the test had been failing
+// on these alone).
+const LATER = ["why", "taken", "kind", "cavMode"];
+function strip(v) {
+    if (typeof v === "string" && /^[{[]/.test(v)) { try { return JSON.stringify(strip(JSON.parse(v))); } catch (e) { return v; } }
+    if (Array.isArray(v)) return v.map(strip);
+    if (v && typeof v === "object") { const o = {}; Object.keys(v).forEach((k) => { if (!LATER.includes(k)) o[k] = strip(v[k]); }); return o; }
+    return v;
+}
+const later = (calls) => strip(calls);
+const o = later(runParty(false)), n = later(runParty(true));
 const same = JSON.stringify(o) === JSON.stringify(n);
 check(same && o.length > 40, "party: team goal, atGoal and broadcasts over " + STEPS.length + " states (" + o.length + " records)");
 if (!same) for (let i = 0; i < Math.max(o.length, n.length); i++) if (JSON.stringify(o[i]) !== JSON.stringify(n[i])) { console.log("  first difference at " + i + "\n  old " + JSON.stringify(o[i]) + "\n  new " + JSON.stringify(n[i])); break; }
@@ -127,9 +138,8 @@ if (process.env.SHOW) o.filter(c => c[0] !== "atGoal").forEach(c => console.log(
 // ---- the bus itself ----
 const bus = require(path.join(root, "bot", "lib", "bus.js"))();
 let seen = null;
-bus.on("x", d => { seen = d; }); bus.on("x", () => { throw new Error("listener"); }); bus.emit("x", 5);
 bus.provide("v", () => 7);
-check(bus.get("v") === 7 && bus.get("none") === null && seen === 5, "bus: provide/get, on/emit (a throwing listener stops nobody)");
+check(bus.get("v") === 7 && bus.get("none") === null, "bus: provide/get (on/emit were never used, gone in v1.240.105)");
 
 console.log(failed ? failed + " FAILED" : "all passed");
 process.exit(failed ? 1 : 0);

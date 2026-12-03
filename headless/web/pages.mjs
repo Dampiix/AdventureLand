@@ -2,8 +2,11 @@
 // Data for the Merchant, Market and History pages (2026-12-02, player request "prettier, more information"). Read-only:
 // caracAL's storage (the bots' own keys), its log (the merchant's budget and ladder lines) and the bots' state files.
 // No bot change needed - what the bots already store is shown.
-//   merchantView(dir)  budget pots and the 24 h flow, what the workshop works on, the fighters' wishes, the ladder
-//                      round's jobs and hunts, shortages, Primlings, essence, the bank
+//   merchantView(dir, cfg)  budget pots (with the player's + / -) and the 24 h flow, what the workshop works on, the
+//                      fighters' wishes, the ladder round's jobs and hunts, shortages, Primlings, essence, the exchanges,
+//                      the bank
+//   listsView(dir, cfg, G, live, characters)   the Lists page: sell entries, exchange / hold switches, stock, prices
+//   goldView(dir, cfg, hours)   the team's gold over time (the Overview's chart)
 //   marketView(dir)    Ponty rounds, finds and purchases, sales into players' buy orders
 //   history: startHistory(dir) samples the state files every 5 min into <caracAL>/web-history.jsonl (7 days kept);
 //            readHistory(dir, hours)
@@ -94,7 +97,7 @@ export function merchantView(dir, cfg) {
 }
 
 // The Lists page (2026-12-03, player request): the merchant's sell list and what is exchanged or held - config.js with the
-// web app's entries over it, by the bot's own helpers (lib/live-settings.js) - and the stock (bank as last seen + bag).
+// web app's entries over it, by the bot's own helpers (caracal/live-settings.js) - and the stock (bank as last seen + bag).
 export function listsView(dir, cfg, G, live, characters) {
     const st = readStore(dir) || {};
     const ls = st.bot_live_settings || {}, values = ls.values || {};
@@ -148,20 +151,9 @@ export function marketView(dir) {
 
 // ---- history: one sample of every character every 5 min ----
 const HISTORY = "web-history.jsonl";
-function readLiveFiles(dir) {
-    const d = path.join(dir, "live");
-    const out = [];
-    if (!existsSync(d)) return out;
-    for (const f of ["VizPri", "VizWar", "VizMage", "VizMerch", "VizRng"]) {
-        const p = path.join(d, f + ".json");
-        if (!existsSync(p)) continue;
-        try { out.push(JSON.parse(readFileSync(p, "utf8"))); } catch (e) { /* being replaced */ }
-    }
-    return out;
-}
 export function sampleNow(dir, readLive) {
     const chars = {};
-    (readLive ? readLive(dir) : readLiveFiles(dir)).forEach((c) => {
+    readLive(dir).forEach((c) => {
         if (!c || !c.name || Date.now() - (c.at || 0) > 10 * 60 * 1000) return; // a stopped character is no sample
         chars[c.name] = { level: c.level, xp: c.xp, max_xp: c.max_xp, gold: c.gold, xph: c.xpPerHour || 0,
             chests: c.chests ? { count: c.chests.count, gold: c.chests.gold, spanMs: c.chests.spanMs } : null, map: c.map };

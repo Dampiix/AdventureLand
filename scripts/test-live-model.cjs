@@ -1,4 +1,4 @@
-// Tests for v1.240.71 (docs/headless/WEBAPP.md phase E): bot/lib/live-model.js - the leader's team view of every
+// Tests for v1.240.71 (docs/headless/WEBAPP.md phase E): bot/caracal/live-model.js - the leader's team view of every
 // reachable monster for the web app: the bot's own safety check, kills / XP / gold per hour from the checked model.
 // Run: node scripts/test-live-model.cjs
 const path = require("path");
@@ -33,7 +33,7 @@ const targeting = {
     whyUnsafe: (m) => (m === "goo" ? "every goo spot taken or too strong" : null),
 };
 const teamStats = { teamStats: () => [{ attack: 1500, frequency: 1.2 }, { attack: 1400, frequency: 1.1 }, { attack: 900, frequency: 1.1 }] }; // 1800 + 1540 + 990 = 4330
-const createLiveModel = require(path.join(root, "bot", "lib", "live-model.js"));
+const createLiveModel = require(path.join(root, "bot", "caracal", "live-model.js"));
 const out = createLiveModel({}, util, { targeting: () => targeting, teamStats: () => teamStats }).build();
 const g = out.monsters.gscorpion;
 

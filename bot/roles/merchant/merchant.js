@@ -1,5 +1,8 @@
 // =====================================================================
-// bot_merchant – the merchant supports the fighters.
+// bot_merchant – the merchant supports the fighters. The facade starts its parts (PARTS below): selling and the bank,
+// potions and elixirs, delivery to the fighters, the stand (buy / sell orders), the Ponty round across servers, trips
+// selling into players' buy orders (sell-to.js), the boss scout, fishing, the New Year Tree and Merchant's Luck; the
+// workshop (bot_workshop) does the equipment.
 //
 // Idle (in town near the potion shop):
 //   - sell items from config.merchantRole.sellList (shiny and locked

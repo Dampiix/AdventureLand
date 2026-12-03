@@ -1,5 +1,6 @@
 // =====================================================================
-// combat/strike-loop.js - the strike loop: attacks, skills and heals fired on time (the strike object the warrior uses), defending in place while busy.
+// combat/strike-loop.js - the strike loop: attacks, skills and heals fired on time, defending in place while busy. The
+// strike object built on it (ftr.strike, the warrior's and the priest's way to attack and heal) is set up in fighter.js.
 // Part of bot_fighter (module plan, stage 5): moved verbatim from the old single-file core/fighter.js. The parts share
 // one internal state (ftr: the farm target, walks, waits, the strike intent, chests) and call each other through ftr;
 // outside dependencies come in deps (game, util, config, comms, bus, party, targeting, supply, events, cave, hunts,

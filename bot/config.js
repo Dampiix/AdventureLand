@@ -19,10 +19,9 @@ function setSlots(name, level) {
     Object.keys(SETS[name]).forEach(function (slot) { out[slot] = [[SETS[name][slot], level]]; });
     return out;
 }
-const swapSets = require("./gear/swap-sets.js");
 
 const config = {
-    version: "1.240.104-pilot",
+    version: "1.240.105-pilot",
 
     // One account per player (2026-11-25, docs/architecture/team-config.md). A new character goes into
     // account.characters; who plays together is leader + team. How a character was started decides its mode: the leader
@@ -271,7 +270,7 @@ const config = {
     // =================================================================
     // Gear plan: the ONE place for our gear progression. Armor, cape, orb and jewelry: `ladders` (gear plan v3,
     // docs/architecture/gear-plan-v3.md); weapons: `weapons` / `weaponCaps` and the class modes; carried pieces:
-    // `swapSets` (gear/swap-sets.js, chainsFor, called by gear/). scripts/gear-plan-guide.mjs renders the block as
+    // `swapSets` (gear/swap-sets.js; its chainsFor builds the wish chains, called by gear/). scripts/gear-plan-guide.mjs renders the block as
     // docs/gear-guide/gear-plan.pdf. The web app's Gear page edits ladders and swap sets as live settings (v1.240.75).
     // Items: "{stat}" = the class's main stat (str/int/dex). `for`: a class, a group or a character's name.
     // =================================================================
@@ -349,38 +348,6 @@ const config = {
             opener: ["priest"], // the chest opener and luck catcher: the only class on the Wanderer's set
             damage: ["warrior", "ranger", "rogue", "mage", "paladin"], // everyone but the healer (gear plan v3 ladders)
         },
-        // Class wish chains for one character ({ name, level } or { steps: [...], replace, anytime, ... }); used by gear/
-        // classChains and the workshop. The carried pieces come from the character's swap sets (v1.240.75).
-        chainsFor: function (ctype, mainStat, name) {
-            const groups = this.groups;
-            const inGroup = function (f) {
-                if (!f) return true;
-                return (Array.isArray(f) ? f : [f]).some(function (x) { return x === ctype || (groups[x] || []).includes(ctype); });
-            };
-            const res = function (n) { return n.replace('{stat}', mainStat || ''); };
-            const own = (this.wishes || []).concat(this.bonus || []).filter(function (w) { return inGroup(w.for); });
-            return own.concat(swapSets.chainEntries(this, ctype, mainStat, name)).map(function (w) {
-                if (w.single) return { name: res(w.item), level: w.to };
-                let steps;
-                if (w.steps) steps = w.steps.map(function (s) { return { name: res(s[0]), level: s[1] }; });
-                else {
-                    steps = [];
-                    for (let l = (w.from != null ? w.from : w.to); l <= w.to; l++) steps.push({ name: res(w.item), level: l });
-                }
-                const e = { steps: steps };
-                if (w.replace) e.replace = true;
-                if (w.anytime) e.anytime = true;
-                const alts = (w.alts || []).filter(function (a) { return inGroup(a.for); }).map(function (a) { return a.item; });
-                if (alts.length) e.alts = alts;
-                if (w.carry) e.carry = true;
-                if (w.count) e.count = w.count;
-                if (w.insteadOf) e.insteadOf = w.insteadOf;
-                if (w.slots) e.slots = w.slots;
-                if (w.found) e.found = true;
-                if (w.rule) e.rule = w.rule;
-                return e;
-            });
-        },
         // Only while gearPlan.ladders.weapons is false (v1.240.77: the weapon ladders replace these lists and caps).
         // Weapon lists, worst to best: the merchant upgrades the last item we hold while a step beats the weaker worn weapon
         // (util.weaponPower), else the one before it. The front shop weapon: gear goals; material weapons: materialGoals.
@@ -394,8 +361,8 @@ const config = {
         },
         // Highest level the list items are upgraded to (per item, else default).
         weaponCaps: { default: 7, fireblade: 8, firestaff: 8, firebow: 8 }, // fire weapons to +8 (v1.240.18, 2026-11-28, see materialGoals)
-        // Crafted only when every ingredient is in stock (never a reason to farm; market.buy keeps materials coming) - the
-        // ladder round counts these as bases it can get.
+        // Listed in the gear plan guide (scripts/gear-plan-guide.mjs) as "crafted from stock". The bot itself crafts what a
+        // ladder or wish needs whenever every ingredient can be had (roles/workshop/ladders.js craftReady).
         craftFromStock: ["wcap", "wattire", "wbreeches", "wgloves", "wshoes"],
         // Swap sets (v1.240.75, player decision 2026-12-01; gear/swap-sets.js): what a character carries for a swap and
         // puts on when its class's rule says so - luck: the priest's luck catch, the mage's kill swap; aoe: the warrior's
@@ -762,7 +729,7 @@ const config = {
             craftWhenComplete: ["xbox"],
             // Opened only when a wished item comes out of them.
             onDemand: ["armorbox"],
-            // Hoarded, not exchanged, opened or used as a craft ingredient (v1.240.94) (empty the list for a big batch). holdLive: the web app's changes (lib/live-settings.js).
+            // Hoarded, not exchanged, opened or used as a craft ingredient (v1.240.94) (empty the list for a big batch). holdLive: the web app's changes (caracal/live-settings.js).
             holdLive: {},
             hold: ["gem0", "gem1", "marketparcel", "armorbox", "xbox"], // + Merrit's parcels; xbox: crafted, opened by hand for now (v1.240.49, player 2026-11-29); the Holiday exchangeables (candycane, mistletoe, ornament) were collected first (v1.240.58) and are exchanged since v1.240.88 (player 2026-12-02)
         },
@@ -786,7 +753,7 @@ const config = {
         goldReserve: { ratio: 0.2, min: 0, max: 1000000 }, // never spend below 20% of our gold (max 1M)
         // A plain name sells +0 copies, { name, maxLevel } up to that level. Never listed: Phoenix/event weapons, craft or
         // Witch's Cipher ingredients, Short Swords, Rugged/Heavy armor, accessories and books other than HP/VIT ones.
-        sellLive: {}, // the web app's changes to the list below (lib/live-settings.js, v1.240.90)
+        sellLive: {}, // the web app's changes to the list below (caracal/live-settings.js, v1.240.90)
         sellList: [
             "slimestaff", "mushroomstaff",
             { name: "stinger", maxLevel: 2 }, // +3 and up are rogue daggers

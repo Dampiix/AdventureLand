@@ -80,8 +80,8 @@ module.exports = function install(gr, deps) {
         // From the gear plan (config.gearPlan, 2026-11-19); the old per-class table as a fallback.
         const plan = config.gearPlan;
         const table = cfg.classWishes || {};
-        const entries = plan && plan.chainsFor
-            ? plan.chainsFor(character.ctype, G.classes[character.ctype] && G.classes[character.ctype].main_stat, character.name)
+        const entries = plan
+            ? require("./swap-sets.js").chainsFor(plan, character.ctype, G.classes[character.ctype] && G.classes[character.ctype].main_stat, character.name)
             : (table.all || []).concat(table[character.ctype] || []);
         return entries.map(function (e) {
             const steps = (e && e.steps ? e.steps : [e]).filter(function (s) {

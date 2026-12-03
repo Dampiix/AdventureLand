@@ -1,5 +1,5 @@
 // =====================================================================
-// lib/caracal.js - under caracAL (headless, docs/headless/PLAN.md phase 2, v1.240.62): what the Steam client's windows do
+// caracal/caracal.js (moved from lib/ in v1.240.105: under caracAL only, not a shared helper) - under caracAL (headless, docs/headless/PLAN.md phase 2, v1.240.62): what the Steam client's windows do
 // there, done through caracAL instead. Every character runs in its own caracAL process; parent.caracAL offers
 // deploy(name, realm) (start or restart a character, on a realm), shutdown(name) and siblings (the connected ones).
 //   - hops: the merchant does its own server hops (bot_hop_request) - caracAL restarts its process on the other server.
@@ -13,8 +13,8 @@
 // Nothing here runs in the Steam / browser client (main.js calls start() only under caracAL).
 // =====================================================================
 
-const basics = require("./basics.js");
-const storage = require("./storage.js");
+const basics = require("../lib/basics.js");
+const storage = require("../lib/storage.js");
 const merchantAway = require("../roles/merchant/away.js"); // the one "merchant away" rule (v1.240.104)
 
 // "EU IV" -> "SR_EUIV" (caracAL's realm key; an unknown key silently falls back to EU I, tested 2026-11-30).
@@ -42,7 +42,7 @@ function deploy(name, server) {
     return true;
 }
 
-module.exports = function createCaracal(config, util, settings) { // settings: lib/live-settings.js (v1.240.69), optional
+module.exports = function createCaracal(config, util, settings) { // settings: caracal/live-settings.js (v1.240.69), optional
     const me = character.name;
     const merch = config.merchant;
     const log = function (text, color) { util.log("caracal", text, color || "white"); };
@@ -127,7 +127,7 @@ module.exports = function createCaracal(config, util, settings) { // settings: l
             const to = args[1] ? args.slice(1).join(" ") : storage.teamServer(config);
             return deploy(args[0], to) ? "taking " + args[0] + " back into caracAL on " + to + " - close it in Steam first" : "take: no such server " + to;
         }
-        // Live settings from the web app (v1.240.69, lib/live-settings.js): "set <key> <json value>", "clear <key>".
+        // Live settings from the web app (v1.240.69, caracal/live-settings.js): "set <key> <json value>", "clear <key>".
         if (c.cmd === "set" || c.cmd === "clear") {
             if (!settings) return c.cmd + ": live settings are not running";
             let value;

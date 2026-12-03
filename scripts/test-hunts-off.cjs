@@ -25,7 +25,7 @@ g.get_progression = () => ({ routes: [] });
 
 const logs = [];
 const config = { leader: "VizPri", characters: { VizPri: {} }, hunts: { enabled: true, allow: [], deny: [], minLevel: 20, visitCooldownMs: 600000, daisyRange: 100, waitAtDaisyMs: 0, shareMs: 5000 } };
-const util = { log: (c, m) => logs.push(m), status() {}, teamLevel: () => 73, errReason: (e) => (e && e.reason) || String(e), distanceTo: (p) => Math.hypot(p.x - character.x, p.y - character.y) };
+const util = { log: (c, m) => logs.push(m), status() {}, teamLevel: () => 73, daisyPos: () => ({ map: "main", x: DAISY.x, y: DAISY.y }), errReason: (e) => (e && e.reason) || String(e), distanceTo: (p) => Math.hypot(p.x - character.x, p.y - character.y) };
 const goals = [];
 const party = { isMember: false, isLeader: true, inParty: () => true, setGoal: (k) => goals.push("set " + k), dropGoal: (k) => goals.push("drop " + k) };
 const hunts = require(path.join(root, "bot", "farming", "hunts.js"))({ config, util, comms: { on() {}, send() {} }, party, targeting: null, drops: null });

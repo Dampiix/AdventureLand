@@ -2,7 +2,7 @@
 // Steering from the web app (docs/headless/WEBAPP.md phase D, 2026-11-30). Needs the password from headless.json:
 // without one steering is off; a login sets an HttpOnly cookie (a hash of the password, so changing the password logs
 // everyone out). A command becomes a command file in <caracAL>/commands - the same channel as scripts/caracal.mjs -
-// and one of the bots runs it within 2 s (bot/lib/caracal.js; live settings in bot/lib/live-settings.js).
+// and one of the bots runs it within 2 s (bot/caracal/caracal.js; live settings in bot/caracal/live-settings.js).
 // The server checks every command against the same whitelist the bot uses; the bot checks again.
 // =====================================================================
 
@@ -37,7 +37,7 @@ export function logoutCookie() { return COOKIE + "=; HttpOnly; SameSite=Strict; 
 const botRequire = createRequire(path.join(REPO, "bot", "gear", "ladders.js"));
 export const lad = botRequire(path.join(REPO, "bot", "gear", "ladders.js"));
 export const swapSets = botRequire(path.join(REPO, "bot", "gear", "swap-sets.js"));
-export const liveSettings = botRequire(path.join(REPO, "bot", "lib", "live-settings.js")); // the sell / hold list helpers (v1.240.90)
+export const liveSettings = botRequire(path.join(REPO, "bot", "caracal", "live-settings.js")); // the sell / hold list helpers (v1.240.90)
 
 // config.js as the repo has it (what a cleared live setting goes back to); read once.
 let cfgCache = null;
@@ -46,7 +46,7 @@ export function repoConfig() {
     return cfgCache;
 }
 
-// The live settings the web app may change: the bot's own whitelist (bot/lib/live-settings.js rule, v1.240.103 - this
+// The live settings the web app may change: the bot's own whitelist (bot/caracal/live-settings.js rule, v1.240.103 - this
 // file kept a second list by hand). gear.G is handed to it for the item and monster checks.
 function liveRule(key, cfg, gear) {
     if (gear && gear.G) liveSettings.useGameData(gear.G);

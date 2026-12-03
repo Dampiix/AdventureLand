@@ -165,8 +165,23 @@ function run(load, sc) {
     return calls;
 }
 
+// Fields added on purpose after the split this test guards (v1.240.86 why, v1.240.92 taken, v1.240.104 kind / cavMode):
+// left out of the comparison, the rest must still match the old code (repo review 2026-12-03 - the test had been failing
+// on these alone).
+const LATER = ["why", "taken", "kind", "cavMode"];
+function strip(v) {
+    if (typeof v === "string" && /^[{[]/.test(v)) { try { return JSON.stringify(strip(JSON.parse(v))); } catch (e) { return v; } }
+    if (Array.isArray(v)) return v.map(strip);
+    if (v && typeof v === "object") { const o = {}; Object.keys(v).forEach((k) => { if (!LATER.includes(k)) o[k] = strip(v[k]); }); return o; }
+    return v;
+}
+const later = (calls) => strip(calls);
+// Scenarios whose behaviour changed on purpose since the split - covered by their own tests now:
+//   "a strange player on our spot": the spot-sharing rules of v1.240.92 (room for both, 10 expected kills) - test-spot-share.cjs
+const CHANGED = ["a strange player on our spot"];
 for (const sc of SCENARIOS) {
-    const o = run(loadOld, sc), n = run(loadNew, sc);
+    if (CHANGED.includes(sc.name)) { console.log("skip  " + sc.name + " (changed on purpose, see CHANGED)"); continue; }
+    const o = later(run(loadOld, sc)), n = later(run(loadNew, sc));
     const same = JSON.stringify(o) === JSON.stringify(n);
     const threw = o.filter(c => /threw/.test(c[0])).length;
     check(same, sc.name + " (" + o.length + " records, " + threw + " threw in both)");
