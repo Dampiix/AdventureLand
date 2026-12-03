@@ -112,7 +112,7 @@ export function listsView(dir, cfg, G, live, characters) {
     const now = Date.now();
     const inConfig = m.sellList.map((e) => (typeof e === "string" ? e : e.name));
     const sellNames = [...new Set(inConfig.concat(Object.keys(m.sellLive), Object.keys(m.sellWait).filter((n) => m.sellWait[n] > now)))].filter((n) => G.items[n]);
-    const sell = sellNames.map((n) => ({ name: n, rule: live.sellRuleOf(m, n), live: n in m.sellLive, inConfig: inConfig.includes(n), never: m.sellLive[n] === false, waitUntil: m.sellWait[n] > now ? m.sellWait[n] : null }));
+    const sell = sellNames.map((n) => ({ name: n, rule: live.sellRuleOf(m, n), live: n in m.sellLive, inConfig: inConfig.includes(n), never: m.sellLive[n] === false, removed: m.sellLive[n] === "off", waitUntil: m.sellWait[n] > now ? m.sellWait[n] : null }));
     const auto = live.exchangeNames(ex, G);
     const source = (((cfg.elixirs || {}).exchange) || {}).source || null;
     // Exchangeables, and every other item with a hold entry (v1.240.94: what is held is not crafted with either).

@@ -229,7 +229,8 @@ scroll). Tests: the three endpoints in `scripts/test-headless-run.mjs`.
 **Farm reason, 2026-12-02 (player request, v1.240.86):** the Overview banner shows under the farm target why the team farms it - the leader's live `farm.source` and `farm.why` (a drop: the item and its value against the XP spot; the guide: its XP/s; a config list: what it skipped and why), monster keys turned into names.
 
 **Lists, 2026-12-03 (player request, v1.240.90):** Control -> Lists edits what the merchant sells to the NPC and what is
-exchanged or held. One live key per item (`merchantRole.sellLive.<item>` = `{ keep, maxLevel }` or `false` = never sold;
+exchanged or held. One live key per item (`merchantRole.sellLive.<item>` = `{ keep, maxLevel }`, `false` = never sold, or `"off"` = config.js's entry removed,
+the merchant's other sell rules still count (v1.240.95);
 `workshop.exchange.holdLive.<item>` = true / false), so only the differences to config.js are stored and later changes
 there still arrive. Any item can be entered, on the hold list too (v1.240.94: what is held is not used for crafting; the
 page names the recipes). A changed, removed or cleared sell entry waits 10 minutes

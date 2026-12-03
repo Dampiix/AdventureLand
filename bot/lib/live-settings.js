@@ -13,7 +13,8 @@
 // { item: time } - the merchant sells none of them for 24 h (roles/merchant/selling.js), so a wrong edit can be undone.
 // v1.240.90 (player request 2026-12-03): the merchant's sell list and the exchange hold list, one key per item, so only
 // the differences to config.js are stored:
-//   merchantRole.sellLive.<item>       { keep, maxLevel } = sold, false = never sold by the merchant
+//   merchantRole.sellLive.<item>       { keep, maxLevel } = sold, false = never sold by the merchant, "off" = config.js's
+//                                      entry removed (v1.240.95): no entry, the merchant's other sell rules still count
 //   workshop.exchange.holdLive.<item>  true = held, false = exchanged (an on-demand box: opened for wishes)
 //                                      held: no craft uses it either (v1.240.94), so any item can be held
 // A changed or cleared sell entry starts to count after SELL_WAIT_MS (bot_live_settings.sellWait { item: until }): until
@@ -71,7 +72,7 @@ function listKey(key) {
 const whole = function (n, max) { return typeof n === "number" && Math.floor(n) === n && n >= 0 && n <= max; };
 function listValueOk(kind, v) {
     if (kind === "hold") return v === true || v === false;
-    if (v === false) return true;
+    if (v === false || v === "off") return true;
     return !!v && typeof v === "object" && !Array.isArray(v) && Object.keys(v).sort().join() === "keep,maxLevel" && whole(v.keep, 99999) && whole(v.maxLevel, 15);
 }
 // The sell rule of an item: config.js's entry ("name" or { name, maxLevel, keep, titles }) with the live one over it.
@@ -83,7 +84,7 @@ function sellRuleOf(m, name) {
         return !!rule;
     });
     const live = own(m.sellLive, name) ? m.sellLive[name] : undefined;
-    if (live === false) return null;
+    if (live === false || live === "off") return null;
     if (live) return { maxLevel: live.maxLevel, keep: live.keep, titles: rule ? rule.titles : [] };
     return rule;
 }

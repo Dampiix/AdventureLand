@@ -418,13 +418,19 @@
         "<div class='filters' style='margin-top:10px'><label class='check'>keep <input id='l-keep' class='lnum' type='number' min='0' max='99999' value='" + listDraft.keep + "'></label><label class='check'>sell up to + <input id='l-max' class='lnum' type='number' min='0' max='15' value='" + listDraft.maxLevel + "'></label><button id='l-save' class='on'>Save</button><button id='l-cancel'>Cancel</button></div>" +
         "<div class='muted small'>Selling starts " + Math.round(lists.waitMs / 60000) + " minutes after saving; until then no copy is sold.</div></div></section>" : "";
     var add = addBox("l-text", "data-ledit", listText, "add an item: name or key");
-    var sellBox = "<section><h3>Sold to the NPC <span class='muted small'>bank seen " + (lists.bankAt ? hhmm(lists.bankAt) : "–") + "</span></h3>" + add + "<div class='card'>" + lists.sell.slice().sort(byItem).map(function (x) {
+    var sellBox = "<section><h3>Sold to the NPC <span class='muted small'>bank seen " + (lists.bankAt ? hhmm(lists.bankAt) : "–") + "</span></h3>" + add + "<div class='card'>" + lists.sell.filter(function (x) { return !x.removed; }).sort(byItem).map(function (x) {
       var r = x.rule, n = r ? sellCount(x.name, r.keep, r.maxLevel, r.titles) : 0;
       var what = x.never ? "never sold" : !r ? "no entry any more" : "up to +" + r.maxLevel + (r.keep ? ", keeps " + r.keep : "") + (r.titles.length ? ", also titled " + r.titles.join(", ") : "");
       return row(x.name, pill(x.live) + (x.waitUntil ? " <span class='warn small'>" + (r ? "selling starts " : "protected until ") + hhmm(x.waitUntil) + "</span>" : "") +
         "<div class='muted small'>" + esc(what) + " · we hold " + human(ownedOf(x.name)) + (n ? ", up to " + human(n) + " to sell" : "") + "</div>",
         "<button data-ledit='" + esc(x.name) + "'>Edit</button>" + (x.never ? "" : "<button data-lnever='" + esc(x.name) + "'>Never sell</button>") +
-        (x.live ? "<button data-lclear='" + SELL_KEY + esc(x.name) + "' data-name='" + esc(x.name) + "'>" + (x.inConfig ? "config.js" : "Remove") + "</button>" : ""));
+        (x.live ? "<button data-lclear='" + SELL_KEY + esc(x.name) + "' data-name='" + esc(x.name) + "'>" + (x.inConfig ? "config.js" : "Remove") + "</button>" : "") +
+        (x.inConfig ? "<button data-lremove='" + esc(x.name) + "'>Remove</button>" : ""));
+    }).join("") + "</div></section>";
+    var gone = lists.sell.filter(function (x) { return x.removed; }).sort(byItem);
+    if (gone.length) sellBox += "<section><h3>Removed from the sell list <span class='muted small'>no entry; the merchant's other sell rules still count</span></h3><div class='card'>" + gone.map(function (x) {
+      return row(x.name, (x.waitUntil ? "<span class='warn small'>protected until " + hhmm(x.waitUntil) + "</span>" : "") + "<div class='muted small'>we hold " + human(ownedOf(x.name)) + "</div>",
+        "<button data-lclear='" + SELL_KEY + esc(x.name) + "' data-name='" + esc(x.name) + "'>" + (x.inConfig ? "Restore" : "Clear") + "</button><button data-lnever='" + esc(x.name) + "'>Never sell</button>");
     }).join("") + "</div></section>";
     var foot = "<p class='small muted'>Never sold, whatever the list says: locked and shiny copies, pieces a fighter wishes for, the ladders' stock. Without an entry the merchant also sells armor no ladder needs any more, spare Rings of Small Joys, outgrown shop gear and potions, and things a shop sells anyway; \"Never sell\" stops those too. The numbers are the most that can go.</p>";
     return subnav("lists") + head + edit + sellBox + exBox + foot;
@@ -465,6 +471,11 @@
       send({ cmd: "set", key: SELL_KEY + d.name, value: { keep: d.keep, maxLevel: d.maxLevel } }, "sell " + itemName(d.name));
     };
     each("[data-lnever]", function (el) { var n = el.getAttribute("data-lnever"); send({ cmd: "set", key: SELL_KEY + n, value: false }, "never sell " + itemName(n)); });
+    each("[data-lremove]", function (el) {
+      var n = el.getAttribute("data-lremove");
+      if (!confirm("Remove " + itemName(n) + " (" + n + ") from the sell list? The merchant's other sell rules still count; \"Never sell\" stops those too.")) return;
+      send({ cmd: "set", key: SELL_KEY + n, value: "off" }, itemName(n) + " off the sell list");
+    });
     each("[data-lclear]", function (el) { send({ cmd: "clear", key: el.getAttribute("data-lclear") }, itemName(el.getAttribute("data-name")) + " back to config.js"); });
     each("[data-hold]", function (el) {
       var n = el.getAttribute("data-name"), hold = el.getAttribute("data-hold") === "true", x = lists.exchange.filter(function (e) { return e.name === n; })[0];

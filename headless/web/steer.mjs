@@ -78,7 +78,7 @@ export function checkSetting(key, value, cfg, monsters, gear) {
         const items = gear && gear.G && gear.G.items;
         if (!items) return "no game data on the server";
         if (!Object.prototype.hasOwnProperty.call(items, list.item)) return "no such item";
-        if (!liveSettings.listValueOk(list.kind, value)) return list.kind === "hold" ? "hold or not only" : "{ keep, maxLevel } as whole numbers, or false";
+        if (!liveSettings.listValueOk(list.kind, value)) return list.kind === "hold" ? "hold or not only" : "{ keep, maxLevel } as whole numbers, false or \"off\"";
         return null;
     }
     if (key === "targeting.farm") {

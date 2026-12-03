@@ -76,7 +76,18 @@ ladderSpare = true;
 check(mer.isSellable(it("armorpiece")), "spare ladder armor is sold without an entry");
 lsOther.set(S + "armorpiece", false); ls.apply();
 check(!mer.isSellable(it("armorpiece")), "never sell stops that rule too");
+lsOther.clear(S + "armorpiece"); NOW += 11 * MIN;
+// v1.240.95: a config.js entry removed - no entry, the other rules still count
+check(lsOther.set(S + "cclaw", "off") === null && lsOther.set(S + "armorpiece", "off") === null, "an entry can be removed");
+ladderSpare = false; ls.apply();
+check(!mer.isSellable(it("cclaw")), "removed: not sold");
+NOW += 11 * MIN; ls.apply();
+check(!mer.isSellable(it("cclaw")) && live.sellRuleOf(config.merchantRole, "cclaw") === null, "and it stays off the list");
+ladderSpare = true;
+check(mer.isSellable(it("armorpiece")), "another sell rule (spare ladder armor) still counts");
 ladderSpare = false;
+lsOther.clear(S + "cclaw"); lsOther.clear(S + "armorpiece"); NOW += 11 * MIN; ls.apply();
+check(mer.isSellable(it("cclaw")), "restored: config.js's entry again");
 lsOther.set(S + "cave_reedscythe", { keep: 1, maxLevel: 0 }); NOW += 11 * MIN; ls.apply(); owned = { cave_reedscythe: 3 };
 check(mer.isSellable(it("cave_reedscythe", 0, { p: "cavefound" })), "a live entry keeps the titles of config.js's entry");
 

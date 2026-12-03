@@ -195,6 +195,8 @@ check((await postJ("/api/command", { cmd: "set", key: sellKey, value: { keep: -1
     "a bad value or an unknown item: refused");
 check((await postJ("/api/command", { cmd: "set", key: "workshop.exchange.holdLive.gem0", value: false }, C)).status === 200 && (await postJ("/api/command", { cmd: "set", key: "workshop.exchange.holdLive.gem0", value: 1 }, C)).status === 400,
     "a hold switch: true / false only");
+check((await postJ("/api/command", { cmd: "set", key: "merchantRole.sellLive.snowball", value: "off" }, C)).status === 200 && (await postJ("/api/command", { cmd: "set", key: "merchantRole.sellLive.snowball", value: "on" }, C)).status === 400 &&
+    lrow("snowball").removed === false, "a config.js sell entry can be removed (v1.240.95)");
 check((await postJ("/api/command", { cmd: "set", key: sellKey, value: false }, V)).status === 401, "a sell entry without the login: refused");
 // v1.240.75: the Gear page - ladder slots and swap sets as live settings, checked like the bot does
 const gv = JSON.parse((await get("/api/gear")).text);
