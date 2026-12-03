@@ -61,6 +61,13 @@ check(/live setting targeting\.farm = "bee"/.test(car.runCommand({ cmd: "set", a
 check(/refused: value not allowed/.test(car.runCommand({ cmd: "set", args: ["targeting.farm", "\"dragon\""] })), "command: a refused value says why");
 check(/not JSON/.test(car.runCommand({ cmd: "set", args: ["targeting.farm", "bee"] })), "command: a value that isn't JSON");
 check(/back to config\.js/.test(car.runCommand({ cmd: "clear", args: ["targeting.farm"] })) && cfgA.targeting.farm === null, "command: clear <key>");
+// v1.240.109: unprotect lifts the 24 h sell protection of a piece dropped off the plan
+store.bot_live_settings = Object.assign(store.bot_live_settings || { values: {} }, { removed: { wcap: Date.now() - 1000, cyber: Date.now() - 1000 } });
+check(createLiveSettings.recentlyRemoved(store.bot_live_settings, "wcap"), "before: the Wanderer's Cap is protected");
+const un = car.runCommand({ cmd: "unprotect", args: ["wcap", "wshoes"], from: "cli" });
+check(/wcap may be sold again/.test(un) && /not protected: wshoes/.test(un), "command: unprotect wcap (and says wshoes was not protected): " + un);
+check(!createLiveSettings.recentlyRemoved(store.bot_live_settings, "wcap") && createLiveSettings.recentlyRemoved(store.bot_live_settings, "cyber"), "only the named piece is free again");
+check(/which item/.test(car.runCommand({ cmd: "unprotect", args: [] })), "unprotect without an item: asks");
 check(/not running/.test(createCaracal({ characters: {}, watchdog: {} }, util).runCommand({ cmd: "set", args: ["x", "1"] })), "command without live settings: says so");
 
 console.log(failed ? failed + " FAILED" : "all passed");

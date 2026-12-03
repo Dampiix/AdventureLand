@@ -127,6 +127,12 @@ module.exports = function createCaracal(config, util, settings) { // settings: c
             const to = args[1] ? args.slice(1).join(" ") : storage.teamServer(config);
             return deploy(args[0], to) ? "taking " + args[0] + " back into caracAL on " + to + " - close it in Steam first" : "take: no such server " + to;
         }
+        // Lift the 24 h sell protection of pieces dropped off the gear plan (v1.240.109): "unprotect <item> [item ...]".
+        if (c.cmd === "unprotect") {
+            if (!settings) return "unprotect: live settings are not running";
+            if (!args.length) return "unprotect: which item?";
+            return args.map(function (n) { const bad = settings.unprotect(n, c.from || "cli"); return bad || n + " may be sold again"; }).join("; ");
+        }
         // The Overview's Reset (v1.240.108): one bot takes the file, every character's live state reads the time
         // (caracal/live.js checkReset) and measures its per-hour numbers from then on.
         if (c.cmd === "ratereset") {

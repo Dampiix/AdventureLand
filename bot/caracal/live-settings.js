@@ -216,6 +216,16 @@ function createLiveSettings(config, util, hooks) {
         s.removed = removed;
     }
     function store(s) { try { set(STORE_KEY, s); } catch (e) { /* storage unavailable */ } } // the game's storage set()
+    // Lift the 24 h sell protection of a piece dropped off the plan (v1.240.109, player request: the +0 Wanderer's pieces
+    // were meant to go) - "unprotect <item>" from scripts/caracal.mjs.
+    function unprotect(name, by) {
+        const s = read();
+        if (!s.removed || !s.removed[name] || Date.now() - s.removed[name] >= REMOVED_MS) return "not protected: " + name;
+        delete s.removed[name];
+        s.at = Date.now(); s.by = by || character.name;
+        store(s);
+        return null;
+    }
 
     // Lay the stored values over the config; give config.js's value back for a cleared key.
     function apply() {
@@ -249,7 +259,7 @@ function createLiveSettings(config, util, hooks) {
         apply();
         setInterval(function () { try { apply(); } catch (e) { util.log("live", "live settings: " + util.errReason(e), "orange"); } }, 2000);
     }
-    return { start: start, apply: apply, set: setLive, clear: clearLive, validate: validate, values: function () { return read().values; } };
+    return { start: start, apply: apply, set: setLive, clear: clearLive, unprotect: unprotect, validate: validate, values: function () { return read().values; } };
 }
 
 module.exports = createLiveSettings;
