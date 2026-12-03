@@ -10,6 +10,8 @@ module.exports = function install(wks, deps) {
     const util = deps.util;
     const cfg = config.workshop;
 
+    const POT_MAX = 500 * 1000 * 1000; // one click on a pot changes it by this much at most
+
     function noteGold() {
         const d = character.gold - wks.lastGold;
         wks.lastGold = character.gold;
@@ -49,14 +51,14 @@ module.exports = function install(wks, deps) {
         // A reset mark: everything booked before it is gone.
         const mark = resetMark();
         if (mark && wks.income.flow.some(function (x) { return x.t < mark; })) {
-            ["flow", "spends", "credits", "samples"].forEach(function (n) { wks.income[n] = (wks.income[n] || []).filter(function (x) { return x.t >= mark; }); });
+            ["flow", "spends", "credits", "samples", "adjust"].forEach(function (n) { wks.income[n] = (wks.income[n] || []).filter(function (x) { return x.t >= mark; }); });
             saveIncome();
             util.log("workshop", "budget reset: every pot starts from 0 now", "yellow");
         }
         // Right after a reset nothing is booked yet: a player-granted extra counts already (2026-11-20:
         // the 20M extra waited for the first gold change).
         const extraNow = b.extra && b.extra.amount && Date.now() < Date.parse(b.extra.until) ? b.extra.amount : 0;
-        if (!wks.income.flow.length) return { allowed: extraNow, earned: 0, spent: 0, hours: 0, gross: 0, fighters: 0, consumables: 0 };
+        if (!wks.income.flow.length) return { allowed: Math.max(0, extraNow + adjusted(wks.GOALS)), raw: extraNow + adjusted(wks.GOALS), earned: 0, spent: 0, hours: 0, gross: 0, fighters: 0, consumables: 0 };
         const since = Date.now() - wks.DAY;
         const flow = wks.income.flow.filter(function (x) { return x.t >= since; });
         const gross = flow.reduce(function (sum, x) { return sum + x.in; }, 0);
@@ -71,9 +73,10 @@ module.exports = function install(wks, deps) {
         // e.g. to gear up a new character faster. What it pays for still counts as spent in
         // the 24 h window, so after it expires the income share has to catch up first.
         const extra = b.extra && b.extra.amount && Date.now() < Date.parse(b.extra.until) ? b.extra.amount : 0;
-        let allowed = Math.max(0, earned * b.incomeShare + extra - spentInWindow);
+        const raw = earned * b.incomeShare + extra + adjusted(wks.GOALS) - spentInWindow;
+        let allowed = Math.max(0, raw);
         if (b.total) allowed = Math.min(allowed, Math.max(0, b.total - wks.income.total));
-        return { allowed: allowed, earned: earned, spent: spentInWindow, hours: Math.min(24, (Date.now() - flow[0].t) / 3600000),
+        return { allowed: allowed, raw: raw, earned: earned, spent: spentInWindow, hours: flow.length ? Math.min(24, (Date.now() - flow[0].t) / 3600000) : 0,
             gross: gross, fighters: fighters, consumables: consumables };
     }
 
@@ -87,7 +90,42 @@ module.exports = function install(wks, deps) {
         // A player-granted extra (bruteForce.extra: { amount, until }), like the gear pot's.
         const ex = cfg.bruteForce && cfg.bruteForce.extra;
         const extra = ex && ex.amount && Date.now() < Date.parse(ex.until) ? ex.amount : 0;
-        return { allowed: Math.max(0, earned * share + extra - spentLadder), earned: earned, spent: spentLadder };
+        const raw = earned * share + extra + adjusted(wks.LADDER) - spentLadder;
+        return { allowed: Math.max(0, raw), raw: raw, earned: earned, spent: spentLadder };
+    }
+
+    // ---- the player's + / - / Reset on a pot (web app, Merchant page; v1.240.91, player request 2026-12-03) ----
+    // Booked like an income of its own (wks.income.adjust: { t, a, k }) and gone after 24 h like everything else in the
+    // window: gold given once is spent once. Reset drops a pot's adjustments: the income rule alone counts again.
+    function adjustments(k) {
+        const since = Date.now() - wks.DAY;
+        return (wks.income.adjust || []).filter(function (x) { return x.k === k && x.t >= since; });
+    }
+    function adjusted(k) { return adjustments(k).reduce(function (sum, x) { return sum + x.a; }, 0); }
+    function potOf(k) { return k === wks.LADDER ? ladderBudget() : goalBudget(); }
+    // pot "gear" / "ladder"; what: a whole number of gold (+ or -) or "reset". Returns { error } or { pot, before, after }.
+    // The pot shown moves by exactly that amount: a pot overdrawn below 0 is lifted to 0 first, and - never goes below 0.
+    function adjustPot(pot, what) {
+        const k = pot === "gear" ? wks.GOALS : pot === "ladder" ? wks.LADDER : null;
+        if (!k) return { error: "which pot? gear or ladder" };
+        const before = potOf(k);
+        const rest = (wks.income.adjust || []).filter(function (x) { return x.t >= Date.now() - wks.DAY; });
+        if (what === "reset") {
+            wks.income.adjust = rest.filter(function (x) { return x.k !== k; });
+        } else {
+            const n = Number(what);
+            if (!n || Math.floor(n) !== n || Math.abs(n) > POT_MAX) return { error: "how much? a whole number of gold up to " + POT_MAX + ", or reset" };
+            const a = Math.round(Math.max(0, before.allowed + n) - (n > 0 ? before.raw : before.allowed));
+            if (a) rest.push({ t: Date.now(), a: a, k: k });
+            wks.income.adjust = rest;
+        }
+        // For the web app: the pots right after the click (its other source is the report line every 10 min).
+        wks.income.pots = { at: Date.now(), goals: Math.round(goalBudget().allowed), ladder: Math.round(ladderBudget().allowed) };
+        saveIncome();
+        const after = potOf(k);
+        util.log("workshop", pot + " pot " + (what === "reset" ? "reset to the income rule" : (Number(what) > 0 ? "+" : "") + Math.round(Number(what) / 1000) + "k by the player") +
+            ": " + Math.round(before.allowed / 1000) + "k -> " + Math.round(after.allowed / 1000) + "k", "yellow");
+        return { pot: pot, before: before.allowed, after: after.allowed };
     }
 
     // Grace budget per target level and 24 h (player decision 2026-11-16): a share of the
@@ -175,6 +213,7 @@ module.exports = function install(wks, deps) {
         resetMark: resetMark,
         goalBudget: goalBudget,
         ladderBudget: ladderBudget,
+        adjustPot: adjustPot,
         graceBudget: graceBudget,
         saveGraceSpent: saveGraceSpent,
         sellerOf: sellerOf,

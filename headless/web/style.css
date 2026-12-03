@@ -163,6 +163,10 @@ table.srcs tr.off td { opacity: .5; }
 .tlabel { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
 .tvalue { font-size: 18px; font-weight: 700; overflow-wrap: anywhere; }
 .tsub { font-size: 11px; color: var(--muted); overflow-wrap: anywhere; }
+.potbtns { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.potbtns button { padding: 3px 9px; min-width: 32px; font-size: 13px; }
+.potline { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0 4px; }
+.potline button { padding: 3px 9px; font-size: 13px; }
 .ccard { border-top: 4px solid var(--cc); }
 .chead { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
 .cav { width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #111; font-weight: 800; font-size: 17px; flex: 0 0 auto; }

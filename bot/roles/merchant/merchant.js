@@ -47,6 +47,7 @@ module.exports = function createMerchant(ctx) {
     const comms = ctx.comms;
     const m = config.merchantRole;
     const workshop = ctx.workshop;
+    if (typeof BOT_POT_ADJUST !== "undefined") BOT_POT_ADJUST = workshop.adjustPot; // "/budget" in main.js (v1.240.91)
 
     mer.requests = new Map(); // fighter name -> latest pickup request
     // The New Year Tree (v1.240.43): Holiday Spirit (+20 % XP, gold, luck) renewed once it ran out, + a Fun Token.

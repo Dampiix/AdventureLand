@@ -747,6 +747,7 @@ module.exports = function createWorkshop(ctx) {
                 " | working on: " + (list.slice(0, 6).join(", ") || "nothing") + (list.length > 6 ? " ..." : "") +
                 wks.materialReport();
         },
+        adjustPot: wks.adjustPot, // "/budget gear|ladder <gold|reset>" (main.js, the web app's Merchant page)
         wishBuyOrders: wks.wishBuyOrders,
         bookWishFill: wks.bookWishFill,
         playerOffers: wks.playerOffers,

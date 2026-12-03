@@ -151,7 +151,7 @@ function teamReport(teamView) {
 // CODE ("Command not found. You can add a handle_command function..."); -1 = not ours.
 // 1.182.3-1.182.5 wrapped the game's say() instead - a wrapper from an earlier code load stopped
 // working after a reload, so that wrapper is taken out again here.
-// The others (handle_command below): /ponty, /manual, /team, /pickup, /agitate, /kills, /dps, /safety.
+// The others (handle_command below): /ponty, /manual, /team, /pickup, /agitate, /kills, /dps, /budget, /safety.
 function installChatCommands(ctx) {
     try {
         const page = parent;
@@ -207,6 +207,7 @@ function hideGoldLogs() {
 
 var BOT_DPS_REPORT = null;  // damage meter report (set by bot_fighter)
 var BOT_KILLS_REPORT = null; // kills by target at death (set by bot_fighter, 2026-11-22)
+var BOT_POT_ADJUST = null; // the merchant's gear / ladder pot (set by the merchant role, v1.240.91)
 var BOT_FOLLOWS_LEADER = null; // party member following its leader (set in startBot)
 
 function startBot() {
@@ -593,6 +594,14 @@ function handle_command(command, args) {
     }
     if (command === "dps") {
         if (typeof BOT_DPS_REPORT === "function") BOT_DPS_REPORT(); else game_log("no damage meter here", "orange");
+        return true;
+    }
+    // "/budget gear|ladder <gold|reset>": the merchant's pots (the web app's + / - / Reset, player request 2026-12-03).
+    if (command === "budget") {
+        const a = Array.isArray(args) ? args : String(args || "").split(/s+/);
+        if (typeof BOT_POT_ADJUST !== "function") { game_log("no pots here - the merchant has them", "orange"); return true; }
+        const r = BOT_POT_ADJUST(a[0], a[1]);
+        if (r.error) game_log("budget: " + r.error, "orange");
         return true;
     }
     // "/safety [map]": per-member guide verdicts and the team model for every monster there.

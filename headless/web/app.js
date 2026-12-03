@@ -1043,13 +1043,36 @@
   }
 
   // ---- Merchant ----
+  // The pots' + / - / Reset (v1.240.91, player request): the step is picked under the tiles; the merchant books it.
+  var potStep = 10e6, POT_STEPS = [1e6, 5e6, 10e6, 50e6, 100e6];
+  function potButtons(pot, b) {
+    var adj = (b.adjust || {})[pot] || 0;
+    var note = adj ? "<div class='tsub'>by hand " + (adj > 0 ? "+" : "−") + human(Math.abs(adj)) + " (24 h)</div>" : "";
+    if (!steer || !steer.canSteer || !steer.loggedIn) return note;
+    return note + "<div class='potbtns'><button data-pot='" + pot + "' data-amt='-1' title='take " + human(potStep) + " out'>−</button><button data-pot='" + pot + "' data-amt='1' title='add " + human(potStep) + "'>+</button>" +
+      "<button data-pot='" + pot + "' data-amt='reset'" + (adj ? "" : " disabled") + " title='back to the income rule'>Reset</button></div>";
+  }
+  function potSteps() {
+    if (!steer || !steer.canSteer) return "";
+    if (!steer.loggedIn) return "<div class='muted small potline'><a href='#/control'>Log in on Control</a> to change the pots.</div>";
+    return "<div class='potline'><span class='muted small'>Pot step</span>" + POT_STEPS.map(function (s) { return "<button data-potstep='" + s + "'" + (s === potStep ? " class='on'" : "") + ">" + human(s).replace(".0", "") + "</button>"; }).join("") +
+      "<span class='muted small'>" + (steerMsg ? esc(steerMsg) : "a change counts for 24 h; Reset takes your changes back") + "</span></div>";
+  }
+  function sendPot(pot, amount) {
+    var label = pot + " pot " + (amount === "reset" ? "reset" : (amount > 0 ? "+" : "−") + human(Math.abs(amount)));
+    steerMsg = label + ": sending …"; forceRender = true; render();
+    post("/api/command", { cmd: "budget", pot: pot, amount: amount }).then(function () {
+      steerMsg = label + " - sent, the merchant books it within a few seconds"; render();
+      setTimeout(loadMerchant, 2500); setTimeout(loadMerchant, 6000);
+    }).catch(function (e) { steerMsg = label + " failed: " + e.message; render(); });
+  }
   function merchantPage() {
     if (!merchant) return "<div class='card muted'>loading…</div>";
     var b = merchant.budget || {};
     var merchLive = characters().filter(function (c) { return c.live && c.live.role === "merchant"; })[0];
-    var tiles = "<div class='tiles'>" + tile("Gold", merchLive ? gp(merchLive.live.gold) : "–") + tile("Gear pot", gp(b.goals), "what it may spend on gear now") +
-      tile("Ladder pot", gp(b.ladder), "fire weapons, essence") + tile("Income 24 h", gp(b.income), "fighters " + human(b.fighters) + " · sales/other " + human(b.sales)) +
-      tile("Spent 24 h", gp(b.gearSpent), "consumables " + human(b.consumables)) + tile("Primlings", b.primlings == null ? "–" : String(b.primlings), "inflow " + (b.primlingInflow || 0) + "/day") + "</div>";
+    var tiles = "<div class='tiles'>" + tile("Gold", merchLive ? gp(merchLive.live.gold) : "–") + tile("Gear pot", gp(b.goals), "what it may spend on gear now" + potButtons("gear", b)) +
+      tile("Ladder pot", gp(b.ladder), "fire weapons, essence" + potButtons("ladder", b)) + tile("Income 24 h", gp(b.income), "fighters " + human(b.fighters) + " · sales/other " + human(b.sales)) +
+      tile("Spent 24 h", gp(b.gearSpent), "consumables " + human(b.consumables)) + tile("Primlings", b.primlings == null ? "–" : String(b.primlings), "inflow " + (b.primlingInflow || 0) + "/day") + "</div>" + potSteps();
     var work = "<section><h3>Working on <span class='muted small'>" + (b.at ? hhmm(b.at) : "") + "</span></h3><div class='card'>" +
       ((b.workingOn || []).length ? b.workingOn.map(function (w) { var p = /^(.*?)\s+(\w+)$/.exec(w); return p ? itemChip(p[1], esc(p[2])) : itemChip(w); }).join("") : "<span class='muted'>nothing right now</span>") +
       ((b.materials || []).length ? "<div class='muted small' style='margin-top:8px'>" + b.materials.map(esc).join("<br>") + "</div>" : "") + "</div></section>";
@@ -1088,6 +1111,10 @@
   }
   var bankFilter = "";
   function wireMerchant() {
+    document.querySelectorAll("#page [data-potstep]").forEach(function (x) { x.onclick = function () { potStep = Number(x.getAttribute("data-potstep")); steerMsg = ""; forceRender = true; render(); }; });
+    document.querySelectorAll("#page [data-pot]").forEach(function (x) {
+      x.onclick = function () { var a = x.getAttribute("data-amt"); sendPot(x.getAttribute("data-pot"), a === "reset" ? "reset" : Number(a) * potStep); };
+    });
     var t = document.getElementById("bk-text");
     if (t) t.oninput = function () { bankFilter = t.value; var pos = t.selectionStart; forceRender = true; render(); var n = document.getElementById("bk-text"); if (n) { n.focus(); n.setSelectionRange(pos, pos); } };
   }
@@ -1146,7 +1173,7 @@
     if (!every[p]) return;
     if (!force && Date.now() - (pageLoadedAt[p] || 0) < every[p]) return;
     pageLoadedAt[p] = Date.now();
-    if (p === "merchant") loadMerchant();
+    if (p === "merchant") { loadMerchant(); loadSteer(); } // steer: logged in or not, for the pots' buttons
     if (p === "market") loadMarket();
     if (p === "history") loadHistory();
     if (p === "overview") { loadMonsters(); loadGold(); loadGear(); }

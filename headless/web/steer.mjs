@@ -141,6 +141,13 @@ export function makeCommand(body, cfg, monsters, gear) {
         c = { to: cfg.leader, cmd: "manual", args: [body.on ? "on" : "off"] };
     } else if (cmd === "ponty") {
         c = { to: "*", cmd: "ponty", args: [] };
+    } else if (cmd === "budget") {
+        // The gear / ladder pot's + / - / Reset (v1.240.91): the merchant books it (bot/roles/workshop/budget.js adjustPot).
+        const merch = (cfg.account || {}).merchant;
+        if (!merch) return { error: "budget: no merchant in config.js" };
+        if (body.pot !== "gear" && body.pot !== "ladder") return { error: "budget: gear or ladder" };
+        if (body.amount !== "reset" && !(Number.isInteger(body.amount) && body.amount !== 0 && Math.abs(body.amount) <= 5e8)) return { error: "budget: a whole number of gold up to 500M, or reset" };
+        c = { to: merch, cmd: "budget", args: [body.pot, String(body.amount)] };
     } else if (cmd === "release" || cmd === "take") {
         if (!chars.includes(body.name)) return { error: cmd + ": not one of our characters" };
         c = { to: "*", cmd: cmd, args: [body.name] };

@@ -39,6 +39,16 @@ function parseBudget(line) {
     };
 }
 
+// The pots as the player's last click left them (wks.income.pots), when that is newer than the report line (v1.240.91), and
+// what the player added or took within 24 h.
+function withPots(budget, income, now) {
+    const b = budget || {}, p = income.pots;
+    if (p && p.at > (b.at || 0)) Object.assign(b, { at: p.at, goals: p.goals, ladder: p.ladder });
+    b.adjust = { gear: 0, ladder: 0 };
+    (income.adjust || []).filter((x) => x.t >= now - DAY).forEach((x) => { b.adjust[x.k === "ladder" ? "ladder" : "gear"] += x.a; });
+    return b;
+}
+
 export function merchantView(dir, cfg) {
     const st = readStore(dir);
     const merch = (cfg.account && cfg.account.merchant) || "VizMerch";
@@ -73,7 +83,7 @@ export function merchantView(dir, cfg) {
     const recent = lines.filter((l) => l.t >= now - 3 * 3600 * 1000 && /\[workshop\] (\w+ is now \+\d+|.* failed|crafted|bought|\w+ \+\d+ goes to)/.test(l.msg)).slice(-25)
         .map((l) => ({ t: l.t, msg: strip(l.msg, merch) }));
     return {
-        merchant: merch, budget: parseBudget(budgetLine), flow, spends24h: spends,
+        merchant: merch, budget: withPots(parseBudget(budgetLine), income, now), flow, spends24h: spends,
         wishesAt: wishes.at || null, wishes: wishes.list || {},
         jobs: Object.values(jobs).sort((a, b) => a.fighter.localeCompare(b.fighter) || a.slot.localeCompare(b.slot)),
         hunts, shortages: st["workshop_shortages:" + merch] || {}, essenceUsed: st["workshop_essence_used:" + merch] || {},

@@ -172,6 +172,15 @@ const { sampleNow } = await import("../headless/web/pages.mjs");
 const smp = sampleNow(dir, () => [{ name: "VizPri", at: Date.now(), level: 70, xp: 5, max_xp: 10, gold: 9, xpPerHour: 100, chests: { count: 3, gold: 30, spanMs: 3600000 } }]);
 const hv = JSON.parse((await get("/api/history?h=6")).text);
 check(smp && hv.samples.length >= 1 && hv.samples[hv.samples.length - 1].chars.VizPri.xph === 100, "GET /api/history: the 5-min samples (one written here)");
+// v1.240.91: the pots' + / - / Reset on the Merchant page
+check(mv.budget && mv.budget.adjust && mv.budget.adjust.gear === 0 && mv.budget.adjust.ladder === 0, "GET /api/merchant: what the player added to the pots");
+const pot = await postJ("/api/command", { cmd: "budget", pot: "gear", amount: 10000000 }, C);
+check(pot.status === 200 && pot.json.sent.to === "VizMerch" && pot.json.sent.cmd === "budget" && pot.json.sent.args.join() === "gear,10000000" &&
+    (await postJ("/api/command", { cmd: "budget", pot: "ladder", amount: -5000000 }, C)).status === 200 && (await postJ("/api/command", { cmd: "budget", pot: "gear", amount: "reset" }, C)).status === 200,
+    "gear pot +10M, ladder pot -5M, reset: to the merchant");
+check((await Promise.all([{ pot: "x", amount: 1 }, { pot: "gear", amount: 0 }, { pot: "gear", amount: 1.5 }, { pot: "gear", amount: 6e8 }, { pot: "gear", amount: "all" }, { pot: "gear" }]
+    .map((b) => postJ("/api/command", Object.assign({ cmd: "budget" }, b), C)))).every((r) => r.status === 400), "an unknown pot or a bad amount: refused");
+check((await postJ("/api/command", { cmd: "budget", pot: "gear", amount: 1000000 }, V)).status === 401, "a pot change without the login: refused");
 // v1.240.90: the Lists page - sell entries and hold switches per item
 const lv = JSON.parse((await get("/api/lists")).text);
 const lrow = (n) => lv.sell.find((x) => x.name === n), erow = (n) => lv.exchange.find((x) => x.name === n);

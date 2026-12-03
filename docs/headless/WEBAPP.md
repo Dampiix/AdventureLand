@@ -236,4 +236,10 @@ there still arrive. Any item can be entered. A changed, removed or cleared sell 
 (`/api/lists`: bank as last seen + the merchant's bag); locked, shiny, wished and ladder copies stay. Like every live
 setting it counts under caracAL only - a merchant run from Steam follows config.js.
 
+**Pots, 2026-12-03 (player request, v1.240.91):** the Merchant page's Gear pot and Ladder pot have −, + and Reset (logged in);
+the step (1M - 100M) is picked under the tiles. POST /api/command `{ cmd: "budget", pot: "gear" | "ladder", amount: <gold> |
+"reset" }` becomes `/budget` for the merchant, who books it (`workshop_income:<merchant>.adjust`, 24 h) - a command, not a
+live setting, so quick clicks add up. "by hand ±x" under a pot is the sum of the last 24 h; `.pots` gives the new values before
+the merchant's next report line.
+
 **Exchanges, 2026-12-02 (player request):** the Merchant page shows what the exchanges brought in the last 24 h - per source the exchanges and rounds, every reward counted with its picture (most first), the rare Holiday rewards (Super Mittens, Angel Wings, Shield M, The North Star, Mistletoe Earring, Orb of Temporal Forces) marked in gold. caracAL's log only covers its current run, so the web server keeps the merchant's `exchanged Nx <item>: ...` lines in `<caracAL>/web-exchanges.jsonl` (7 days; recorded on every 5-min history sample and whenever /api/merchant is read). A reward the game's answer did not name counts as "?" and is only shown as a number.
