@@ -22,7 +22,7 @@ function setSlots(name, level) {
 const swapSets = require("./gear/swap-sets.js");
 
 const config = {
-    version: "1.240.92-pilot",
+    version: "1.240.93-pilot",
 
     // One account per player (2026-11-25, docs/architecture/team-config.md). A new character goes into
     // account.characters; who plays together is leader + team. How a character was started decides its mode: the leader
@@ -572,7 +572,8 @@ const config = {
                     "strearring", "intearring", "dexearring", // only from bosses, but often
                     "wingedboots", "fierygloves", "wbook0", "swordofthedead", "staffofthedead", "maceofthedead", "daggerofthedead",
                     "hbow", "mmhat", "concordmace", "emberseal", "glacierseal", "cloverstud",
-                    "mittens"], // Holiday exchange (v1.240.57, player decision 2026-11-30: farmbar, was selten)
+                    "mittens", // Holiday exchange (v1.240.57, player decision 2026-11-30: farmbar, was selten)
+                    "ornamentstaff"], // Holiday exchange (v1.240.93, player decision 2026-12-03)
                 rare: ["fireblade", "firestaff", "firebow", "ololipop", "glolipop", "mcape", "vattire", "cyber",
                     "cave_loaded_die", "cave_counterweight", "moonshardearring", "scribeorb", "windbelt", "thundergrips",
                     "t2stramulet", "t2intamulet", "t2dexamulet", // Gem Fragments only (v1.240.56)
@@ -606,6 +607,7 @@ const config = {
                 { name: "Seals", items: ["emberseal", "glacierseal"], up1: 0, up2: 1, primling: null },
                 { name: "Feather crafts", items: ["wingedboots", "fierygloves"], up1: 6, up2: null, primling: null },
                 { name: "Holiday gloves", items: ["mittens"], up1: 6, up2: null, primling: null }, // v1.240.55: like the Fiery Gloves; Super Mittens are unique (by hand)
+                { name: "Ornament Staff", items: ["ornamentstaff"], up1: 6, up2: null, primling: null }, // v1.240.93, player 2026-12-03: like the Mittens
                 { name: "Dead weapons", items: ["swordofthedead", "staffofthedead", "maceofthedead", "daggerofthedead"], up1: 1, up2: null, primling: 6 },
                 { name: "Token weapons", items: ["mmhat", "concordmace", "hbow"], up1: null, up2: null, primling: 8 },
                 { name: "Fire weapons", items: ["fireblade", "firestaff", "firebow"], up1: 5, up2: null, primling: 7, waitPrimling: true, parkMax: 2 }, // Rare from +5 (v1.240.38, player 2026-11-29; was +4: the Fiery Blade emptied both pots); +7 -> +8 waits for a Primling, up to 2 copies parked at +7 (v1.240.39)

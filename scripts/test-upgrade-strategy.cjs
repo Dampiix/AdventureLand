@@ -127,6 +127,8 @@ check(pick(workshop({ dropBasis: { goldH: 3000000 } }), "gstaff", 4) === "scroll
     check(w.planGrade("fireblade", 4, false) === g("fireblade", 4) && w.planGrade("fireblade", 5, false) === Math.min(g("fireblade", 5) + 1, w.scrollCap("fireblade", 5)),
         "Fiery Blade: the normal scroll to +4, one above from +5 (v1.240.38; " + w.planGrade("fireblade", 5, false) + ")");
     check(w.planGrade("ololipop", 0, false) === g("ololipop", 0) && w.planGrade("ololipop", 1, false) === g("ololipop", 1) + 1, "Lolipop Mace: normal at +0, one above from +1");
+    check([0, 5].every(l => w.planGrade("ornamentstaff", l, false) === 1) && [6, 7].every(l => w.planGrade("ornamentstaff", l, false) === 2) && [0, 6, 7].every(l => !w.planPrimling("ornamentstaff", l, false)),
+        "Ornament Staff: High to +6, Rare from +6, never Legendary, no Primling (v1.240.93)");
     check([0, 3, 5, 7].every(l => w.planGrade("helmet1", l, false) === g("helmet1", l)), "Rugged Helmet: always its normal scroll");
     check(w.planGrade("intring", 0, true) === w.tableGrade("intring", 0, true) + 1 && w.planGrade("intring", 3, true) === Math.min(w.tableGrade("intring", 3, true) + 2, w.scrollCap("intring", 3)),
         "INT ring compounds: one above from +0, two above from +3 (capped at " + w.scrollCap("intring", 3) + ")");
