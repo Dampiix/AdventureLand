@@ -22,7 +22,7 @@ function setSlots(name, level) {
 const swapSets = require("./gear/swap-sets.js");
 
 const config = {
-    version: "1.240.93-pilot",
+    version: "1.240.94-pilot",
 
     // One account per player (2026-11-25, docs/architecture/team-config.md). A new character goes into
     // account.characters; who plays together is leader + team. How a character was started decides its mode: the leader
@@ -762,7 +762,7 @@ const config = {
             craftWhenComplete: ["xbox"],
             // Opened only when a wished item comes out of them.
             onDemand: ["armorbox"],
-            // Hoarded, not exchanged or opened (empty the list for a big batch). holdLive: the web app's changes (lib/live-settings.js).
+            // Hoarded, not exchanged, opened or used as a craft ingredient (v1.240.94) (empty the list for a big batch). holdLive: the web app's changes (lib/live-settings.js).
             holdLive: {},
             hold: ["gem0", "gem1", "marketparcel", "armorbox", "xbox"], // + Merrit's parcels; xbox: crafted, opened by hand for now (v1.240.49, player 2026-11-29); the Holiday exchangeables (candycane, mistletoe, ornament) were collected first (v1.240.58) and are exchanged since v1.240.88 (player 2026-12-02)
         },

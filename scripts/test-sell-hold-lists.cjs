@@ -1,6 +1,6 @@
 // Tests for v1.240.90 (player request 2026-12-03): the merchant's sell list and the exchange hold list in the web app -
 // live entries per item over config.js, every item allowed, a changed sell entry waits 10 minutes, "never sell" stops
-// every sell rule; the green Lolipop Mace is off config.js's list.
+// every sell rule; the green Lolipop Mace is off config.js's list. v1.240.94: no craft uses an item on the hold list.
 // Run: node scripts/test-sell-hold-lists.cjs
 const path = require("path");
 const root = path.resolve(__dirname, "..");
@@ -110,6 +110,29 @@ check(live.isHeld(ex, "gem0") && !live.exchangeNames(ex, G).includes("witchparce
     check(await wks.autoExchange() === false && !exchanged.length, "both held (Candy Cane in the web app, gem in config.js): nothing is exchanged");
     lsOther.clear(H + "candycane"); lsW.apply();
     check(await wks.autoExchange() === true && exchanged.join() === "candycane,candycane", "back to config.js: the Candy Canes go, the gems stay (" + exchanged.join() + ")");
+
+    // v1.240.94 (player request 2026-12-03): what is held is not crafted with either
+    ["feather0", "gloves", "fierygloves", "xbox", "x0"].forEach((n) => { items[n] = { name: n, type: "x", g: 10, s: n === "feather0" || n === "x0" ? 9999 : undefined }; });
+    G.craft = { fierygloves: { items: [[20, "feather0"], [1, "gloves", 6]], cost: 1000 }, xbox: { items: [[1, "x0"]], cost: 0 } };
+    G.npcs.craftsman = { role: "craftsman", name: "Leo" };
+    const crafted = [];
+    globalThis.auto_craft = async (n) => { crafted.push(n); };
+    character.items = [{ name: "feather0", q: 25 }, { name: "gloves", level: 6 }, { name: "x0", q: 1 }];
+    character.esize = 20;
+    const wc = { bankSnapshot: { items: [] }, npcPos: () => true, sellerOf: () => null, fighters: () => [], wishList: () => [], allMaterials: () => [],
+        bagIndex: (n) => character.items.findIndex((i) => i && i.name === n), canSpend: () => true, pay() {}, goTo: async () => {} };
+    require(path.join(root, "bot", "roles", "workshop", "crafting.js"))(wc, { config: cfgW, util, comms: {} });
+    check((await wc.craftItem("k", "fierygloves")).ok && crafted.join() === "fierygloves", "Magical Feather not held: crafted");
+    check(lsOther.set(H + "feather0", true) === null, "an item that can't be exchanged can be held");
+    lsW.apply();
+    let why = null;
+    try { await wc.craftItem("k", "fierygloves"); } catch (e) { why = e.reason; }
+    check(why === "feather0 is on the hold list" && crafted.length === 1 && wc.heldIngredient("fierygloves") === "feather0", "held: not crafted (" + why + ")");
+    check(live.isHeld(cfgW.workshop.exchange, "xbox") && (await wc.craftItem("k", "xbox")).ok, "a held result (Xmas Box) is still crafted");
+    lsOther.clear(H + "feather0"); lsOther.set(H + "gloves", true); lsW.apply();
+    check(wc.heldIngredient("fierygloves") === "gloves", "a leveled ingredient counts too");
+    lsOther.clear(H + "gloves"); lsW.apply();
+    check((await wc.craftItem("k", "fierygloves")).ok && crafted.length === 3, "taken off the list: crafted again");
     console.log(failed ? failed + " FAILED" : "all passed");
     process.exit(failed ? 1 : 0);
 })();

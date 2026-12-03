@@ -115,13 +115,18 @@ export function listsView(dir, cfg, G, live, characters) {
     const sell = sellNames.map((n) => ({ name: n, rule: live.sellRuleOf(m, n), live: n in m.sellLive, inConfig: inConfig.includes(n), never: m.sellLive[n] === false, waitUntil: m.sellWait[n] > now ? m.sellWait[n] : null }));
     const auto = live.exchangeNames(ex, G);
     const source = (((cfg.elixirs || {}).exchange) || {}).source || null;
-    const exNames = [...new Set(ex.items.concat(ex.onDemand, ex.hold, Object.keys(ex.holdLive), Object.keys(stock)))].filter((n) => G.items[n] && G.items[n].e && G.items[n].s);
+    // Exchangeables, and every other item with a hold entry (v1.240.94: what is held is not crafted with either).
+    const canExchange = (n) => !!(G.items[n].e && G.items[n].s);
+    const exNames = [...new Set(ex.items.concat(ex.onDemand, ex.hold, Object.keys(ex.holdLive), Object.keys(stock)))]
+        .filter((n) => G.items[n] && (canExchange(n) || ex.hold.includes(n) || n in ex.holdLive));
+    const usedIn = {}; // ingredient -> what is crafted with it
+    Object.keys(G.craft || {}).forEach((k) => { if (G.items[k]) (G.craft[k].items || []).forEach((i) => { (usedIn[i[1]] = usedIn[i[1]] || []).push(k); }); });
     const exchange = exNames.map((n) => ({
-        name: n, need: G.items[n].e, q: (stock[n] || []).reduce((s, x) => s + x[1], 0), live: n in ex.holdLive,
+        name: n, need: G.items[n].e || 1, canExchange: canExchange(n), inConfig: ex.hold.includes(n), usedIn: [...new Set(usedIn[n] || [])], q: (stock[n] || []).reduce((s, x) => s + x[1], 0), live: n in ex.holdLive,
         onDemand: ex.onDemand.includes(n), elixirs: n === source,
         state: live.isHeld(ex, n) ? "hold" : ex.onDemand.includes(n) ? "onDemand" : auto.includes(n) ? "exchange" : "off",
     }));
-    return { now, bankAt: bank.at || null, waitMs: live.SELL_WAIT_MS, sell, exchange, stock, price };
+    return { now, bankAt: bank.at || null, waitMs: live.SELL_WAIT_MS, sell, exchange, stock, price, usedIn };
 }
 
 export function marketView(dir) {

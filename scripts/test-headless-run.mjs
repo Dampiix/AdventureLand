@@ -80,7 +80,7 @@ check(noNames.version === null && Object.keys(noNames.items).length === 0, "GET 
 mkdirSync(path.join(dir, "game_files", "18300"), { recursive: true });
 mkdirSync(path.join(dir, "game_files", "18327"), { recursive: true });
 writeFileSync(path.join(dir, "game_files", "18300", "data.js"), "var G = { items: { gem0: { name: 'Old Name' } }, monsters: {}, maps: {} };");
-writeFileSync(path.join(dir, "game_files", "18327", "data.js"), "var G = { items: { gem0: { name: 'Raw Emerald', e: 1, s: 9999 }, candycane: { name: 'Candy Cane', e: 1, s: 9999 }, snowball: {}, santasbelt: {}, glolipop: {}, ololipop: {}, x: {}, fireblade: { name: 'Fiery Blade', type: 'weapon', upgrade: {} }, emberseal: { name: 'Ember Seal', skin: 'emberseal', type: 'ring', compound: {} }, helmet: { name: 'Helmet', type: 'helmet', upgrade: {} } }, " +
+writeFileSync(path.join(dir, "game_files", "18327", "data.js"), "var G = { craft: { emberseal: { items: [[6, 'x']] } }, items: { gem0: { name: 'Raw Emerald', e: 1, s: 9999 }, candycane: { name: 'Candy Cane', e: 1, s: 9999 }, snowball: {}, santasbelt: {}, glolipop: {}, ololipop: {}, x: {}, fireblade: { name: 'Fiery Blade', type: 'weapon', upgrade: {} }, emberseal: { name: 'Ember Seal', skin: 'emberseal', type: 'ring', compound: {} }, helmet: { name: 'Helmet', type: 'helmet', upgrade: {} } }, " +
     "classes: { warrior: { main_stat: 'str' }, merchant: { main_stat: 'dex' } }, " +
     "monsters: { arcticbee: { name: 'Arctic Bee', hp: 1000, xp: 500 }, gscorpion: { name: 'Scorpion', hp: 2000, skin: 'gscorpion' }, xscorpion: { name: 'Scorpion' }, cave_darkmage: { name: 'Dark Mage' }, crypt_bat: { name: 'Bat' } }, " +
     "maps: { winterland: { name: 'Winterland', monsters: [{ type: 'arcticbee' }] }, desertland: { name: 'Desertland', monsters: [{ type: 'gscorpion' }] }, crypt: { name: 'Crypt', instance: true, monsters: [{ type: 'crypt_bat' }] }, old_main: { name: 'Old Town', ignore: true, monsters: [{ type: 'xscorpion' }] } }, " +
@@ -186,6 +186,8 @@ const lv = JSON.parse((await get("/api/lists")).text);
 const lrow = (n) => lv.sell.find((x) => x.name === n), erow = (n) => lv.exchange.find((x) => x.name === n);
 check(lrow("snowball") && lrow("santasbelt").rule.keep === 1 && !lrow("glolipop") && erow("gem0").state === "hold" && erow("candycane").state === "exchange" && lv.waitMs === 600000,
     "GET /api/lists: the sell list with keep, held gems, exchanged Candy Canes; no Lolipop Mace on the sell list");
+check(erow("gem0").canExchange && (lv.usedIn.x || []).includes("emberseal") && !erow("x"), "what is crafted with an item; a material without an entry is not on the hold list");
+check((await postJ("/api/command", { cmd: "set", key: "workshop.exchange.holdLive.x", value: true }, C)).status === 200, "any item can be held (v1.240.94)");
 const sellKey = "merchantRole.sellLive.ololipop";
 check((await postJ("/api/command", { cmd: "set", key: sellKey, value: { keep: 1, maxLevel: 0 } }, C)).status === 200 && (await postJ("/api/command", { cmd: "set", key: sellKey, value: false }, C)).status === 200 &&
     (await postJ("/api/command", { cmd: "clear", key: sellKey }, C)).status === 200, "a sell entry for any item, never sell, cleared: sent");

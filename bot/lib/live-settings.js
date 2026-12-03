@@ -15,6 +15,7 @@
 // the differences to config.js are stored:
 //   merchantRole.sellLive.<item>       { keep, maxLevel } = sold, false = never sold by the merchant
 //   workshop.exchange.holdLive.<item>  true = held, false = exchanged (an on-demand box: opened for wishes)
+//                                      held: no craft uses it either (v1.240.94), so any item can be held
 // A changed or cleared sell entry starts to count after SELL_WAIT_MS (bot_live_settings.sellWait { item: until }): until
 // then the merchant sells no copy of that item at all.
 // =====================================================================

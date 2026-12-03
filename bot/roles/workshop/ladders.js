@@ -140,6 +140,9 @@ module.exports = function install(wks, deps) {
     function craftReady(name) {
         const recipe = G.craft && G.craft[name];
         if (!recipe || !wks.crafterOf || !wks.crafterOf(name)) return { ready: false, missing: [], recipe: false };
+        // An ingredient on the hold list (v1.240.94): no craft - and nothing to farm for it.
+        const listed = wks.heldIngredient && wks.heldIngredient(name);
+        if (listed) return { ready: false, missing: [], recipe: true, hold: listed + " is on the hold list" };
         const missing = [];
         (recipe.items || []).forEach(function (it) {
             const q = it[0], ing = it[1], level = it[2] || 0;

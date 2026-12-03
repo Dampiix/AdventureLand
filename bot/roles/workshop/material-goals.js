@@ -154,7 +154,7 @@ module.exports = function install(wks, deps) {
         // Every ingredient no shop sells is in stock (the material, a rare base): a +0 copy can be crafted.
         function craftable(name) {
             const r = G.craft[name];
-            if (!r || !wks.crafterOf(name)) return false;
+            if (!r || !wks.crafterOf(name) || (wks.heldIngredient && wks.heldIngredient(name))) return false; // hold list: v1.240.94
             return r.items.every(function (x) { return ((x[2] || 0) === 0 && wks.sellerOf(x[1])) || wks.ingredientCount(x[1], x[2] || 0) >= x[0]; });
         }
         function budgetKey() { return mc.budget === "ladder" ? ladderOrGoals() : wks.GOALS; }
@@ -372,6 +372,7 @@ module.exports = function install(wks, deps) {
             const s = wks.shortages[name];
             const target = s.forItem || name; // ingredients count while the crafted item is wished
             if (wks.heldBoxFor(name)) return; // opened from our own boxes, not farmed
+            if (s.forItem && wks.heldIngredient && wks.heldIngredient(s.forItem)) return; // not crafted while on the hold list (v1.240.94)
             // A ladder rung we look for counts too (v1.240.21, player report 2026-11-28): since gear plan v3 a rung we cannot
             // build yet (the Fiery Gloves without their 20 Magical Feathers) is a ladder hunt, not a wish - its missing
             // ingredients were noted and then dropped here, so the leader never weighed the feathers against XP. The Winged

@@ -5,6 +5,8 @@
 // outside dependencies come in deps (config, util, comms).
 // =====================================================================
 
+const liveSettings = require("../../lib/live-settings.js"); // the web app's hold list (v1.240.94)
+
 module.exports = function install(wks, deps) {
     const config = deps.config;
     const util = deps.util;
@@ -83,11 +85,22 @@ module.exports = function install(wks, deps) {
         await wks.retrieve(banked);
     }
 
+    // The ingredient of the item's recipe that is on the hold list (exchange.hold, the web app's Lists page), or null
+    // (v1.240.94, player request 2026-12-03): what is held is not crafted with either, at any level. The item itself on the
+    // list is no matter - the Xmas Box is crafted and then held.
+    function heldIngredient(name) {
+        const r = G.craft && G.craft[name];
+        const it = ((r && r.items) || []).find(function (x) { return liveSettings.isHeld(cfg.exchange || {}, x[1]); });
+        return it ? it[1] : null;
+    }
+
     // Shared materials (2026-11-22, gear plan v2): a recipe that is no weapon waits while the material's weapon goals
     // (materialGoals) are open - essence of fire goes to the fire weapons first; and workshop.materialOrder
     // lists who gets a material first (essence of ether: Thundergrips, Moonshard, Wind Belt) - a recipe waits while an
     // item before it is still wished by a fighter. Returns why it waits, or null.
     function materialHold(name, recipe) {
+        const listed = heldIngredient(name);
+        if (listed) return listed + " is on the hold list";
         for (const it of recipe.items || []) {
             const mat = it[1];
             if (G.items[name] && G.items[name].type !== "weapon") {
@@ -201,6 +214,7 @@ module.exports = function install(wks, deps) {
         heldByFighters: heldByFighters,
         farmCount: farmCount,
         gatherIngredient: gatherIngredient,
+        heldIngredient: heldIngredient,
         materialHold: materialHold,
         ingredientBuildable: ingredientBuildable,
         craftItem: craftItem,

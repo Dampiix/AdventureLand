@@ -370,7 +370,7 @@
   }
 
   // ---- Lists (Control, 2026-12-03): what the merchant sells to the NPC, what is exchanged or held ----
-  var lists = null, listDraft = null, listText = "";
+  var lists = null, listDraft = null, listText = "", holdText = "";
   var SELL_KEY = "merchantRole.sellLive.", HOLD_KEY = "workshop.exchange.holdLive.";
   function loadLists() { getJson("/api/lists").then(function (l) { lists = l; render(); }).catch(function (e) { steerMsg = "lists: " + e.message; render(); }); }
   function ownedOf(name) { return (lists.stock[name] || []).reduce(function (s, x) { return s + x[1]; }, 0); }
@@ -394,21 +394,30 @@
       return "<div class='ctl'><div class='itemhead'>" + cell({ name: name, level: 0, q: 1 }) + "<div><b>" + esc(itemName(name)) + "</b> <span class='mkey'>" + esc(name) + "</span> " + info + "</div></div>" + (can ? "<div class='btns'>" + btns + "</div>" : "") + "</div>";
     };
     var byItem = function (a, b) { return itemName(a.name).localeCompare(itemName(b.name)); };
-    var exBox = "<section><h3>Exchange or hold</h3><div class='card'>" + lists.exchange.slice().sort(byItem).map(function (x) {
+    var search = function (text) {
+      return !can || !text ? [] : Object.keys(names.items).filter(function (k) { return (names.items[k] + " " + k).toLowerCase().indexOf(text.toLowerCase()) >= 0; })
+        .sort(function (a, b) { return names.items[a].localeCompare(names.items[b]) || a.localeCompare(b); });
+    };
+    var addBox = function (id, attr, text, hint) { // a search field and what it finds, tap to pick
+      var found = search(text);
+      return !can ? "" : "<div class='filters'><input id='" + id + "' placeholder='" + hint + "' value='" + esc(text) + "'></div>" +
+        (found.length ? "<div class='igrid' style='margin-bottom:10px'>" + found.slice(0, 40).map(function (k) { return "<div class='icell' " + attr + "='" + esc(k) + "' title='" + esc(names.items[k] + " (" + k + ")") + "'>" + cell({ name: k, level: 0, q: 1 }) + "<div class='iname'>" + esc(names.items[k]) + "</div></div>"; }).join("") + "</div>" + (found.length > 40 ? "<p class='muted small'>" + found.length + " items - type more to narrow down.</p>" : "") : "");
+    };
+    var crafts = function (list) { return !list.length ? "" : " · for " + list.slice(0, 4).map(itemName).join(", ") + (list.length > 4 ? " and " + (list.length - 4) + " more" : ""); };
+    var exBox = "<section><h3>Exchange or hold <span class='muted small'>held: not exchanged, not opened, not used for crafting</span></h3>" + addBox("h-text", "data-hadd", holdText, "hold an item: name or key") + "<div class='card'>" + lists.exchange.slice().sort(byItem).map(function (x) {
       var open = x.onDemand ? "onDemand" : "exchange";
-      var what = { hold: "held", onDemand: "opened when a wished item comes out of it", exchange: x.elixirs ? "exchanged while the team's elixirs are short" : "exchanged", off: "not exchanged" }[x.state];
-      return row(x.name, (x.state === "off" ? "" : pill(x.live)) + "<div class='muted small'>" + what + " · we hold " + human(x.q) + (x.need > 1 ? " (" + x.need + " per exchange)" : "") + "</div>",
+      var what = !x.canExchange ? (x.state === "hold" ? "held" : "used for crafting") : { hold: "held", onDemand: "opened when a wished item comes out of it", exchange: x.elixirs ? "exchanged while the team's elixirs are short" : "exchanged", off: "not exchanged" }[x.state];
+      return row(x.name, (x.state === "off" ? "" : pill(x.live)) + "<div class='muted small'>" + what + " · we hold " + human(x.q) + (x.need > 1 ? " (" + x.need + " per exchange)" : "") + esc(crafts(x.usedIn)) + "</div>",
+        (!x.canExchange ? (x.state === "hold" ? "" : "<button data-hold='true' data-name='" + esc(x.name) + "'>hold</button>") +
+          (x.live ? "<button data-lclear='" + HOLD_KEY + esc(x.name) + "' data-name='" + esc(x.name) + "'>" + (x.inConfig ? "config.js" : "Remove") + "</button>" : "<button data-hold='false' data-name='" + esc(x.name) + "'>use</button>") :
         "<button data-hold='false' data-name='" + esc(x.name) + "' class='" + (x.state === open ? "on" : "") + "'>" + (x.onDemand ? "on demand" : "exchange") + "</button>" +
         "<button data-hold='true' data-name='" + esc(x.name) + "' class='" + (x.state === "hold" ? "on" : "") + "'>hold</button>" +
-        (x.live ? "<button data-lclear='" + HOLD_KEY + esc(x.name) + "' data-name='" + esc(x.name) + "'>config.js</button>" : ""));
+        (x.live ? "<button data-lclear='" + HOLD_KEY + esc(x.name) + "' data-name='" + esc(x.name) + "'>config.js</button>" : "")));
     }).join("") + "</div></section>";
     var edit = !can ? "" : listDraft ? "<section><h3>Sell entry</h3><div class='card'><div class='itemhead'>" + cell({ name: listDraft.name, level: 0, q: 1 }) + "<div><b>" + esc(itemName(listDraft.name)) + "</b> <span class='mkey'>" + esc(listDraft.name) + "</span><div class='muted small' id='l-est'>" + esc(draftText()) + "</div></div></div>" +
         "<div class='filters' style='margin-top:10px'><label class='check'>keep <input id='l-keep' class='lnum' type='number' min='0' max='99999' value='" + listDraft.keep + "'></label><label class='check'>sell up to + <input id='l-max' class='lnum' type='number' min='0' max='15' value='" + listDraft.maxLevel + "'></label><button id='l-save' class='on'>Save</button><button id='l-cancel'>Cancel</button></div>" +
         "<div class='muted small'>Selling starts " + Math.round(lists.waitMs / 60000) + " minutes after saving; until then no copy is sold.</div></div></section>" : "";
-    var found = !can || !listText ? [] : Object.keys(names.items).filter(function (k) { return (names.items[k] + " " + k).toLowerCase().indexOf(listText.toLowerCase()) >= 0; })
-      .sort(function (a, b) { return names.items[a].localeCompare(names.items[b]) || a.localeCompare(b); });
-    var add = !can ? "" : "<div class='filters'><input id='l-text' placeholder='add an item: name or key' value='" + esc(listText) + "'></div>" +
-      (found.length ? "<div class='igrid' style='margin-bottom:10px'>" + found.slice(0, 40).map(function (k) { return "<div class='icell' data-ledit='" + esc(k) + "' title='" + esc(names.items[k] + " (" + k + ")") + "'>" + cell({ name: k, level: 0, q: 1 }) + "<div class='iname'>" + esc(names.items[k]) + "</div></div>"; }).join("") + "</div>" + (found.length > 40 ? "<p class='muted small'>" + found.length + " items - type more to narrow down.</p>" : "") : "");
+    var add = addBox("l-text", "data-ledit", listText, "add an item: name or key");
     var sellBox = "<section><h3>Sold to the NPC <span class='muted small'>bank seen " + (lists.bankAt ? hhmm(lists.bankAt) : "–") + "</span></h3>" + add + "<div class='card'>" + lists.sell.slice().sort(byItem).map(function (x) {
       var r = x.rule, n = r ? sellCount(x.name, r.keep, r.maxLevel, r.titles) : 0;
       var what = x.never ? "never sold" : !r ? "no entry any more" : "up to +" + r.maxLevel + (r.keep ? ", keeps " + r.keep : "") + (r.titles.length ? ", also titled " + r.titles.join(", ") : "");
@@ -427,8 +436,16 @@
       sendCmd(body, label); setTimeout(loadLists, 3000);
     };
     var each = function (sel, fn) { document.querySelectorAll("#page " + sel).forEach(function (el) { el.onclick = function () { fn(el); }; }); };
-    var t = document.getElementById("l-text");
-    if (t) t.oninput = function () { listText = t.value; var pos = t.selectionStart; redraw(); var n = document.getElementById("l-text"); if (n) { n.focus(); n.setSelectionRange(pos, pos); } };
+    [["l-text", function (v) { listText = v; }], ["h-text", function (v) { holdText = v; }]].forEach(function (f) {
+      var t = document.getElementById(f[0]);
+      if (t) t.oninput = function () { f[1](t.value); var pos = t.selectionStart; redraw(); var n = document.getElementById(f[0]); if (n) { n.focus(); n.setSelectionRange(pos, pos); } };
+    });
+    each("[data-hadd]", function (el) {
+      var n = el.getAttribute("data-hadd"), used = lists.usedIn[n] || [];
+      if (!confirm("Hold " + itemName(n) + " (" + n + ")? We hold " + ownedOf(n) + ". It is not exchanged, opened or crafted with until you take it off." + (used.length ? "\nNot crafted meanwhile: " + used.map(itemName).join(", ") + "." : "\nNo recipe uses it."))) return;
+      holdText = ""; redraw();
+      send({ cmd: "set", key: HOLD_KEY + n, value: true }, itemName(n) + " held");
+    });
     each("[data-ledit]", function (el) {
       var name = el.getAttribute("data-ledit"), x = lists.sell.filter(function (s) { return s.name === name; })[0], r = (x && x.rule) || { keep: 0, maxLevel: 0, titles: [] };
       listDraft = { name: name, keep: r.keep, maxLevel: r.maxLevel, titles: r.titles };
@@ -451,8 +468,8 @@
     each("[data-lclear]", function (el) { send({ cmd: "clear", key: el.getAttribute("data-lclear") }, itemName(el.getAttribute("data-name")) + " back to config.js"); });
     each("[data-hold]", function (el) {
       var n = el.getAttribute("data-name"), hold = el.getAttribute("data-hold") === "true", x = lists.exchange.filter(function (e) { return e.name === n; })[0];
-      if (!hold && !confirm((x.onDemand ? "Open " : "Exchange ") + itemName(n) + (x.onDemand ? " on demand" : "") + "? We hold " + x.q + ". An exchange can't be undone.")) return;
-      send({ cmd: "set", key: HOLD_KEY + n, value: hold }, itemName(n) + (hold ? " held" : x.onDemand ? " on demand" : " exchanged"));
+      if (!hold && x.canExchange && !confirm((x.onDemand ? "Open " : "Exchange ") + itemName(n) + (x.onDemand ? " on demand" : "") + "? We hold " + x.q + ". An exchange can't be undone.")) return;
+      send({ cmd: "set", key: HOLD_KEY + n, value: hold }, itemName(n) + (hold ? " held" : !x.canExchange ? " used for crafting" : x.onDemand ? " on demand" : " exchanged"));
     });
   }
 

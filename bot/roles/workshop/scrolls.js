@@ -313,7 +313,10 @@ module.exports = function install(wks, deps) {
             needs.push({ name: w.name, copies: c.copies });
             if (wks.dropTimes[w.name]) farmH += c.copies * wks.dropTimes[w.name] / 3600; else unknown.push(w.name);
         }
-        const recipe = c.crafts > 0 && G.craft[w.name] ? G.craft[w.name].items : [];
+        // An ingredient on the hold list (v1.240.94): not crafted, so nothing to farm for it and no value.
+        const listed = wks.heldIngredient ? wks.heldIngredient(w.name) : null;
+        if (c.crafts > 0 && listed) unknown.push(listed);
+        const recipe = c.crafts > 0 && !listed && G.craft[w.name] ? G.craft[w.name].items : [];
         // Crafted bases (Wanderer's pieces, Winged Boots): every expected craft needs the recipe.
         recipe.forEach(function (it) {
             const q = it[0], n = it[1];
@@ -326,7 +329,7 @@ module.exports = function install(wks, deps) {
         // Other craft ingredients reported missing for this wish (not counted above).
         Object.keys(wks.shortages).forEach(function (n) {
             const s = wks.shortages[n];
-            if (s.forItem !== w.name || !s.need || recipe.some(function (it) { return it[1] === n; })) return;
+            if (listed || s.forItem !== w.name || !s.need || recipe.some(function (it) { return it[1] === n; })) return;
             const miss = Math.max(0, s.need - wks.farmCount(n, s.level));
             if (!miss) return;
             needs.push({ name: n, copies: miss });

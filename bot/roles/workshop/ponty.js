@@ -185,6 +185,7 @@ module.exports = function install(wks, deps) {
     // making a Wanderer's Attire takes 100 slime + 200 crab claws (~78k at our buy prices).
     function craftIngredientGold(name) {
         const recipe = (G.craft[name] && G.craft[name].items) || [];
+        if (wks.heldIngredient && wks.heldIngredient(name)) return Infinity; // on the hold list: we can't make it (v1.240.94)
         const orders = (config.market && config.market.buy) || [];
         return recipe.reduce(function (sum, it) {
             const q = it[0], n = it[1];

@@ -317,6 +317,12 @@ const show = (it) => it ? it.name + " +" + it.level : "nothing";
     const c = mk(() => 999);
     c.w.materialHold = () => "essenceoffire goes to the weapon goals first";
     check(!c.w.ladderCraftReady("fierygloves").ready, "a material kept for a higher priority (materialHold): not ready");
+    // v1.240.94: an ingredient on the hold list
+    const d = mk(() => 0);
+    d.w.heldIngredient = (n) => n === "fierygloves" ? "feather0" : null;
+    const wd = d.w.ladderWishes("Mage");
+    check(!wd.some((x) => x.name === "fierygloves") && !d.notes.some((n) => n.endsWith("for fierygloves")) && d.w.ladderCraftReady("fierygloves").hold === "feather0 is on the hold list",
+        "Magical Feather on the hold list: no Fiery Gloves job, and nothing is farmed for them");
 }
 
 console.log(failed ? failed + " FAILED" : "all passed");

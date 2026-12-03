@@ -1161,7 +1161,7 @@ A delivered wish is not fulfilled again for 6 h (rings and earrings excepted).
   - Vitality Earrings: at most 6 held at +0 while buyers pay 500k+ (`holdMax`, v1.238.17 - 24 had piled up), 3 kept at +2 (the Clover Studs, and still one compound of three); everything above goes on towards +5.
 - **Exchanges** (`workshop.exchange`):
   - Leather is exchanged, 10 at a time, while 8+ bag slots are free. Seashells (off in v1.227.4, back in v1.229.0) only while a stat elixir of the team is short - see Elixirs in §21; 40 always stay for Loaded Dice.
-  - Gems, Market Parcels and (since v1.224.5) Armor Boxes are held (`hold`; changed live on the web app's Lists page, `holdLive`, v1.240.90): stockpiled for Band of Fury and Heavy armor later.
+  - Gems, Market Parcels and (since v1.224.5) Armor Boxes are held (`hold`; changed live on the web app's Lists page, `holdLive`, v1.240.90): stockpiled for Band of Fury and Heavy armor later. What is held is not crafted with either (v1.240.94, player request 2026-12-03; `heldIngredient` in crafting.js): any item can be held, e.g. Magical Feathers; its recipes count as "can't make it" and nothing is farmed for them. A held result (Xmas Box) is still crafted.
   - Without the hold, Armor Boxes open only when a wished Rugged piece can come out (3 at a time, bank with 10+ free slots).
 - **Armor spares** (gear plan v3, replaces `boxArmor`, the orphan-stat and outgrown-goal rules): armor on a team fighter's ladder is kept as a base (one per fighter slot that needs it + 1); a copy no ladder needs any more is sold (`isLadderSpare`).
 - **Dismantling** (`dismantle`):

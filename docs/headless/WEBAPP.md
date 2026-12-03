@@ -231,7 +231,8 @@ scroll). Tests: the three endpoints in `scripts/test-headless-run.mjs`.
 **Lists, 2026-12-03 (player request, v1.240.90):** Control -> Lists edits what the merchant sells to the NPC and what is
 exchanged or held. One live key per item (`merchantRole.sellLive.<item>` = `{ keep, maxLevel }` or `false` = never sold;
 `workshop.exchange.holdLive.<item>` = true / false), so only the differences to config.js are stored and later changes
-there still arrive. Any item can be entered. A changed, removed or cleared sell entry waits 10 minutes
+there still arrive. Any item can be entered, on the hold list too (v1.240.94: what is held is not used for crafting; the
+page names the recipes). A changed, removed or cleared sell entry waits 10 minutes
 (`bot_live_settings.sellWait`): until then no copy of that item is sold. The page shows how many copies can go at most
 (`/api/lists`: bank as last seen + the merchant's bag); locked, shiny, wished and ladder copies stay. Like every live
 setting it counts under caracAL only - a merchant run from Steam follows config.js.
