@@ -946,7 +946,9 @@
     return "<div class='gbar " + cls + "'><div style='width:" + pct(a, b).toFixed(1) + "%'></div><span class='gbl'>" + esc(cls.toUpperCase()) + "</span><span class='gbr'>" + esc(text) + "</span></div>";
   }
   // The character's swap sets (2026-12-02, player request): per set its rule and the pieces worst -> best; a piece we hold
-  // (bag or worn, any level) is bright, a missing one dim. From /api/gear (the effective sets, live edits included).
+  // (bag or worn, any level) is bright, a missing one dim with its wanted level. From /api/gear (the effective sets, live
+  // edits included). The same item twice in one slot is steps (Shield M +0, then +7; player request 2026-12-03): our piece
+  // lights only the highest step its level reaches, the steps below are done and left out, the ones above stay dim.
   function swapBlock(c, L) {
     if (!gear || !L || L.role === "merchant") return "";
     var sets = setsOf({ ctype: L.ctype, name: c.name });
@@ -956,10 +958,16 @@
     return "<div class='gswaps'>" + sets.map(function (x) {
       var s = x.s, rule = gear.rules[s.rule] || { label: s.rule };
       var cells = gear.order.filter(function (k) { return s.slots && s.slots[k]; }).map(function (k) {
-        return s.slots[k].map(function (r) {
-          var n = resolveItem(r[0], L.ctype), has = !!held[n];
+        var reached = {}; // item -> the index of the step our piece has reached
+        s.slots[k].forEach(function (r, i) {
+          var n = resolveItem(r[0], L.ctype);
+          if (held[n] && (reached[n] == null || (r[1] || 0) <= held[n] - 1)) reached[n] = i;
+        });
+        return s.slots[k].map(function (r, i) {
+          var n = resolveItem(r[0], L.ctype), has = reached[n] === i;
+          if (i < reached[n]) return "";
           return "<span class='swc" + (has ? "" : " miss") + "' title='" + esc(itemName(n) + (r[1] == null ? " (if found)" : " +" + r[1]) + (r[2] ? ", stand-in" : "") + (has ? " - held +" + (held[n] - 1) : " - missing")) + "'>" +
-            cell({ name: n, level: has ? held[n] - 1 : 0 }) + "</span>";
+            cell({ name: n, level: has ? held[n] - 1 : r[1] || 0 }) + "</span>";
         }).join("");
       }).join("");
       return "<div class='gswap'><span class='gswl'>" + esc(rule.label) + "</span><div class='gswcells'>" + cells + "</div></div>";
