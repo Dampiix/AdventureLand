@@ -134,6 +134,8 @@ export function makeCommand(body, cfg, monsters, gear) {
         c = { to: cfg.leader, cmd: "manual", args: [body.on ? "on" : "off"] };
     } else if (cmd === "ponty") {
         c = { to: "*", cmd: "ponty", args: [] };
+    } else if (cmd === "ratereset") {
+        c = { to: "*", cmd: "ratereset", args: [] }; // the Overview's Reset of the per-hour numbers (v1.240.108)
     } else if (cmd === "budget") {
         // The gear / ladder pot's + / - / Reset (v1.240.91): the merchant books it (bot/roles/workshop/budget.js adjustPot).
         const merch = (cfg.account || {}).merchant;

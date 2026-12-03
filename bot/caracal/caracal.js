@@ -127,6 +127,12 @@ module.exports = function createCaracal(config, util, settings) { // settings: c
             const to = args[1] ? args.slice(1).join(" ") : storage.teamServer(config);
             return deploy(args[0], to) ? "taking " + args[0] + " back into caracAL on " + to + " - close it in Steam first" : "take: no such server " + to;
         }
+        // The Overview's Reset (v1.240.108): one bot takes the file, every character's live state reads the time
+        // (caracal/live.js checkReset) and measures its per-hour numbers from then on.
+        if (c.cmd === "ratereset") {
+            setS("bot_rates_reset", { at: Date.now(), by: c.from || "?" });
+            return "per-hour numbers reset for every character";
+        }
         // Live settings from the web app (v1.240.69, caracal/live-settings.js): "set <key> <json value>", "clear <key>".
         if (c.cmd === "set" || c.cmd === "clear") {
             if (!settings) return c.cmd + ": live settings are not running";

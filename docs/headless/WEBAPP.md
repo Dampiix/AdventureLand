@@ -236,6 +236,12 @@ first - per hour only after 5 min of measuring. Each bot's live file counts the 
 (`chests.items`, the same hour window as the chest gold); each item has one looter, so the team's rate is the sum over
 all characters. Test: `node scripts/test-live.cjs`.
 
+**Reset of the per-hour numbers, 2026-12-03 (player request, v1.240.108):** the Overview banner's "Per hour since" tile
+has a Reset button (logged in): the command `ratereset` stores `bot_rates_reset { at }` in caracAL's storage, and every
+character's live file empties its hour windows (XP, chests, chest gold, looted items) and measures from then on
+(`ratesSince`), so a new farm target's numbers don't mix with the old one's. XP/h shows again after 5 min, drops per
+hour likewise. The latest drops list stays. Tests: `scripts/test-live.cjs`, `test-caracal.cjs`, `test-headless-run.mjs`.
+
 **Start order, 2026-12-03 (v1.240.100, player report):** the live settings are laid over config.js before the bot's
 modules start - a restart no longer runs a few ticks on config.js's values (the leader went to Daisy with the hunts off in
 the web app). Switching the hunts off stops a Daisy trip on its way and drops the team goal "Daisy".

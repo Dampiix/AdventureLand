@@ -117,6 +117,10 @@ delete globalThis.parent; delete globalThis.get; delete globalThis.set;
     check(pri.runCommand({ cmd: "nope", args: [] }, function () { return -1; }) === "unknown command /nope", "commands: unknown ones say so");
     deploys.length = 0;
     check(/taking VizMage back/.test(pri.runCommand({ cmd: "take", args: ["VizMage"] })) && deploys[0] === "VizMage@SR_EUIV", "take: starts the character in caracAL on the team's server");
+    const saved = {}, oldSet = globalThis.set; globalThis.set = (k, v) => { saved[k] = v; };
+    const rr = pri.runCommand({ cmd: "ratereset", args: [], from: "web app" });
+    globalThis.set = oldSet;
+    check(/reset for every character/.test(rr) && saved.bot_rates_reset && saved.bot_rates_reset.at > 0 && saved.bot_rates_reset.by === "web app", "v1.240.108 ratereset: the time stored for every character");
     fs.rmSync(tmp, { recursive: true, force: true });
 
     // team members under caracAL

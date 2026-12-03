@@ -107,5 +107,21 @@ check(live.snapshot().drops.length === after.drops.length, "a 'gone' chest (no g
 NOW += 61 * 60 * 1000; live.onOpened({ id: "c11", opener: "VizWar", gold: 0, items: [{ name: "gem0", q: 2, looter: "VizWar" }] });
 check(JSON.stringify(live.snapshot().chests.items) === JSON.stringify({ gem0: 2 }), "an hour later: only the newest loot counts (stacks by q)");
 
+// v1.240.108: the web app's Reset - every window empties, the rates measure from the reset on
+const before108 = live.snapshot();
+check(before108.chests.items.gem0 === 2 && before108.ratesSince === before108.startedAt, "before a reset: the windows run since the start");
+NOW += 60000; store.bot_rates_reset = { at: NOW - 1000, by: "web app" };
+const r108 = live.snapshot();
+check(r108.ratesSince === NOW - 1000 && r108.chests.count === 0 && r108.chests.gold === 0 && JSON.stringify(r108.chests.items) === "{}" && r108.chests.spanMs === 1000 && r108.xpPerHour === null,
+    "after a reset: chests, gold, items empty, the span from the reset, no XP/h yet");
+check(r108.drops.length === before108.drops.length, "the latest drops list stays");
+live.onOpened({ id: "c12", opener: "VizWar", gold: 70, items: [{ name: "gemfragment", q: 1, looter: "VizWar" }] });
+const r2 = live.snapshot();
+check(r2.chests.count === 1 && r2.chests.gold === 70 && r2.chests.items.gemfragment === 1 && r2.ratesSince === NOW - 1000, "new loot counts from the reset on; the same reset again changes nothing");
+for (let i = 0; i < 6; i++) { NOW += 60000; character.xp += 1000000; live.sampleXp(); }
+check(Math.round(live.xpPerHour()) === 60000000, "XP/h again after 5 min, only the XP since the reset (" + Math.round(live.xpPerHour()) + ")");
+const fresh = createLive({ version: "x" }, util, { now: () => NOW, entry: () => entry });
+check(fresh.snapshot().ratesSince === NOW, "a restart after a reset: from its own start (the older reset is ignored)");
+
 console.log(failed ? failed + " FAILED" : "all passed");
 process.exit(failed ? 1 : 0);

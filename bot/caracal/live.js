@@ -6,6 +6,9 @@
 // last journal lines. Written to a temp file and renamed, so the web server never reads half a file.
 // Drops: a chest carries no monster, so the monster that died closest to it in the second before is taken
 // ("death" + "drop"); "chest_opened" gives the items with us as looter and our own gold from every chest of the party.
+// Reset (v1.240.108, player request): the web app's "Reset" stores bot_rates_reset { at } in caracAL's storage; every
+// character empties its hour windows (XP, chests, chest gold, looted items) at its next step and measures from then on,
+// so a new farm target's rates don't mix with the old one's.
 // Nothing here acts in the game; it only reads.
 // =====================================================================
 
@@ -15,7 +18,8 @@ const WRITE_MS = 5000;
 const XP_WINDOW_MS = 60 * 60 * 1000;   // XP per hour over the last hour
 const DROPS_KEEP = 50;
 const JOURNAL_KEEP = 30;
-const DEATH_MATCH_MS = 1500;           // a chest dropped this soon after a death near it is that monster's
+const DEATH_MATCH_MS = 1500;
+const RESET_KEY = "bot_rates_reset";           // a chest dropped this soon after a death near it is that monster's
 
 module.exports = function createLive(config, util, opts) {
     opts = opts || {};
@@ -30,6 +34,18 @@ module.exports = function createLive(config, util, opts) {
     const opened = [];                   // times of the chests we opened (kills per hour)
     const received = [];                 // [t, gold] our own gold from every chest of the party (gold per hour)
     const looted = [];                   // [t, name, q] the items we looted (drops per hour, v1.240.107)
+    let since = startedAt;               // the hour windows measure from here: the start or the last reset
+
+    // The web app's Reset (v1.240.108): one newer than our window's start empties the windows.
+    function checkReset() {
+        let r = null;
+        try { r = get(RESET_KEY); } catch (e) { return false; }
+        if (!r || !(r.at > since)) return false;
+        since = r.at;
+        xpSamples.length = 0; opened.length = 0; received.length = 0; looted.length = 0;
+        sampleXp();
+        return true;
+    }
 
     // XP gained across level-ups: a level-up adds what was left of the old level.
     function sampleXp() {
@@ -95,6 +111,7 @@ module.exports = function createLive(config, util, opts) {
     }
     function onOpened(d) {
         if (!d || !d.id) return;
+        checkReset();
         const t = now();
         const c = chests[d.id];
         delete chests[d.id];
@@ -132,6 +149,7 @@ module.exports = function createLive(config, util, opts) {
     }
 
     function snapshot() {
+        checkReset();
         const entry = opts.entry ? opts.entry() : null;
         const b = (entry && entry.bot) || {};
         const opt = function (fn) { try { return fn ? fn() : null; } catch (e) { return null; } };
@@ -139,11 +157,11 @@ module.exports = function createLive(config, util, opts) {
         const t = now();
         const hourOpened = opened.filter(function (o) { return t - o <= XP_WINDOW_MS; });
         const hourGold = received.filter(function (o) { return t - o[0] <= XP_WINDOW_MS; });
-        const span = Math.min(XP_WINDOW_MS, t - startedAt);
+        const span = Math.min(XP_WINDOW_MS, t - since);
         const hourItems = {};
         looted.forEach(function (o) { if (t - o[0] <= XP_WINDOW_MS) hourItems[o[1]] = (hourItems[o[1]] || 0) + o[2]; });
         return {
-            name: me, ctype: character.ctype, role: entry ? entry.role : null, version: config.version, at: t, startedAt: startedAt,
+            name: me, ctype: character.ctype, role: entry ? entry.role : null, version: config.version, at: t, startedAt: startedAt, ratesSince: since,
             server: parent.server_region + " " + parent.server_identifier, map: character.map, x: Math.round(character.x), y: Math.round(character.y),
             level: character.level, xp: character.xp, max_xp: character.max_xp, xpPerHour: xph,
             levelUpInMs: levelUpIn(xph),

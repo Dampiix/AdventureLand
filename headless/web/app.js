@@ -946,13 +946,14 @@
 
   // ---- the overview: a team banner, then a card per character ----
   function teamNumbers(cs) {
-    var t = { xph: 0, gph: 0, kph: 0, fighters: 0, items: {}, counts: {}, dph: null, spanMs: null };
+    var t = { xph: 0, gph: 0, kph: 0, fighters: 0, items: {}, counts: {}, dph: null, spanMs: null, reset: false };
     cs.forEach(function (c) {
       var L = c.live;
       // Drops per hour (v1.240.107, player request): each looted item has one looter, so the team's = the sum over all of us.
       // A rate only after DROP_MIN_MS of measuring - one drop in the first minute is no "60 per hour".
       if (L && L.chests && L.chests.items) {
         var sp = L.chests.spanMs || 0, rated = sp >= DROP_MIN_MS;
+        if (L.ratesSince && L.startedAt && L.ratesSince > L.startedAt) t.reset = true;
         t.spanMs = t.spanMs == null ? sp : Math.min(t.spanMs, sp);
         if (rated && t.dph == null) t.dph = 0;
         Object.keys(L.chests.items).forEach(function (k) {
@@ -1050,6 +1051,11 @@
   }
   function loadGold() { getJson("/api/gold?h=" + goldHours).then(function (g) { goldData = g; render(); }).catch(function () { /* chart waits */ }); }
   function wireOverview() {
+    var rr = document.getElementById("rate-reset");
+    if (rr) rr.onclick = function () {
+      if (!confirm("Reset the per-hour numbers (XP, chest gold, kills, drops) for every character? They measure from now on.")) return;
+      sendCmd({ cmd: "ratereset" }, "Reset of the per-hour numbers");
+    };
     document.querySelectorAll("#page [data-gh]").forEach(function (a) {
       a.onclick = function (e) { e.preventDefault(); goldHours = Number(a.getAttribute("data-gh")); goldData = null; render(); loadGold(); };
     });
@@ -1065,13 +1071,22 @@
     var why = String(f.why || "").replace(/^guide XP\/s (\d+)/, "$1 XP/s by the guide").replace(/\b([a-z][a-z0-9_]*)\b/g, function (k) { return names.monsters[k] ? monName(k) : k; });
     return s + (why ? " · " + why : "");
   }
+  // The Reset of the per-hour numbers (v1.240.108, player request: a new farm target starts at 0, not mixed with the old
+  // one). Logged in only; the bots take it within ~2 s, the page shows it with the next live files.
+  function rateResetTile() {
+    var can = steer && steer.canSteer && steer.loggedIn;
+    var since = 0;
+    characters().forEach(function (c) { if (c.live && c.live.ratesSince) since = Math.max(since, c.live.ratesSince); });
+    return "<div class='tile'><div class='tlabel'>Per hour since</div><div class='tvalue small'>" + (since ? hhmm(since) : "–") + "</div><div class='tsub'>" +
+      (can ? "<button id='rate-reset' class='small'>Reset</button>" : "<a href='#/control'>log in</a> to reset") + (steerMsg && /^(sending )?Reset/.test(steerMsg) ? " " + esc(steerMsg.replace(/^Reset of the per-hour numbers - /, "")) : "") + "</div></div>";
+  }
   // Every item the team looted in the last hour: copies and copies per hour, the most first (v1.240.107, player request).
   var DROP_MIN_MS = 5 * 60000;
   function dropRates(t) {
     var keys = Object.keys(t.counts).sort(function (a, b) { return t.counts[b] - t.counts[a] || itemName(a).localeCompare(itemName(b)); });
     var rate = function (k) { var r = t.items[k]; return r == null ? "–" : r >= 10 ? human(r) : r.toFixed(1); };
     var icon = function (k) { return names.icons && names.icons.skins[k] ? sprite(names.icons.skins[k], 28) : ""; };
-    var over = t.spanMs == null ? "" : t.spanMs >= 3600000 - 60000 ? "the last hour" : "the last " + Math.max(1, Math.round(t.spanMs / 60000)) + " min (since the start)";
+    var over = t.spanMs == null ? "" : t.spanMs >= 3600000 - 60000 ? "the last hour" : "the last " + Math.max(1, Math.round(t.spanMs / 60000)) + " min (since the " + (t.reset ? "reset" : "start") + ")";
     var note = t.spanMs != null && t.spanMs < DROP_MIN_MS ? " · per hour from 5 min on" : "";
     return "<section><h3>Drops per hour <span class='muted small'>" + esc(over + note) + "</span></h3><div class='card'>" + (keys.length
       ? "<table class='srcs drates'><tr><th>item</th><th>copies</th><th>per hour</th></tr>" + keys.map(function (k) {
@@ -1091,7 +1106,7 @@
       "<div class='bname'>" + esc(farmKey ? monName(farmKey) : "–") + "</div><div class='muted small'>" + esc(L0 ? mapName(L0.map) + " · " + (L0.server || "") : "") + "</div>" +
       (L0 && farmReason(L0.farm) ? "<div class='bwhy small'>" + esc(farmReason(L0.farm)) + "</div>" : "") + "</div></div>" +
       "<div class='tiles'>" + tile("Team XP/h", human(t.xph)) + tile("Chest gold/h", gp(t.gph)) + tile("Kills/h", human(t.kph)) + tile("Drops/h", t.dph == null ? "–" : human(t.dph)) +
-      (report ? tile("Deaths", report.deaths && report.deaths.count ? "<span class='bad'>" + report.deaths.count + "</span>" : "<span class='ok'>0</span>") + tile("Errors", report.errors && report.errors.last ? "<span class='warn'>" + report.errors.caught + "</span>" : "<span class='ok'>0</span>") : "") +
+      rateResetTile() + (report ? tile("Deaths", report.deaths && report.deaths.count ? "<span class='bad'>" + report.deaths.count + "</span>" : "<span class='ok'>0</span>") + tile("Errors", report.errors && report.errors.last ? "<span class='warn'>" + report.errors.caught + "</span>" : "<span class='ok'>0</span>") : "") +
       "</div></div>" + dropRates(t);
     var panels = "<div class='gpanels'>" + cs.map(function (c) { return charPanel(c, now); }).join("") + "</div>";
     // the gold chart and the latest drops side by side, one height (2026-12-02)
@@ -1233,7 +1248,7 @@
     if (p === "merchant") { loadMerchant(); loadSteer(); } // steer: logged in or not, for the pots' buttons
     if (p === "market") loadMarket();
     if (p === "history") loadHistory();
-    if (p === "overview") { loadMonsters(); loadGold(); loadGear(); }
+    if (p === "overview") { loadMonsters(); loadGold(); loadGear(); loadSteer(); } // steer: for the Reset button
   }
 
   // ---- routing and refresh ----

@@ -163,6 +163,8 @@ const man = await postJ("/api/command", { cmd: "manual", on: true }, C);
 check(man.status === 200 && man.json.sent.to === "VizPri" && man.json.sent.args[0] === "on", "manual on: to the leader");
 check((await postJ("/api/command", { cmd: "release", name: "Stranger" }, C)).status === 400 && (await postJ("/api/command", { cmd: "release", name: "VizWar" }, C)).status === 200, "release: our characters only");
 check((await postJ("/api/command", { cmd: "eval", code: "x" }, C)).status === 400, "any other command: refused");
+const rr = await postJ("/api/command", { cmd: "ratereset" }, C);
+check(rr.status === 200 && rr.json.sent.to === "*" && rr.json.sent.cmd === "ratereset", "v1.240.108: the Overview's Reset - to any one bot");
 // 2026-12-02: the Merchant, Market and History pages (pages.mjs)
 const mv = JSON.parse((await get("/api/merchant")).text);
 check(Array.isArray(mv.flow) && Array.isArray(mv.jobs) && Array.isArray(mv.bank) && typeof mv.wishes === "object", "GET /api/merchant: flow, ladder jobs, bank, wishes");
