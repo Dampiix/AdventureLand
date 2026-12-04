@@ -21,7 +21,7 @@ function setSlots(name, level) {
 }
 
 const config = {
-    version: "1.240.112-pilot",
+    version: "1.240.114-pilot",
 
     // One account per player (2026-11-25, docs/architecture/team-config.md). A new character goes into
     // account.characters; who plays together is leader + team. How a character was started decides its mode: the leader
@@ -52,7 +52,7 @@ const config = {
             { item: "crossbow",      price: 400000, want: 1  }, // the ranger's long-term bow
         ],
         sell: [
-
+            // (Book of Cheer +1 / +2 were listed here for an hour, 2026-12-04 - the player took them off: buy orders only.)
             // Monster Tokens are not sold: saved for the Monster Hunter sets at Daisy (53 tokens per class).
         ],
         // Selling into players' buy orders on any server: every scanEveryMs (each trip hops out and home) a buy order at
@@ -67,6 +67,11 @@ const config = {
                 { item: "vitearring", level: 0, minPrice: 500000, keep: 0, demandHours: 3, holdMax: 6 },
                 // keep 3 (2026-11-26): the priest's two Clover Studs and still one compound of three; the rest goes on to +5.
                 { item: "vitearring", level: 2, minPrice: 8000000, keep: 3 },
+                // Book of Cheer (player decision 2026-12-04: to players only, never to the NPC at ~576k, not at our stand): +0
+                // into buy orders from 5M (seen: 20M on Asia II, 5M on EU IV and EU I); +1 / +2 if a buyer pays this much.
+                { item: "wbookhs", level: 0, minPrice: 5000000, keep: 0 },
+                { item: "wbookhs", level: 1, minPrice: 40000000, keep: 0 },
+                { item: "wbookhs", level: 2, minPrice: 100000000, keep: 0 },
             ],
         },
         // Buy orders for wished items / gear goals: priceShare of our own expected cost, at most maxShareOfPot of the gear

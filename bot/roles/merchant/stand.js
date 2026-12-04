@@ -65,6 +65,7 @@ module.exports = function install(mer, deps) {
             return;
         }
         if (!mer.standSince) mer.standSince = Date.now();
+        runUnlistQueue(); // "/unlist" waiting for the open stand (v1.240.114)
         if (workshop.bookWishFill) checkFills();
         if (Date.now() < mer.nextOrdersAt) return;
         // Orders count bag + bank: right after a restart the bank is not read yet, and a
@@ -178,7 +179,43 @@ module.exports = function install(mer, deps) {
         return o ? workshop.ownedCount(name) - (o.keep || 0) : 0;
     }
 
+    // "/unlist <item>" (v1.240.114): our stand's sell listings of that item come down - the stand leaves listings of items
+    // off config.market.sell alone (they may be the player's own), so a dropped entry needs this once. The trade slots are
+    // only there while the stand is open: until then the item waits in bot_unlist (storage, kept over restarts).
+    const UNLIST_KEY = "bot_unlist";
+    function unlistQueue() { try { return get(UNLIST_KEY) || {}; } catch (e) { return {}; } }
+    function standReady() { return !!character.stand && !!mer.standSince && Date.now() - mer.standSince >= 5000; }
+    function takeDown(name) {
+        let n = 0;
+        Object.keys(character.slots || {}).forEach(function (s) {
+            const it = character.slots[s];
+            if (!/^trade\d+$/.test(s) || !it || it.b || it.name !== name) return;
+            delete mer.watched[s]; // taken down by us, not sold
+            parent.socket.emit("unequip", { slot: s });
+            n++;
+        });
+        util.log("merchant", "unlist " + name + ": " + n + " sell listing" + (n === 1 ? "" : "s") + " taken down", n ? "white" : "orange");
+        return n;
+    }
+    function unlist(name) {
+        if (standReady()) return takeDown(name);
+        const q = unlistQueue();
+        q[name] = Date.now();
+        try { set(UNLIST_KEY, q); } catch (e) { /* storage unavailable */ }
+        util.log("merchant", "unlist " + name + ": the stand is closed - taken down once it is open", "white");
+        return -1;
+    }
+    function runUnlistQueue() {
+        if (!standReady()) return;
+        const q = unlistQueue(), names = Object.keys(q);
+        if (!names.length) return;
+        names.forEach(takeDown);
+        try { set(UNLIST_KEY, {}); } catch (e) { /* storage unavailable */ }
+    }
+
     Object.assign(mer, {
+        unlist: unlist,
+        runUnlistQueue: runUnlistQueue,
         standIndex: standIndex,
         useStand: useStand,
         bagCount: bagCount,

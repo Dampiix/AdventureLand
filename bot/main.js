@@ -166,6 +166,7 @@ function hideGoldLogs() {
 var BOT_DPS_REPORT = null;  // damage meter report (set by bot_fighter)
 var BOT_KILLS_REPORT = null; // kills by target at death (set by bot_fighter, 2026-11-22)
 var BOT_POT_ADJUST = null; // the merchant's gear / ladder pot (set by the merchant role, v1.240.91)
+var BOT_UNLIST = null;     // the merchant's "/unlist <item>": its stand's sell listings of the item down (v1.240.114)
 var BOT_SELL_WHY = null;   // the merchant's "/why <item>": the sell rule per copy (set by the merchant role, v1.240.110)
 var BOT_AGITATE_SET = null; // the warrior's /agitate override (set by classes/warrior/agitate-mode.js, v1.240.104)
 var BOT_FOLLOWS_LEADER = null; // party member following its leader (set in startBot)
@@ -568,6 +569,14 @@ function handle_command(command, args) {
         if (typeof BOT_SELL_WHY !== "function") { game_log("no merchant here", "orange"); return true; }
         if (!n) { game_log("why: which item (its key, e.g. wcap)?", "orange"); return true; }
         BOT_SELL_WHY(n);
+        return true;
+    }
+    // "/unlist <item>" (v1.240.114): the merchant takes its stand's sell listings of that item down.
+    if (command === "unlist") {
+        const n = String((Array.isArray(args) ? args[0] : args) || "").trim();
+        if (typeof BOT_UNLIST !== "function") { game_log("no merchant here", "orange"); return true; }
+        if (!n) { game_log("unlist: which item (its key)?", "orange"); return true; }
+        BOT_UNLIST(n);
         return true;
     }
     // "/safety [map]": per-member guide verdicts and the team model for every monster there.
