@@ -236,6 +236,13 @@ first - per hour only after 5 min of measuring. Each bot's live file counts the 
 (`chests.items`, the same hour window as the chest gold); each item has one looter, so the team's rate is the sum over
 all characters. Test: `node scripts/test-live.cjs`.
 
+**Drops since the Reset, 2026-12-04 (player request, v1.240.112):** the drop counts started over with every restart (they
+were kept in memory, the last hour only). Each bot now keeps what it looted since the last Reset in caracAL's storage
+(`bot_loot:<name>` `{ since, items }`, the snapshot's `loot`), so they add up across restarts and deploys; the Overview's
+"Drops" grid shows each item's total and its average per hour since then (from 5 min on), the Drops/h tile the average of
+all. The Reset starts them over; without stored loot a bot counts from its start. XP, chest gold and kills stay the last
+hour. Test: `scripts/test-live.cjs`.
+
 **Reset of the per-hour numbers, 2026-12-03 (player request, v1.240.108):** the Overview banner's "Per hour since" tile
 has a Reset button (logged in): the command `ratereset` stores `bot_rates_reset { at }` in caracAL's storage, and every
 character's live file empties its hour windows (XP, chests, chest gold, looted items) and measures from then on

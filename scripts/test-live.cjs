@@ -11,7 +11,8 @@ const check = (ok, what) => { console.log((ok ? "ok    " : "FAIL  ") + what); if
 
 let NOW = 1e12;
 const store = { "bot_journal:VizWar": [[1, "[target] farm target: gscorpion"], [2, "[party] joined VizPri's party"]] };
-globalThis.get = (k) => (k in store ? store[k] : null);
+globalThis.get = (k) => (k in store ? JSON.parse(JSON.stringify(store[k])) : null);
+globalThis.set = (k, v) => { store[k] = JSON.parse(JSON.stringify(v)); };
 globalThis.character = {
     name: "VizWar", ctype: "warrior", map: "desertland", x: 391.4, y: -1422.2, level: 75, xp: 700000000, max_xp: 750000000, gold: 12345,
     hp: 9000, max_hp: 12292, mp: 500, max_mp: 1000, rip: false, party: "VizPri", isize: 42, esize: 30,
@@ -55,7 +56,8 @@ check(s.drops.length === 2 && s.drops[0].items[0].name === "mittens" && s.drops[
     "newest first: Mittens from VizPri's chest, with OUR gold from it (v1.240.72: every member gets its own amount), monster unknown");
 check(s.drops[1].from === "gscorpion" && s.drops[1].gold === 1235 && s.drops[1].items.length === 1 && s.drops[1].items[0].name === "gem0", "the gscorpion chest: our Raw Emerald and the gold we opened (not VizMage's seashell)");
 check(s.chests.count === 2 && s.chests.gold === 1235 + 500, "chests we opened this hour: 2; our own gold from every chest: 1235 + 500 from VizPri's");
-check(JSON.stringify(s.chests.items) === JSON.stringify({ gem0: 1, mittens: 1 }), "v1.240.107: the items we looted this hour (not VizMage's seashells)");
+check(JSON.stringify(s.loot.items) === JSON.stringify({ gem0: 1, mittens: 1 }) && s.loot.since === s.startedAt && store["bot_loot:VizWar"].items.gem0 === 1,
+    "v1.240.112: the items we looted since the start, stored (not VizMage's seashells)");
 check(s.name === "VizWar" && s.role === "member" && s.server === "EU IV" && s.level === 76 && s.version === "1.240.67-pilot", "basics: name, role, server, level, version");
 check(s.levelUpInMs > 0 && Math.abs(s.levelUpInMs - (830000000 - 5000000) / s.xpPerHour * 3600000) < 2, "time to the next level from XP/h");
 const slow = createLive({ version: "x" }, util, { now: () => NOW, entry: () => entry });
@@ -105,23 +107,28 @@ check(after.chests.gold === before.gold + 300 && after.chests.count === before.c
 live.onOpened({ id: "c10", gone: true });
 check(live.snapshot().drops.length === after.drops.length, "a 'gone' chest (no gold, no items): nothing recorded");
 NOW += 61 * 60 * 1000; live.onOpened({ id: "c11", opener: "VizWar", gold: 0, items: [{ name: "gem0", q: 2, looter: "VizWar" }] });
-check(JSON.stringify(live.snapshot().chests.items) === JSON.stringify({ gem0: 2 }), "an hour later: only the newest loot counts (stacks by q)");
+check(JSON.stringify(live.snapshot().loot.items) === JSON.stringify({ gem0: 3, mittens: 1 }), "an hour later: still counted - since the start, not the last hour (stacks by q)");
 
 // v1.240.108: the web app's Reset - every window empties, the rates measure from the reset on
 const before108 = live.snapshot();
-check(before108.chests.items.gem0 === 2 && before108.ratesSince === before108.startedAt, "before a reset: the windows run since the start");
+check(before108.loot.items.gem0 === 3 && before108.ratesSince === before108.startedAt, "before a reset: the windows run since the start");
 NOW += 60000; store.bot_rates_reset = { at: NOW - 1000, by: "web app" };
 const r108 = live.snapshot();
-check(r108.ratesSince === NOW - 1000 && r108.chests.count === 0 && r108.chests.gold === 0 && JSON.stringify(r108.chests.items) === "{}" && r108.chests.spanMs === 1000 && r108.xpPerHour === null,
+check(r108.ratesSince === NOW - 1000 && r108.chests.count === 0 && r108.chests.gold === 0 && JSON.stringify(r108.loot.items) === "{}" && r108.loot.since === NOW - 1000 && r108.chests.spanMs === 1000 && r108.xpPerHour === null,
     "after a reset: chests, gold, items empty, the span from the reset, no XP/h yet");
 check(r108.drops.length === before108.drops.length, "the latest drops list stays");
 live.onOpened({ id: "c12", opener: "VizWar", gold: 70, items: [{ name: "gemfragment", q: 1, looter: "VizWar" }] });
 const r2 = live.snapshot();
-check(r2.chests.count === 1 && r2.chests.gold === 70 && r2.chests.items.gemfragment === 1 && r2.ratesSince === NOW - 1000, "new loot counts from the reset on; the same reset again changes nothing");
+check(r2.chests.count === 1 && r2.chests.gold === 70 && r2.loot.items.gemfragment === 1 && r2.ratesSince === NOW - 1000, "new loot counts from the reset on; the same reset again changes nothing");
 for (let i = 0; i < 6; i++) { NOW += 60000; character.xp += 1000000; live.sampleXp(); }
 check(Math.round(live.xpPerHour()) === 60000000, "XP/h again after 5 min, only the XP since the reset (" + Math.round(live.xpPerHour()) + ")");
 const fresh = createLive({ version: "x" }, util, { now: () => NOW, entry: () => entry });
-check(fresh.snapshot().ratesSince === NOW, "a restart after a reset: from its own start (the older reset is ignored)");
+const fs1 = fresh.snapshot();
+check(fs1.ratesSince === NOW, "a restart after a reset: the hour windows from its own start (the older reset is ignored)");
+check(fs1.loot.items.gemfragment === 1 && fs1.loot.since === store.bot_rates_reset.at, "v1.240.112: the loot since the reset survives the restart");
+NOW += 60000; store.bot_rates_reset = { at: NOW - 30000, by: "web app" }; NOW += 60000;
+const down = createLive({ version: "x" }, util, { now: () => NOW, entry: () => entry }).snapshot();
+check(JSON.stringify(down.loot.items) === "{}" && down.loot.since === NOW, "a reset while we were down: the loot starts over at our start (nothing counted in between)");
 
 console.log(failed ? failed + " FAILED" : "all passed");
 process.exit(failed ? 1 : 0);

@@ -946,28 +946,27 @@
 
   // ---- the overview: a team banner, then a card per character ----
   function teamNumbers(cs) {
-    var t = { xph: 0, gph: 0, kph: 0, fighters: 0, items: {}, counts: {}, dph: null, spanMs: null, reset: false };
+    var t = { xph: 0, gph: 0, kph: 0, fighters: 0, items: {}, counts: {}, dph: null, since: null, spanMs: null };
     cs.forEach(function (c) {
       var L = c.live;
-      // Drops per hour (v1.240.107, player request): each looted item has one looter, so the team's = the sum over all of us.
-      // A rate only after DROP_MIN_MS of measuring - one drop in the first minute is no "60 per hour".
-      if (L && L.chests && L.chests.items) {
-        var sp = L.chests.spanMs || 0, rated = sp >= DROP_MIN_MS;
-        if (L.ratesSince && L.startedAt && L.ratesSince > L.startedAt) t.reset = true;
-        t.spanMs = t.spanMs == null ? sp : Math.min(t.spanMs, sp);
-        if (rated && t.dph == null) t.dph = 0;
-        Object.keys(L.chests.items).forEach(function (k) {
-          t.counts[k] = (t.counts[k] || 0) + L.chests.items[k];
-          if (!rated) return;
-          var r = L.chests.items[k] / sp * 3600000;
-          t.items[k] = (t.items[k] || 0) + r; t.dph += r;
-        });
+      // Drops (v1.240.112, player request): what the team looted since the Reset, kept across restarts - each looted item has
+      // one looter, so the team's = the sum over all of us.
+      if (L && L.loot && L.loot.since) {
+        t.since = t.since == null ? L.loot.since : Math.min(t.since, L.loot.since);
+        Object.keys(L.loot.items || {}).forEach(function (k) { t.counts[k] = (t.counts[k] || 0) + L.loot.items[k]; });
       }
       if (!L || L.role === "merchant") return;
       t.fighters++;
       t.xph += L.xpPerHour || 0;
       if (L.chests && L.chests.spanMs > 60000) { t.gph += L.chests.gold / L.chests.spanMs * 3600000; t.kph = Math.max(t.kph, L.chests.count / L.chests.spanMs * 3600000); }
     });
+    if (t.since) {
+      t.spanMs = Date.now() - t.since;
+      if (t.spanMs >= DROP_MIN_MS) {
+        t.dph = 0;
+        Object.keys(t.counts).forEach(function (k) { t.items[k] = t.counts[k] / t.spanMs * 3600000; t.dph += t.items[k]; });
+      }
+    }
     return t;
   }
   // ---- the overview (player request 2026-12-02): every character as the game's character sheet - bars, stats and the gear
@@ -1085,11 +1084,13 @@
   function dropRates(t) {
     var keys = Object.keys(t.counts).sort(function (a, b) { return t.counts[b] - t.counts[a] || itemName(a).localeCompare(itemName(b)); });
     var rate = function (k) { var r = t.items[k]; return r == null ? "–" : r >= 10 ? human(r) : r.toFixed(1); };
-    var over = t.spanMs == null ? "" : t.spanMs >= 3600000 - 60000 ? "the last hour" : "the last " + Math.max(1, Math.round(t.spanMs / 60000)) + " min (since the " + (t.reset ? "reset" : "start") + ")";
-    var note = t.spanMs != null && t.spanMs < DROP_MIN_MS ? " · per hour from 5 min on" : "";
+    var total = Object.keys(t.counts).reduce(function (s, k) { return s + t.counts[k]; }, 0);
+    var day = t.since && new Date(t.since).toDateString() !== new Date().toDateString() ? new Date(t.since).toLocaleDateString([], { day: "2-digit", month: "2-digit" }) + " " : "";
+    var over = t.since == null ? "" : human(total) + " in total since " + day + hhmm(t.since) + " (" + dur(t.spanMs) + ") · average per hour";
+    var note = t.spanMs != null && t.spanMs < DROP_MIN_MS ? " from 5 min on" : "";
     // An icon grid like the bag (2026-12-03, player request: the table pushed the characters down): the copies in the icon's
     // corner, the rate under it; a tap names the item.
-    return "<section><h3>Drops per hour <span class='muted small'>" + esc(over + note) + "</span></h3><div class='card'>" + (keys.length
+    return "<section><h3>Drops <span class='muted small'>" + esc(over + note) + "</span></h3><div class='card'>" + (keys.length
       ? "<div class='dgrid'>" + keys.map(function (k) {
           return "<div class='dcell' title='" + esc(itemName(k) + ": " + human(t.counts[k]) + " copies, " + rate(k) + " per hour") + "'>" +
             cell({ name: k, q: t.counts[k] }) + "<div class='drate'>" + (t.items[k] == null ? "–" : rate(k) + "/h") + "</div></div>";
@@ -1107,7 +1108,7 @@
       "<div class='bfarm'>" + (m ? monPicture(m, 54) : "") + "<div><div class='tlabel'>" + (L0 && L0.event && L0.event.name ? "Event" : "Farming") + "</div>" +
       "<div class='bname'>" + esc(farmKey ? monName(farmKey) : "–") + "</div><div class='muted small'>" + esc(L0 ? mapName(L0.map) + " · " + (L0.server || "") : "") + "</div>" +
       (L0 && farmReason(L0.farm) ? "<div class='bwhy small'>" + esc(farmReason(L0.farm)) + "</div>" : "") + "</div></div>" +
-      "<div class='tiles'>" + tile("Team XP/h", human(t.xph)) + tile("Chest gold/h", gp(t.gph)) + tile("Kills/h", human(t.kph)) + tile("Drops/h", t.dph == null ? "–" : human(t.dph)) +
+      "<div class='tiles'>" + tile("Team XP/h", human(t.xph)) + tile("Chest gold/h", gp(t.gph)) + tile("Kills/h", human(t.kph)) + tile("Drops/h", t.dph == null ? "–" : human(t.dph), "average") +
       rateResetTile() + (report ? tile("Deaths", report.deaths && report.deaths.count ? "<span class='bad'>" + report.deaths.count + "</span>" : "<span class='ok'>0</span>") + tile("Errors", report.errors && report.errors.last ? "<span class='warn'>" + report.errors.caught + "</span>" : "<span class='ok'>0</span>") : "") +
       "</div></div>" + dropRates(t);
     var panels = "<div class='gpanels'>" + cs.map(function (c) { return charPanel(c, now); }).join("") + "</div>";

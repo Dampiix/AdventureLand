@@ -9,6 +9,9 @@
 // Reset (v1.240.108, player request): the web app's "Reset" stores bot_rates_reset { at } in caracAL's storage; every
 // character empties its hour windows (XP, chests, chest gold, looted items) at its next step and measures from then on,
 // so a new farm target's rates don't mix with the old one's.
+// Loot (v1.240.112, player request: the drop counts started over with every restart): the items we looted since the last
+// Reset are kept in caracAL's storage (bot_loot:<name> { since, items }), so they add up across restarts and deploys; the
+// web app shows the total and the average per hour since then. A Reset while we were down starts them over at our start.
 // Nothing here acts in the game; it only reads.
 // =====================================================================
 
@@ -19,7 +22,8 @@ const XP_WINDOW_MS = 60 * 60 * 1000;   // XP per hour over the last hour
 const DROPS_KEEP = 50;
 const JOURNAL_KEEP = 30;
 const DEATH_MATCH_MS = 1500;
-const RESET_KEY = "bot_rates_reset";           // a chest dropped this soon after a death near it is that monster's
+const RESET_KEY = "bot_rates_reset";
+const LOOT_KEY = "bot_loot:";           // a chest dropped this soon after a death near it is that monster's
 
 module.exports = function createLive(config, util, opts) {
     opts = opts || {};
@@ -33,16 +37,27 @@ module.exports = function createLive(config, util, opts) {
     const drops = [];                    // { t, from, items: [{ name, level, q }], gold }
     const opened = [];                   // times of the chests we opened (kills per hour)
     const received = [];                 // [t, gold] our own gold from every chest of the party (gold per hour)
-    const looted = [];                   // [t, name, q] the items we looted (drops per hour, v1.240.107)
+    let loot = null;                     // { since, items: { name: copies } } - the items we looted since the Reset (stored)
     let since = startedAt;               // the hour windows measure from here: the start or the last reset
 
-    // The web app's Reset (v1.240.108): one newer than our window's start empties the windows.
+    // The stored loot, if it belongs to the current Reset (or, without one, is ours from an earlier start).
+    function loadLoot() {
+        let r = null, s = null;
+        try { r = get(RESET_KEY); s = get(LOOT_KEY + me); } catch (e) { /* storage unavailable */ }
+        const resetAt = r && r.at ? r.at : 0;
+        // none stored for this Reset: from our start - not the Reset's time, nothing was counted in between
+        loot = s && s.since && s.items && s.since >= resetAt ? s : { since: startedAt, items: {} };
+    }
+    function saveLoot() { try { set(LOOT_KEY + me, loot); } catch (e) { /* storage unavailable */ } }
+    // The web app's Reset (v1.240.108): one newer than our window's start empties the windows and the loot.
     function checkReset() {
         let r = null;
         try { r = get(RESET_KEY); } catch (e) { return false; }
         if (!r || !(r.at > since)) return false;
         since = r.at;
-        xpSamples.length = 0; opened.length = 0; received.length = 0; looted.length = 0;
+        xpSamples.length = 0; opened.length = 0; received.length = 0;
+        loot = { since: r.at, items: {} };
+        saveLoot();
         sampleXp();
         return true;
     }
@@ -123,10 +138,11 @@ module.exports = function createLive(config, util, opts) {
         const gold = d.gold > 0 ? Math.round(d.gold) : 0;
         if (d.opener === me) opened.push(t);
         if (gold) received.push([t, gold]);
-        mine.forEach(function (i) { looted.push([t, i.name, i.q]); });
+        if (!loot) loadLoot();
+        mine.forEach(function (i) { loot.items[i.name] = (loot.items[i.name] || 0) + i.q; });
+        if (mine.length) saveLoot();
         while (opened.length && t - opened[0] > XP_WINDOW_MS) opened.shift();
         while (received.length && t - received[0][0] > XP_WINDOW_MS) received.shift();
-        while (looted.length && t - looted[0][0] > XP_WINDOW_MS) looted.shift();
         if (!mine.length && !gold) return;
         drops.push({ t: t, from: c ? c.mtype : null, items: mine, gold: gold, opener: d.opener || null });
         while (drops.length > DROPS_KEEP) drops.shift();
@@ -158,8 +174,7 @@ module.exports = function createLive(config, util, opts) {
         const hourOpened = opened.filter(function (o) { return t - o <= XP_WINDOW_MS; });
         const hourGold = received.filter(function (o) { return t - o[0] <= XP_WINDOW_MS; });
         const span = Math.min(XP_WINDOW_MS, t - since);
-        const hourItems = {};
-        looted.forEach(function (o) { if (t - o[0] <= XP_WINDOW_MS) hourItems[o[1]] = (hourItems[o[1]] || 0) + o[2]; });
+        if (!loot) loadLoot();
         return {
             name: me, ctype: character.ctype, role: entry ? entry.role : null, version: config.version, at: t, startedAt: startedAt, ratesSince: since,
             server: parent.server_region + " " + parent.server_identifier, map: character.map, x: Math.round(character.x), y: Math.round(character.y),
@@ -170,9 +185,11 @@ module.exports = function createLive(config, util, opts) {
             status: opt(b.status), farm: opt(b.farm), goal: opt(b.goal), event: opt(b.event), manual: !!opt(b.manual),
             slots: slots(), items: bag(), isize: character.isize, esize: character.esize,
             drops: drops.slice().reverse(),
-            // count: chests we opened; gold: our own gold from all chests (the team's = the sum over its fighters); items:
-            // what we looted, item -> copies (each item has one looter, so the team's = the sum; v1.240.107)
-            chests: { count: hourOpened.length, gold: hourGold.reduce(function (s, o) { return s + o[1]; }, 0), items: hourItems, spanMs: span },
+            // count: chests we opened; gold: our own gold from all chests (the team's = the sum over its fighters)
+            chests: { count: hourOpened.length, gold: hourGold.reduce(function (s, o) { return s + o[1]; }, 0), spanMs: span },
+            // what we looted since the Reset, item -> copies, across restarts (each item has one looter, so the team's =
+            // the sum; v1.240.112 - v1.240.107 kept the last hour in memory)
+            loot: { since: loot.since, items: loot.items },
             // the character sheet's numbers (the web app's Overview panel, 2026-12-02)
             stats: { attack: character.attack, heal: character.heal, armor: character.armor, resistance: character.resistance,
                 speed: character.speed, frequency: character.frequency, luck: character.luckm, goldm: character.goldm, xpm: character.xpm,
