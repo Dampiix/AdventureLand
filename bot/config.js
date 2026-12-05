@@ -21,7 +21,7 @@ function setSlots(name, level) {
 }
 
 const config = {
-    version: "1.240.114-pilot",
+    version: "1.240.115-pilot",
 
     // One account per player (2026-11-25, docs/architecture/team-config.md). A new character goes into
     // account.characters; who plays together is leader + team. How a character was started decides its mode: the leader

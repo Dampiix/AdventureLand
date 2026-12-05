@@ -299,9 +299,13 @@ module.exports = function install(wks, deps) {
         const first = chain(start), fresh = chain(0);
         const restarts = (1 - first.p) / Math.max(fresh.p, 1e-6);
         const bases = restarts + (stock.length ? 0 : 1);
+        // v1.240.115 (player report 2026-12-05): the other copies we hold below the level are the restarts' bases - only
+        // what they don't cover is bought, crafted or farmed. 90+ Ornament Staffs in the bank still counted ~10 copies to
+        // farm with no drop time (an exchange item), so the wish sorted behind every job we could do now and never came.
+        const missing = Math.max(0, bases - Math.max(0, stock.length - 1));
         const shop = !!wks.sellerOf(name), craft = !shop && !!G.craft[name];
         const baseGold = shop ? (G.items[name].g || 0) : craft ? (G.craft[name].cost || 0) : 0;
-        return { gold: first.gold + restarts * fresh.gold + (shop || craft ? bases * baseGold : 0), copies: shop || craft ? 0 : bases, crafts: craft ? bases : 0 };
+        return { gold: first.gold + restarts * fresh.gold + (shop || craft ? missing * baseGold : 0), copies: shop || craft ? 0 : missing, crafts: craft ? missing : 0 };
     }
     // Gain, cost and gain per hour of one wish (null without a gain from the fighter).
     function wishValue(f, w, goldPerHour) {
